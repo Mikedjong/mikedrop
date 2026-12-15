@@ -17,13 +17,13 @@ export type DigitaalSpel = {
 export type Instellingen = {
   willekeurigStart: boolean;
   /** De spoilertip is al een keer getoond. */
-  tipGezien: boolean;
+  spoilertipGezien: boolean;
 };
 
 const SPEL = 'mikester.spel';
 const INSTELLINGEN = 'mikester.instellingen';
 
-const STANDAARD: Instellingen = { willekeurigStart: true, tipGezien: false };
+const STANDAARD: Instellingen = { willekeurigStart: true, spoilertipGezien: false };
 
 function lees<T>(sleutel: string): T | null {
   try {

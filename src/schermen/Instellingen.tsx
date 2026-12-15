@@ -100,12 +100,12 @@ export default function Instellingen() {
           <input
             type="checkbox"
             name="tip"
-            checked={!instellingen.tipGezien}
-            onChange={(e) => wijzig({ tipGezien: !e.target.checked })}
+            checked={!instellingen.spoilertipGezien}
+            onChange={(e) => wijzig({ spoilertipGezien: !e.target.checked })}
           />
           <span>
             Spoilertip tonen
-            <span className="klein-tekst"> · herinnering om Spotify-meldingen op stil te zetten</span>
+            <span className="klein-tekst"> · herinnering dat Spotify de titel in je meldingenbalk toont</span>
           </span>
         </label>
       </section>

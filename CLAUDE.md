@@ -55,7 +55,8 @@ Met deze app maken we sets van onze eigen Spotify-playlists.
 - Lukt afspelen van een kaart niet (nummer niet meer beschikbaar), dan melden en een nieuwe kaart trekken.
 
 ## Spoilers buiten de app
-De app verbergt alles vóór het onthullen, maar de telefoon zelf kan het nummer verraden (Spotify-melding, vergrendelscherm, bluetooth-speakers of auto's met display). Toon bij de eerste keer spelen een tip: "Zet meldingen van Spotify op stil en leg je scherm weg van de anderen."
+De app verbergt alles vóór het onthullen, maar de telefoon zelf kan het nummer verraden (Spotify-melding, vergrendelscherm, bluetooth-speakers of auto's met display). Toon bij de eerste keer spelen een tip: trek de meldingenbalk niet omlaag, houd Mikester open (dan gaat het scherm niet op slot) en leg je scherm weg van de anderen.
+- Getest op de S25 (One UI): de mediaspeler van Spotify in het snelle paneel is niet te verbergen. Spotify-meldingen **uitzetten** werkt niet: dan mag Spotify niet op de achtergrond spelen en geeft de API een 403. Wel uit te zetten: muziek in de Now bar op het vergrendelscherm en de "live-melding" in de statusbalk.
 
 ## Datamodel
 ```ts

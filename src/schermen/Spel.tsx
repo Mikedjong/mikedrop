@@ -32,7 +32,7 @@ export default function Spel() {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<string | null>(null);
-  const [tipGezien, setTipGezien] = useState(() => leesInstellingen().tipGezien);
+  const [spoilertipGezien, setTipGezien] = useState(() => leesInstellingen().spoilertipGezien);
   const onthullingRef = useRef<HTMLElement>(null);
   const antwoordId = useId();
 
@@ -96,6 +96,11 @@ export default function Spel() {
         return true;
       }
       if (f.status === 400) return false;
+      if (f.status === 403 && f.reden !== 'PREMIUM_REQUIRED') {
+        throw new Error(
+          'Spotify weigert het afspelen. Staan de meldingen van Spotify uit of staat Spotify in de slaapstand (batterijbesparing)? Zet de meldingen weer aan, open Spotify en probeer opnieuw.',
+        );
+      }
       throw e;
     }
   }
@@ -197,18 +202,20 @@ export default function Spel() {
         </span>
       </div>
 
-      {!tipGezien && (
+      {!spoilertipGezien && (
         <div className="melding info knoppen">
           <strong>Tip voordat je begint</strong>
           <span>
-            Zet meldingen van Spotify op stil en leg je scherm weg van de anderen. Anders verraden het
-            vergrendelscherm, een smartwatch of een speaker met display het nummer.
+            Spotify toont de titel in je meldingenbalk. Trek die tijdens het spel niet omlaag en houd Mikester
+            open (dan gaat je scherm niet op slot). Leg je telefoon weg van de anderen: ook een smartwatch of een
+            speaker met display kan het nummer verraden. Zet de meldingen van Spotify niet uit, want dan kan
+            Spotify niet afspelen.
           </span>
           <button
             type="button"
             className="knop secundair klein"
             onClick={() => {
-              wijzigInstellingen({ tipGezien: true });
+              wijzigInstellingen({ spoilertipGezien: true });
               setTipGezien(true);
             }}
           >
