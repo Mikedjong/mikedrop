@@ -314,8 +314,12 @@ export default function Spelen() {
       <section className="kaart knoppen">
         <h2 style={{ margin: 0 }}>Met kaarten (QR)</h2>
         <p className="klein-tekst" style={{ margin: 0 }}>
-          Scan de geprinte kaarten. Komt in fase 5.
+          Scan de QR-code op een geprinte kaart en het nummer begint. De stand houden jullie bij met de kaarten
+          zelf.
         </p>
+        <button type="button" className="knop" onClick={() => ga('/scan')}>
+          Kaarten scannen
+        </button>
       </section>
 
       {sets.length === 0 ? (

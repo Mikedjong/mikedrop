@@ -1,6 +1,6 @@
 # Mikester – privacy en beveiliging
 
-Stand: 15 december 2026 (na fase 2). Getoetst aan de Modern Web Guidance-richtlijnen
+Stand: 15 december 2026 (na fase 5). Getoetst aan de Modern Web Guidance-richtlijnen
 `security`, `privacy`, `forms` en `dialog`, en aan de Spotify-documentatie.
 
 ## Uitgangspunten
@@ -23,6 +23,9 @@ Stand: 15 december 2026 (na fase 2). Getoetst aan de Modern Web Guidance-richtli
 | Speelwijze en teamindeling van het vorige spel (teamnamen, wie in welk team) | `localStorage` (`mikester.teams`) | Alleen de app op dit toestel |
 | Instellingen (willekeurig startpunt, spoilertip) | `localStorage` (`mikester.instellingen`) | Alleen de app |
 | Gekozen Spotify-apparaat | `localStorage` | Alleen de app |
+| Printcorrectie (verschuiving van de achterkant in mm) | `localStorage` (`mikester.print`) | Alleen de app |
+| Camerabeeld bij het scannen | Alleen in het geheugen, zolang het scanscherm open is | Niemand: wordt nergens bewaard of verstuurd |
+| Gemaakte PDF met kaarten | Map Downloads (of waar je hem deelt) | Wie het bestand krijgt |
 | Geëxporteerde set (JSON) | Waar jij hem neerzet of naartoe stuurt | Wie het bestand krijgt |
 | Spelnaam, spelersnamen, scores (fase 7) | Firebase (Google), max. 24 uur | Wie de spelcode heeft |
 
@@ -54,7 +57,20 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - `Referrer-Policy: no-referrer`: andere sites zien niet waar een verzoek vandaan komt.
 - Geïmporteerde JSON wordt gecontroleerd: onbekende velden vallen weg, hoezen alleen van `i.scdn.co`,
   teksten worden ingekort. React toont alle tekst als tekst, nooit als HTML.
-- De service worker bewaart alleen de app zelf, geen Spotify-antwoorden.
+- De service worker bewaart alleen de app zelf, geen Spotify-antwoorden. De PDF-maker (groot) wordt
+  pas geladen als je op "PDF maken" tikt en niet vooraf opgeslagen.
+
+**Camera en kaarten (fase 5)**
+- De camera gaat pas aan na een tik op "Camera aanzetten", met uitleg vooraf. Alleen als je eerder
+  toestemming gaf, of als de camera in dit scherm al werkte, start hij meteen.
+- Het camerabeeld wordt op het toestel gelezen (ingebouwde QR-lezer van de browser, anders de
+  bibliotheek jsQR in de app zelf). Er gaat geen beeld naar buiten en niets wordt bewaard.
+- De camera gaat uit zodra een kaart gescand is, bij het verlaten van het scherm en als de app naar
+  de achtergrond gaat.
+- De QR-code op een kaart bevat alleen `MK:<set>:<kaart>`: wie hem met een gewone camera scant,
+  ziet geen nummer of Spotify-link.
+- De PDF wordt in de app gemaakt (pdf-lib), met de lettertypes van de app. Er gaat niets naar een
+  dienst. De CSP is voor fase 5 niet uitgebreid.
 
 **Code en hosting**
 - Geen geheimen in de repository; `.env` staat in `.gitignore`.
@@ -91,8 +107,6 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 
 ## Nog te doen in latere fasen
 
-- **Fase 5 (camera):** de camera alleen openen na een tik, met uitleg vooraf. Na het scannen de camera
-  meteen uitzetten. CSP blijft zonder extra adressen.
 - **Fase 7 (Firebase):**
   - Anonieme login; beveiligingsregels: alleen wie de spelcode kent kan meedoen, alleen de host
     wijzigt de spelstatus, gasten schrijven alleen hun eigen buzzer/acties.

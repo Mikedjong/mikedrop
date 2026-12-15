@@ -8,6 +8,8 @@ import Privacy from './schermen/Privacy';
 import Spelen from './schermen/Spelen';
 import Spel from './schermen/Spel';
 import Instellingen from './schermen/Instellingen';
+import Scannen from './schermen/Scannen';
+import PdfMaken from './schermen/PdfMaken';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -40,6 +42,10 @@ export default function App() {
       return <Spel />;
     case 'instellingen':
       return <Instellingen />;
+    case 'scan':
+      return <Scannen />;
+    case 'pdf':
+      return <PdfMaken key={route.id} id={route.id} />;
     default:
       return <Start loginFout={loginFout} />;
   }

@@ -36,8 +36,12 @@ export default function Privacy() {
         <h2>Wat Mikester bewaart</h2>
         <p>
           Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), het
-          lopende spel, de namen van de spelers en teams van het vorige spel, je instellingen en spelregels, en je
-          Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
+          lopende spel, de namen van de spelers en teams van het vorige spel, je instellingen, spelregels en
+          printcorrectie, en je Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
+        </p>
+        <p>
+          De camera gebruikt Mikester alleen om de QR-code op een kaart te lezen. Dat gebeurt op dit toestel; het
+          beeld wordt nergens bewaard of naartoe gestuurd. Een PDF met kaarten maakt de app ook zelf.
         </p>
         <p>Mikester leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
       </section>

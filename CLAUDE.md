@@ -90,7 +90,7 @@ type KaartSet = {
   gewijzigd: string;
 };
 ```
-- Code: `src/data/model.ts`. Navigatie via `#/…` (`src/router.ts`), zodat de terugknop van Android werkt.
+- Code: `src/data/model.ts`. Kaartcode/QR: `src/kaarten/kaartcode.ts`; PDF-opmaak (getest): `src/kaarten/pdfOpmaak.ts`; PDF tekenen (lazy): `src/kaarten/pdf.ts`. Navigatie via `#/…` (`src/router.ts`), zodat de terugknop van Android werkt.
 - MusicBrainz "Jaar opzoeken": eerst via ISRC, dan via artiest + titel (tot 300 resultaten, want de originele opname staat vaak niet bovenaan). Hetzelfde jaar als Spotify = automatisch gecontroleerd.
 - Bij het importeren van een set met een bestaand set-ID: vragen of hij de bestaande set vervangt of een nieuw ID krijgt.
 
@@ -228,7 +228,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 
 ## Modern Web Guidance
 - Alle web-UI, CSS en client-side JavaScript bouwen volgens de skill **modern-web-guidance**: vóór het bouwen van een onderdeel zoeken en de gids ophalen, en de code daaraan toetsen.
-- Al toegepast: `dialog` (bevestigen via `src/onderdelen/Bevestig.tsx`, nooit `window.confirm`), `progress` (native `<progress>`), `ime-safe-enter-submit` (`src/onderdelen/toetsen.ts`), `forms` (echte radio's/checkboxen, labels, `name`, `autocomplete`, `enterkeyhint`), `form-factor-adaptation` (tikvlakken ≥ 44 px, focusrand), `security`, `privacy`, `motion` en `animate-element-entry-exit` (onthul-animatie met `@starting-style`, `prefers-reduced-motion`), `responsive-table` (stand als echte `<table>`), `icons` (teamicoontjes als inline SVG met `currentColor`, `aria-hidden`, altijd met naam erbij: `src/onderdelen/Team.tsx`).
+- Al toegepast: `dialog` (bevestigen via `src/onderdelen/Bevestig.tsx`, nooit `window.confirm`), `progress` (native `<progress>`), `ime-safe-enter-submit` (`src/onderdelen/toetsen.ts`), `forms` (echte radio's/checkboxen, labels, `name`, `autocomplete`, `enterkeyhint`), `form-factor-adaptation` (tikvlakken ≥ 44 px, focusrand), `security`, `privacy`, `motion` en `animate-element-entry-exit` (onthul-animatie met `@starting-style`, `prefers-reduced-motion`), `responsive-table` (stand als echte `<table>`), `icons` (teamicoontjes als inline SVG met `currentColor`, `aria-hidden`, altijd met naam erbij: `src/onderdelen/Team.tsx`), `privacy` bij de camera (eerst uitleg, dan pas toestemming vragen; feature detection voor de QR-lezer: `src/schermen/Scannen.tsx`, `src/kaarten/scanner.ts`).
 - Scherm aan tijdens het spel: `src/onderdelen/useSchermAan.ts` (Wake Lock, opnieuw aanvragen bij `visibilitychange`).
 - Browserdoel: Baseline Widely available, plus Chrome op Android en Safari op iOS (recent).
 

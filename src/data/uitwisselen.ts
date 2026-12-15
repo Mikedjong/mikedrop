@@ -1,6 +1,7 @@
 // Kaartsets exporteren en importeren als JSON (back-up en delen met vrienden).
 import { kaartId, SCHEMA_VERSIE, type Kaart, type KaartSet } from './model';
 import { schoneTitel } from './opschonen';
+import { downloadBestand, kanBestandDelen } from '../onderdelen/bestand';
 
 const FORMAAT = 'mikester-kaartset';
 
@@ -105,20 +106,9 @@ export async function exporteer(set: KaartSet, delen: boolean): Promise<void> {
       if ((e as Error).name === 'AbortError') return;
     }
   }
-  const url = URL.createObjectURL(bestand);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = bestand.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  downloadBestand(bestand);
 }
 
 export function kanDelen(): boolean {
-  try {
-    return !!navigator.canShare?.({
-      files: [new File(['{}'], 'test.json', { type: 'application/json' })],
-    });
-  } catch {
-    return false;
-  }
+  return kanBestandDelen('application/json', 'test.json');
 }

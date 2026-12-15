@@ -19,7 +19,8 @@ import {
   type Antwoord,
   type Toestand,
 } from '../spel/motor';
-import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
+import { leesInstellingen } from '../spel/spelOpslag';
+import { SpoilerTip } from '../onderdelen/SpoilerTip';
 import { useBevestig } from '../onderdelen/Bevestig';
 import { BeurtNaam, naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
 import { isEnter } from '../onderdelen/toetsen';
@@ -49,7 +50,6 @@ export default function Spel() {
   const [melding, setMelding] = useState<string | null>(null);
   const [nieuweNaam, setNieuweNaam] = useState('');
   const [nieuwTeam, setNieuwTeam] = useState<string | null>(null);
-  const [spoilertipGezien, setTipGezien] = useState(() => leesInstellingen().spoilertipGezien);
   const [instellingen] = useState(leesInstellingen);
   const [mikeDrop, setMikeDrop] = useState(false);
   const onthullingRef = useRef<HTMLElement>(null);
@@ -343,27 +343,7 @@ export default function Spel() {
 
       <Stand t={t} />
 
-      {!spoilertipGezien && (
-        <div className="melding info knoppen">
-          <strong>Tip voordat je begint</strong>
-          <span>
-            Spotify toont de titel in je meldingenbalk. Trek die tijdens het spel niet omlaag en houd Mikester
-            open (dan gaat je scherm niet op slot). Leg je telefoon weg van de anderen: ook een smartwatch of een
-            speaker met display kan het nummer verraden. Zet de meldingen van Spotify niet uit, want dan kan
-            Spotify niet afspelen.
-          </span>
-          <button
-            type="button"
-            className="knop secundair klein"
-            onClick={() => {
-              wijzigInstellingen({ spoilertipGezien: true });
-              setTipGezien(true);
-            }}
-          >
-            Begrepen
-          </button>
-        </div>
-      )}
+      <SpoilerTip />
 
       {lijst?.length === 0 && !winnaar && (
         <div className="melding info knoppen">

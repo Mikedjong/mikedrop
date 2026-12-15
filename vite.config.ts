@@ -101,6 +101,8 @@ export default defineConfig(({ command, isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // De PDF-maker is groot en alleen nodig bij "PDF maken": niet vooraf opslaan.
+        globIgnores: ['**/pdf-*.js'],
         navigateFallback: 'index.html',
       },
     }),

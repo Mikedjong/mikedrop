@@ -241,8 +241,8 @@ export default function SetDetail({ id }: { id: string }) {
               {bijwerken ?? 'Nieuwe nummers uit de playlist toevoegen'}
             </button>
           )}
-          <button className="knop secundair klein" disabled>
-            PDF maken (komt in fase 5)
+          <button className="knop secundair klein" onClick={() => ga(`/pdf/${encodeURIComponent(set.id)}`)}>
+            PDF maken (kaarten printen)
           </button>
           <button className="knop secundair klein gevaar" onClick={verwijderDezeSet}>
             Set verwijderen

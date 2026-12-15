@@ -1261,3 +1261,35 @@ progress::-moz-progress-bar {
 .spelersbeheer section + .spelerregel {
   margin-block-start: 16px;
 }
+
+/* ---- Fase 5: scannen ---- */
+.scanvak {
+  position: relative;
+  inline-size: min(100%, 360px);
+  margin-inline: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--rand);
+  background: var(--vlak);
+}
+
+.scanvak[hidden] {
+  display: none;
+}
+
+.scanbeeld {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.scankader {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid var(--roze);
+  border-radius: 16px;
+  box-shadow: 0 0 0 100vmax rgb(13 11 26 / 0.35);
+  pointer-events: none;
+}
