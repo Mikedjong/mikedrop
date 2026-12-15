@@ -1,0 +1,227 @@
+:root {
+  --achtergrond: #0d0b1a;
+  --vlak: #1a1630;
+  --rand: #2e2850;
+  --tekst: #f5f3ff;
+  --gedempt: #a9a3c9;
+  --roze: #ff4fb0;
+  --cyaan: #4fe3f0;
+  --goud: #ffc94f;
+  --groen: #3ddc97;
+  --rood: #ff6b6b;
+
+  --kop: 'Unbounded', system-ui, sans-serif;
+  --tekstfont: 'Inter', system-ui, sans-serif;
+
+  color-scheme: dark;
+  font-family: var(--tekstfont);
+  color: var(--tekst);
+  background: var(--achtergrond);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 79, 176, 0.18), transparent 60%),
+    var(--achtergrond);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scherm {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.woordmerk {
+  font-family: var(--kop);
+  font-weight: 800;
+  font-size: 40px;
+  letter-spacing: -0.02em;
+  text-align: center;
+  margin: 24px 0 4px;
+}
+
+.woordmerk span {
+  color: var(--roze);
+}
+
+.ondertitel {
+  text-align: center;
+  color: var(--gedempt);
+  margin: 0 0 8px;
+}
+
+h2 {
+  font-family: var(--kop);
+  font-weight: 800;
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.kaart {
+  background: var(--vlak);
+  border: 1px solid var(--rand);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.knop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 16px;
+  font: 600 17px var(--tekstfont);
+  color: var(--achtergrond);
+  background: var(--roze);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 0.08s ease,
+    opacity 0.15s ease;
+}
+
+.knop:active {
+  transform: scale(0.97);
+}
+
+.knop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.knop.secundair {
+  background: transparent;
+  color: var(--tekst);
+  border: 1px solid var(--rand);
+}
+
+.knop.klein {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.knoppen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rij {
+  display: flex;
+  gap: 12px;
+}
+
+.rij > * {
+  flex: 1;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gedempt);
+  margin-bottom: 14px;
+}
+
+.stip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gedempt);
+  flex: none;
+}
+
+.stip.aan {
+  background: var(--groen);
+  box-shadow: 0 0 10px var(--groen);
+}
+
+.melding {
+  border-radius: 14px;
+  padding: 14px 16px;
+  line-height: 1.45;
+  border: 1px solid var(--rand);
+  background: var(--vlak);
+}
+
+.melding.fout {
+  border-color: var(--rood);
+  color: #ffd2d2;
+}
+
+.melding.info {
+  border-color: var(--cyaan);
+}
+
+.melding .knop {
+  margin-top: 12px;
+}
+
+.label {
+  display: block;
+  color: var(--gedempt);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+select,
+input[type='text'] {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--rand);
+  background: var(--achtergrond);
+  color: var(--tekst);
+  font: 16px var(--tekstfont);
+}
+
+.klein-tekst {
+  color: var(--gedempt);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.lijst {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.goed {
+  color: var(--groen);
+}
+
+.slecht {
+  color: var(--rood);
+}
+
+.laden {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  font-family: var(--kop);
+  font-weight: 800;
+  font-size: 28px;
+}

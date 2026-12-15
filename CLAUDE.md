@@ -1,0 +1,235 @@
+# Mikester – projectinstructies voor Claude Code
+
+## Naam
+- Het spel en de app heten **Mikester** (bedacht en gemaakt door Mike).
+- Gebruik de naam overal: app-titel, PWA-manifest (`name` en `short_name`: "Mikester"), startscherm, laadscherm, app-icoon en de kaarten (klein logo/tekst op de QR-kant).
+- Repository- en mapnaam: `mikester`. GitHub Pages-adres wordt dan `https://<gebruikersnaam>.github.io/mikester/`.
+- **Logo:** gebruik `Mikester-logo.svg` (in de projectmap). Het is een M gevormd door twee muzieknoten. Niet opnieuw tekenen of aanpassen.
+  - App-icoon: logo in donker (#0D0B1A) op roze (#FF4FB0) met afgeronde hoeken. Maak daarvan PNG's in 192 en 512 px (ook een maskable-versie) voor het manifest, plus een favicon.
+  - Woordmerk: het logo als M, direct gevolgd door "ikester" in Unbounded 800.
+- **Huisstijl:** donker thema. Achtergrond #0D0B1A, vlakken #1A1630, randen #2E2850, tekst #F5F3FF, gedempte tekst #A9A3C9. Accenten: roze #FF4FB0 (hoofdkleur, knoppen), cyaan #4FE3F0 (jokers), goud #FFC94F (munten, stelen), groen #3DDC97 (goed). Lettertypes: Unbounded (koppen, getallen) en Inter (tekst).
+  - Lettertypes **lokaal meeleveren** (bijv. via `@fontsource`), niet via Google Fonts laden: werkt offline in de PWA en stuurt geen verzoeken naar Google.
+- Naam, logo en ontwerp van Hitster komen nergens in de app of op de kaarten. Mikester heeft een eigen ontwerp.
+
+## Wat we bouwen
+Een eigen muziek-tijdlijnspel, geïnspireerd op Hitster, als web-app (PWA), alleen voor privégebruik met vrienden.
+Spelers horen een nummer en moeten het op de juiste plek in hun tijdlijn leggen (op jaartal).
+Reden voor het project: in bestaande spellen kennen we veel nummers niet en ontbreken genres.
+Met deze app maken we sets van onze eigen Spotify-playlists.
+
+- Eigenaar: één persoon met Spotify Premium. Alleen zijn telefoon speelt muziek af.
+- Hoofdtoestel: Samsung Galaxy S25 (Chrome, Android). Moet later ook werken op iPhone (Safari).
+- Taal van de interface: Nederlands.
+- Geen backend, geen database op een server, geen gebruikersaccounts. Alles draait in de browser.
+
+## Techniek
+- Vite + React + TypeScript, als PWA (manifest, service worker, installeerbaar via "Toevoegen aan startscherm").
+- Opslag lokaal in IndexedDB (bijvoorbeeld via `idb` of Dexie).
+- Hosting: GitHub Pages, deployment via GitHub Actions. Houd rekening met het base-pad (`/mikester/`).
+  - De route `/callback` moet ook op GitHub Pages werken (GitHub Pages kent geen SPA-routing): maak bij de build een echte `callback/index.html` of gebruik een `404.html`-terugval.
+- **Al in fase 1 deployen**, zodat alles vanaf het begin op de S25 getest kan worden (de telefoon kan `127.0.0.1` op de pc niet bereiken).
+- QR scannen: gebruik een bewezen bibliotheek (bijvoorbeeld `html5-qrcode` of `@zxing/browser`). De camera werkt alleen via https of op 127.0.0.1.
+- QR genereren + PDF: bijvoorbeeld `qrcode` + `jspdf` (of `pdf-lib`). Laad de PDF-code pas als die nodig is (lazy loading).
+- Tests: Vitest, in elk geval voor de spelmotor en het opschonen van titels.
+- Geen onnodige afhankelijkheden. Houd de bundel klein.
+
+## Spotify-integratie
+- Inloggen via Authorization Code Flow **met PKCE**. Nooit een client secret gebruiken of opslaan.
+- Client ID komt uit `.env` (`VITE_SPOTIFY_CLIENT_ID`). Een Client ID mag openbaar zijn.
+- Redirect URI's (met slash aan het eind, zodat GitHub Pages niet hoeft door te sturen): `http://127.0.0.1:5173/callback/` (lokaal, Spotify accepteert geen `localhost`) en `https://<gebruikersnaam>.github.io/mikester/callback/`. In Vite het base-pad `/mikester/` alleen bij de build gebruiken, zodat lokaal `/callback/` werkt.
+- Scopes: alleen wat nodig is: `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private`, `playlist-read-collaborative`.
+- Tokens opslaan in localStorage, de refresh token automatisch gebruiken. Duidelijke "Uitloggen"-knop.
+- **iPhone:** in een geïnstalleerde PWA op iOS kan het inloggen in Safari terechtkomen (aparte opslag). Hiermee rekening houden en testen in fase 6.
+- **Afspelen:** de Web Playback SDK werkt niet in mobiele browsers. Gebruik daarom de Web API:
+  - `GET /v1/me/player/devices` om de Spotify-app op de telefoon te vinden.
+  - **Apparaatkeuze:** standaard de telefoon, maar ook een ander Spotify Connect-apparaat (bijv. een speaker) kunnen kiezen.
+  - `PUT /v1/me/player/play` met `uris: ["spotify:track:<id>"]` en `device_id`.
+  - Pauzeren/hervatten via de bijbehorende endpoints; "+10 s" via seek.
+  - Als er geen actief apparaat is: toon de melding "Open eerst de Spotify-app en speel kort iets af" met een knop die Spotify opent (`spotify:`-link).
+- **Let op:** Spotify heeft in februari 2026 de toegang beperkt. Nieuwe apps zitten op het **Personal**-niveau (vroeger "ontwikkelmodus"): eigenaar moet Premium hebben, eigenaar + max. 5 extra gebruikers (via User Management), minder endpoints en velden. **Controleer de actuele documentatie op developer.spotify.com** (o.a. de changelog onder `/personal/documentation/web-api/references/changes/`) voordat je endpoints of velden gebruikt. Stand december 2026:
+  - Playlist-inhoud via `GET /v1/playlists/{id}/items` (`/tracks` is verwijderd). De inhoud komt alleen voor **eigen** playlists; van andere playlists alleen metadata. Toon dan: "Kopieer de playlist eerst naar je eigen account (in Spotify: ⋯ → Toevoegen aan andere playlist → Nieuwe playlist)."
+  - `external_ids` (ISRC) is weer beschikbaar (teruggedraaid in maart 2026). `album.release_date` en albumafbeeldingen staan niet op de lijst met verwijderde velden; bevestig dit met een echte test in fase 1.
+  - Verwijderd: o.a. `popularity`, `available_markets`, `linked_from`, `label`, en de batch-endpoints (`GET /tracks`, `GET /albums` enz.). Losse endpoints (`GET /tracks/{id}`) bestaan nog.
+  - Speler-endpoints (`devices`, `play`, `pause`, `seek`) werken nog.
+- Verwerk fouten netjes: 401 (token vernieuwen), 403 (geen toegang/Premium/niet toegestane gebruiker), 404 (geen apparaat), 429 met `"reason": "QUOTA_EXCEEDED"` (quotum op: **niet** opnieuw proberen, duidelijke melding), 429 zonder reden (even wachten en opnieuw proberen, met de Retry-After-header).
+- Lukt afspelen van een kaart niet (nummer niet meer beschikbaar), dan melden en een nieuwe kaart trekken.
+
+## Spoilers buiten de app
+De app verbergt alles vóór het onthullen, maar de telefoon zelf kan het nummer verraden (Spotify-melding, vergrendelscherm, bluetooth-speakers of auto's met display). Toon bij de eerste keer spelen een tip: "Zet meldingen van Spotify op stil en leg je scherm weg van de anderen."
+
+## Datamodel
+```ts
+type Kaart = {
+  id: string;            // kort en uniek binnen de set, bijv. "042"
+  trackId: string;       // Spotify track-ID
+  artiest: string;       // zoals op Spotify
+  titel: string;         // zoals op Spotify
+  schoneArtiest: string; // opgeschoond, bewerkbaar (voor hints en ontdubbelen)
+  schoneTitel: string;   // zonder "- Remastered 2011", "(feat. ...)", "- Radio Edit", "(Live)" enz., bewerkbaar
+  album?: string;
+  hoesUrl?: string;      // alleen voor de (latere) hoes-hint; nooit tonen vóór onthullen
+  isrc?: string;         // als Spotify die nog levert
+  jaar: number;          // origineel releasejaar, handmatig te corrigeren
+  jaarGecontroleerd: boolean;
+  verdacht: boolean;     // jaartal mogelijk niet het origineel (zie Kaartsets)
+  extra?: Record<string, string>; // later: land, solo/band, genre … voor handmatige hints
+};
+
+type KaartSet = {
+  schemaVersie: number;  // voor het later omzetten van oude JSON-back-ups
+  id: string;            // kort, bijv. "nlvolk"
+  naam: string;          // bijv. "Volkszangers"
+  categorie: string;     // hoofdcategorie, bijv. "Nederlandstalig", "Feest", "Internationaal"
+  kleur?: string;        // kleur van de kaart-achterkant voor deze categorie
+  bronPlaylist?: string;
+  kaarten: Kaart[];
+  aangemaakt: string;
+};
+```
+- Bij het importeren van een set met een bestaand set-ID: vragen of hij de bestaande set vervangt of een nieuw ID krijgt.
+
+## Schermen
+
+### 1. Start
+- Inlogstatus Spotify + inlogknop.
+- Knoppen: "Spelen", "Kaartsets", "Instellingen".
+
+### 2. Kaartsets (de kaartenmaker)
+- Nieuwe set: Spotify-playlistlink plakken → tracks ophalen (met paginering) → set aanmaken.
+- Lokale bestanden, podcastafleveringen en niet-beschikbare nummers overslaan (en melden hoeveel).
+- **Privacy:** haal **nooit** het overzicht van al mijn playlists op (geen `GET /v1/me/playlists`). De app leest alleen de ene playlist waarvan ik de link plak, en slaat daarvan alleen de kaartgegevens op. Mijn andere playlists komen nergens in de app.
+- Lijst van kaarten met artiest, titel en jaar. Jaar, schone titel en schone artiest zijn direct te bewerken.
+- Markeer verdachte jaartallen (bijvoorbeeld als de album- of tracknaam "Remaster", "Deluxe", "Greatest Hits", "Best of", "Anniversary" of "Live" bevat). Filter "alleen niet-gecontroleerde jaartallen".
+- **"Jaar opzoeken"** (optioneel, alleen op mijn verzoek): zoek via MusicBrainz het vroegste releasejaar op basis van artiest + titel (of ISRC). Toon het als voorstel; ik bevestig zelf. Houd je aan hun limiet (max. 1 verzoek per seconde). Er gaan alleen artiest en titel naar MusicBrainz.
+- Kaarten verwijderen, set hernoemen, set verwijderen.
+- Export/import van een set als JSON (back-up en delen met vrienden).
+- Knop "PDF maken" (zie hieronder).
+
+### 3. PDF-export (fysieke kaarten)
+- A4, kaarten van 5×5 cm met snijlijnen: 4 × 5 = 20 kaarten per vel.
+- Voorkant: QR-code met **alleen** `MK:<setId>:<kaartId>` (geen Spotify-link, zodat scannen met een gewone camera niets verklapt). Klein setnaampje eronder.
+- Achterkant: jaartal groot en vet, artiest en titel eronder. Afwisselende achtergrondkleuren voor variatie.
+- Achterkanten gespiegeld uitlijnen zodat dubbelzijdig printen (lange zijde) klopt.
+- Printcorrectie: instelbare verschuiving van de achterkant (in mm) plus een testpagina om die te bepalen. Toon de instructie "Print op werkelijke grootte (100%), dubbelzijdig, lange zijde".
+
+### 4. Spelen
+Twee modi:
+
+**A. Met kaarten (QR)**
+- Alleen afspelen en onthullen. De app houdt in deze modus **geen** spelers, stand, munten of jokers bij; dat gaat met de fysieke kaarten.
+- Camera opent meteen. Na het scannen: kaart opzoeken in IndexedDB → nummer start.
+- Onbekende code of onbekende set: duidelijke foutmelding.
+
+**B. Zonder kaarten (digitaal)**
+- Kies een of meer sets. De app trekt een willekeurige kaart die in dit spel nog niet gespeeld is.
+- Sets kiezen per categorie: tik een hele categorie aan (bijv. alles onder "Nederlandstalig") of losse sets daarbinnen. Toon per set het aantal kaarten en het bereik van de jaartallen (bijv. "64 kaarten · 1968–2024").
+- Komt een nummer in meerdere gekozen sets voor, dan maar één keer gebruiken. Ontdubbel op trackId **én** op schone artiest + schone titel (hetzelfde nummer heeft vaak meerdere track-ID's).
+- Snelle keuze "Alles mixen".
+- Tijdlijnen van de spelers worden in de app bijgehouden (zie Spelregels).
+
+**Speelscherm (beide modi):**
+- Alleen een grote play/pauze-knop, de knoppen "+10 s" en "Opnieuw", en een grote knop "Onthul".
+- **Vóór het onthullen nooit titel, artiest, jaar of albumhoes tonen.** Enige uitzondering: een hint die met een joker is gekozen.
+- Onthullen toont jaar (groot), artiest en titel, met een korte animatie.
+- Optie in de instellingen: nummer op een willekeurig punt starten (bijv. 30–60 s) zodat het intro niet te makkelijk is.
+- Na het onthullen: knop "Volgende".
+- In modus B: knop **"Ongedaan maken"** voor de laatste actie (bijv. per ongeluk goed/fout getikt).
+
+## Spelregels (modus zonder kaarten)
+
+### Spelmotor
+- Bouw de spelregels als losse, pure functies (toestand + actie → nieuwe toestand), los van de schermen, met Vitest-tests.
+- Bewaar de acties als een lijst, zodat "Ongedaan maken" en herstellen na het per ongeluk sluiten van de app eenvoudig zijn.
+
+### Individueel of in teams
+Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels hieronder gelden voor beide. In teamspel geldt overal "team" waar "speler" staat.
+- **Individueel:** 2–8 spelers, ieder met een eigen tijdlijn, munten en jokers.
+- **Teams:** 2–4 teams met elk een naam en kleur (uit de accentkleuren, met een eigen icoontje, zodat ze ook zonder kleur te onderscheiden zijn).
+  - Spelers toevoegen en per team indelen (slepen of aantikken). Knop "Willekeurig verdelen" voor eerlijke teams.
+  - Elk team heeft **één gedeelde** tijdlijn, munten en jokers.
+  - Teams zijn om de beurt. Het team overlegt en geeft samen één antwoord.
+  - Binnen een team rouleert wie de "aanvoerder" van de beurt is (wie de kaart neerlegt en het antwoord geeft). De app toont dat: "Team Keet · Lisa legt".
+  - Open ronde en Mikester! (stelen) worden per team gedaan: de munt gaat van/naar het team.
+  - Winnen: als eerste team 10 kaarten of 8 munten (zelfde instellingen als individueel).
+- Een spel kan halverwege niet van modus wisselen. Spelers toevoegen of verwijderen mag wel (bij teams: aan een team toewijzen).
+
+### Verloop
+- 2–8 spelers (of 2–4 teams), namen invoeren aan het begin.
+- Elke speler begint met één open kaart in zijn tijdlijn.
+- Om de beurt: nummer luisteren → de speler kiest in de app een plek in zijn tijdlijn (tussen twee jaartallen).
+- Onthullen: klopt de plek, dan komt de kaart in de tijdlijn. Fout: de kaart is weg.
+- **Kaarten zijn het hoofddoel.** Munten zijn een tweede route voor spelers die goed zijn in titels en artiesten. Munten verdien en verlies je daarom alleen met titel/artiest, nooit met jaartallen.
+- **Munt verdienen (eigen beurt):** de speler aan de beurt noemt artiest **en** titel. Goed = 1 munt. Fout of geen idee = geen straf.
+- **Open ronde (instelbaar, standaard aan):** heeft de speler aan de beurt het niet goed, dan mogen de anderen het proberen. Wie het eerst roept, mag één keer raden. Goed = 1 munt. Fout = 1 munt kwijt (als je er een hebt). Daarna mag de volgende roepen. In de app: na het onthullen een knop "Open ronde" → kies de speler → goed/fout.
+- **Mike Drop (instelbaar, standaard aan):** wie in zijn eigen beurt het jaartal **precies** goed heeft **én** artiest **én** titel, krijgt een grote "MIKE DROP!"-animatie en een **joker** (geen extra munt; de normale munt voor titel + artiest krijgt hij wel).
+- **Jokers:**
+  - Per speler bijhouden en tonen (los van munten en kaarten). Jokers tellen niet mee voor de winst.
+  - Instelling bij het starten: aantal startjokers per speler (standaard 0).
+  - Alleen te gebruiken in je eigen beurt, vóór het onthullen: knop "Joker" op het speelscherm → kies een hint → de hint verschijnt → joker is op.
+  - Meerdere jokers in één beurt mag (instelbaar).
+  - **Hintsysteem uitbreidbaar:** elke hint is een los object (id, naam, beschrijving, functie die de hint toont, aan/uit in de instellingen).
+  - **Hints bij de start:**
+    - **Puntjes titel** (galgje-stijl): elke letter wordt een streepje/puntje, woorden apart, bijv. "Bohemian Rhapsody" → `_ _ _ _ _ _ _ _   _ _ _ _ _ _ _`. Leestekens, cijfers en apostroffen wel tonen zoals ze zijn. Gebruikt de schone titel.
+    - **Puntjes artiest**: hetzelfde voor de (schone) artiestnaam.
+    - Instelling per puntjes-hint: wel/niet de eerste letter van elk woord tonen (moeilijk/makkelijk).
+    - **Eerste letter van de artiest.**
+    - **Eerste letter van de titel.**
+  - **Later toe te voegen hints:** albumhoes sterk vervaagd; "vóór of na 2000"; het nummer op een ander moment laten verder spelen; hints uit handmatige velden (land, solo/band, genre).
+- **Stelen – "Mikester!" (instelbaar, standaard aan):** als een speler zijn kaart heeft neergelegd en vóór het onthullen, mag een andere speler een munt inzetten en zelf een plek in díe tijdlijn aanwijzen. Ligt de speler fout en de steler goed, dan gaat de kaart naar de tijdlijn van de steler. Ligt de steler fout, dan is zijn munt weg. In de app: knop "Mikester!" op het speelscherm → kies de steler → kies de plek.
+- Munten tellen **niet** als kaart. Ze zijn een eigen manier om te winnen (zie Winnaar).
+- Toon per speler duidelijk: aantal kaarten in de tijdlijn en aantal munten.
+- Gelijk jaartal telt als goed.
+- **Winnaar – twee manieren om te winnen:**
+  - als eerste **10 kaarten** in je tijdlijn, **of**
+  - als eerste **8 munten**.
+  - Beide aantallen instelbaar bij het starten van een spel. Toon bij de winnaar op welke manier er gewonnen is ("Gewonnen met kaarten" / "Gewonnen met munten").
+  - Bereikt een speler in dezelfde beurt beide doelen, dan wint hij gewoon.
+  - **Bereiken meerdere spelers in dezelfde beurt een doel, dan wint de speler aan de beurt.** Is die er niet bij, dan wint wie het doel als eerste bereikte.
+- Stand en tijdlijnen blijven bewaard als de app per ongeluk sluit (IndexedDB).
+
+## Meespelen op eigen telefoon (fase 7, pas bouwen als fase 1–6 werken)
+- Mike (host) start een spel en krijgt een **spelcode + QR-code** op zijn scherm. Vrienden scannen die en openen Mikester in hun browser. Geen Spotify, geen account en geen installatie nodig voor gasten.
+- Bij teamspel kiest een gast na zijn naam ook zijn team (of de host deelt hem in). Op zijn telefoon ziet hij dan de gegevens van zijn team, en de buzzer en Mikester! gelden voor zijn team.
+- Gasten vullen hun naam in en zien op hun eigen telefoon:
+  - hun eigen tijdlijn, kaarten, munten en jokers;
+  - de stand van iedereen en wie er aan de beurt is;
+  - na het onthullen: jaar, artiest en titel.
+- **Buzzer voor de open ronde:** gasten hebben een grote knop "Ik weet het!". De app bepaalt wie het eerst drukte. De host keurt goed/fout.
+- Knop "Mikester!" (stelen) en "Joker" ook op de telefoon van de gast. De host bevestigt.
+- **Alleen de host speelt muziek af** en beheert het spel. Gasten kunnen alleen hun eigen acties doen.
+- **Nooit spoilers naar gasten sturen:** titel, artiest, jaar en track-ID gaan pas naar de gasten **na** het onthullen (niet alleen verbergen in de UI, echt niet versturen).
+- Realtime-koppeling: gebruik **Firebase Realtime Database** (gratis Spark-abonnement) met anonieme login, tenzij je een duidelijk betere optie ziet. Leg mij precies uit hoe ik het Firebase-project aanmaak.
+  - Beveiligingsregels: alleen wie de spelcode heeft, kan meedoen (spelcode lang genoeg om niet te raden); alleen de host kan de spelstatus wijzigen; gasten kunnen alleen hun eigen buzzer/acties schrijven.
+  - Er worden alleen spelnamen en scores opgeslagen, niets van Spotify.
+  - Opruimen na 24 uur: het Spark-abonnement heeft geen Cloud Functions. Daarom verwijdert de host-app zijn spel bij het afsluiten en oude spellen bij het starten, en weigeren de beveiligingsregels spellen ouder dan 24 uur.
+- Werkt de verbinding niet, dan moet het spel gewoon doorgaan op de telefoon van de host (zoals in fase 4).
+
+## Ontwerp
+- Mobiel-eerst, staand formaat, grote tikvlakken (min. 48 px). Bruikbaar met één hand.
+- Donker thema met felle neonaccenten (feestsfeer), goed contrast.
+- Het scherm blijft aan tijdens het spel (Wake Lock API, als beschikbaar).
+- Geen hoezen of teksten die per ongeluk het nummer verraden.
+
+## Veiligheid en privacy
+- Geen client secret, geen eigen server, geen analytics of tracking.
+- Geen gevoelige gegevens in de repository. `.env` in `.gitignore`, met een `.env.example`.
+- Content Security Policy waar mogelijk (alleen Spotify, MusicBrainz en later Firebase toestaan). Geen externe scripts van onbekende CDN's.
+
+## Werkwijze
+Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen:
+0. Voorbereiding (handmatig, met uitleg): logo in de projectmap, GitHub-repository `mikester` (openbaar, Pages-bron "GitHub Actions"), Spotify-app in het Developer Dashboard (redirect-URI's, Client ID). De eigenaar van de Spotify-app hoeft niet in User Management te staan.
+1. Projectopzet, PWA-basis, huisstijl en iconen, Spotify-login met PKCE, één vast nummer afspelen op de telefoon. Eerst de actuele Spotify-API controleren. **Meteen deployen naar GitHub Pages via GitHub Actions.**
+2. Kaartsets: playlist importeren, jaartallen bewerken (incl. "Jaar opzoeken"), opslaan in IndexedDB, JSON export/import.
+3. Speelscherm + modus zonder kaarten (willekeurig trekken, onthullen, sets kiezen).
+4. Spelregels, in drie stappen:
+   - 4a. Spelmotor met tests, spelers, tijdlijnen, kaarten, winnaar, ongedaan maken, bewaren.
+   - 4b. Munten, open ronde, Mikester! (stelen), Mike Drop, jokers en hints.
+   - 4c. Teams.
+5. QR-scanner + PDF-export (met printcorrectie en testpagina).
+6. Afronden: testen op iPhone, uitleg om de app op het startscherm te zetten.
+7. Meespelen op eigen telefoon (zie de sectie hierboven).
+
+Algemeen:
+- Leg kort uit wat je doet. Ik ben geen ervaren programmeur, dus geef bij handmatige stappen (Spotify-dashboard, GitHub, Firebase) precieze instructies.
+- Vraag het als iets onduidelijk is, in plaats van te gokken bij grote keuzes.
+- Draai `npm run build` en de tests voordat je een fase afrondt.
