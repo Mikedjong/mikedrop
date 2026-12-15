@@ -775,3 +775,223 @@ progress::-moz-progress-bar {
   object-fit: cover;
   margin-block-end: 8px;
 }
+
+/* ---------- Fase 4a: spelers en tijdlijnen ---------- */
+
+.beurtkop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  font: 800 26px/1.2 var(--kop);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Stand: alle spelers met hun aantal kaarten. */
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stand li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--rand);
+  border-radius: 999px;
+  background: var(--vlak);
+}
+
+.stand li.aan-beurt {
+  border-color: var(--roze);
+  box-shadow: 0 0 0 1px var(--roze);
+}
+
+.stand-getal {
+  font: 800 16px var(--kop);
+  color: var(--goud);
+}
+
+/* Tijdlijn: kaarten onder elkaar, oud naar nieuw. */
+.tijdlijn {
+  inline-size: 100%;
+}
+
+.tijdlijnlijst {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tijdlijnkaart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  background: var(--vlak);
+}
+
+.tijdlijnkaart.nieuw {
+  border-color: var(--groen);
+  box-shadow: 0 0 16px rgb(61 220 151 / 0.35);
+}
+
+.tijdlijnkaart.mis {
+  border-style: dashed;
+  border-color: var(--rood);
+  opacity: 0.85;
+}
+
+.tk-jaar {
+  flex: none;
+  min-inline-size: 3.2em;
+  font: 800 18px var(--kop);
+  color: var(--goud);
+}
+
+.tk-tekst {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.tk-titel {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tk-artiest {
+  font-size: 14px;
+  color: var(--gedempt);
+}
+
+.tk-label {
+  margin-inline-start: auto;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tijdlijnkaart.nieuw .tk-label {
+  color: var(--groen);
+}
+
+.tijdlijnkaart.mis .tk-label {
+  color: var(--rood);
+}
+
+/* Plek kiezen: een tikvlak tussen elke twee kaarten (een verborgen keuzerondje). */
+.plekknop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 48px;
+  border: 2px dashed var(--rand);
+  border-radius: 14px;
+  color: var(--gedempt);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.plekknop:has(input:focus-visible) {
+  outline: 3px solid var(--cyaan);
+  outline-offset: 2px;
+}
+
+.plek-gekozen {
+  display: none;
+}
+
+.plekknop:has(input:checked) {
+  border-style: solid;
+  border-color: var(--roze);
+  background: rgb(255 79 176 / 0.15);
+  color: var(--tekst);
+  font-weight: 700;
+}
+
+.plekknop:has(input:checked) .plek-gekozen {
+  display: inline;
+}
+
+.plek-gekozen::before {
+  content: '· ';
+}
+
+/* Uitslag boven het antwoord. */
+.uitslag {
+  font: 800 20px var(--kop);
+}
+
+.uitslag.goed {
+  color: var(--groen);
+}
+
+.uitslag.fout {
+  color: var(--rood);
+}
+
+.winnaar {
+  text-align: center;
+}
+
+.winnaar-beker {
+  margin: 0;
+  font-size: 64px;
+  line-height: 1;
+}
+
+.eindstand {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  text-align: start;
+  line-height: 1.7;
+}
+
+.spelersbeheer summary {
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.spelersbeheer[open] summary {
+  margin-block-end: 12px;
+}
+
+.kale-lijst {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.spelerregel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spelerregel > :is(input, span) {
+  flex: 1;
+}
+
+.spelerregel .knop {
+  flex: none;
+  inline-size: auto;
+}

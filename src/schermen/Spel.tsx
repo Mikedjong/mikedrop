@@ -1,67 +1,97 @@
-// Het speelscherm (zonder kaarten): trekken, afspelen, onthullen, volgende.
+// Het speelscherm (zonder kaarten), met spelers en tijdlijnen.
 // Vóór het onthullen staat er niets over het nummer in de pagina: geen titel,
 // artiest, jaar of hoes, ook niet verborgen.
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { alleSets } from '../data/opslag';
+import { useEffect, useId, useRef, useState } from 'react';
+import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { SpotifyFout } from '../spotify/api';
 import { afspeelstatus, hervat, pauzeer, speelNummer, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
-import { kaartSleutel, maakStapel, trekKaart, willekeurigStart, type SpelKaart } from '../spel/stapel';
+import { kaartSleutel, maakStapel, naarKaartInfo, trekKaart, willekeurigStart, type SpelKaart } from '../spel/stapel';
 import {
-  bewaarSpel,
-  leesInstellingen,
-  leesSpel,
-  nieuwSpel,
-  wijzigInstellingen,
-  type DigitaalSpel,
-} from '../spel/spelOpslag';
+  laatsteActieTekst,
+  MAX_SPELERS,
+  MIN_SPELERS,
+  ongedaan,
+  pasToe,
+  speelAf,
+  type Actie,
+  type Toestand,
+} from '../spel/motor';
+import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
+import { isEnter } from '../onderdelen/toetsen';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
+import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 
 const MAX_NIEUWE_POGINGEN = 3;
+
+const aantalKaarten = (n: number) => (n === 1 ? '1 kaart' : `${n} kaarten`);
 
 export default function Spel() {
   useSchermAan();
   const bevestig = useBevestig();
+  const id = useId();
   const { lijst, apparaat, apparaatId, zoek } = useApparaat();
-  const [spel, setSpelState] = useState<DigitaalSpel | null>(leesSpel);
-  const spelRef = useRef(spel);
+  const [acties, setActiesState] = useState<Actie[] | null>(null);
+  const [t, setT] = useState<Toestand | null>(null);
+  const actiesRef = useRef<Actie[] | null>(null);
+  const tRef = useRef<Toestand | null>(null);
   const [stapel, setStapel] = useState<SpelKaart[] | null>(null);
+  const [plek, setPlek] = useState<number | null>(null);
   const [speelt, setSpeelt] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<string | null>(null);
+  const [nieuweNaam, setNieuweNaam] = useState('');
   const [spoilertipGezien, setTipGezien] = useState(() => leesInstellingen().spoilertipGezien);
   const onthullingRef = useRef<HTMLElement>(null);
-  const antwoordId = useId();
 
-  const setSpel = useCallback((nieuw: DigitaalSpel) => {
-    spelRef.current = nieuw;
-    bewaarSpel(nieuw);
-    setSpelState(nieuw);
-  }, []);
+  function zetActies(nieuw: Actie[]) {
+    const toestand = speelAf(nieuw);
+    actiesRef.current = nieuw;
+    tRef.current = toestand;
+    setActiesState(nieuw);
+    setT(toestand);
+    bewaarSpelActies(nieuw).catch(() => setFout('Het spel kon niet worden bewaard op dit toestel.'));
+  }
+
+  /** Voert een actie uit. False als de spelmotor hem weigert (bijv. verkeerde fase). */
+  function doeActie(a: Actie): boolean {
+    const nu = actiesRef.current;
+    if (!nu) return false;
+    const voor = tRef.current;
+    if (pasToe(voor, a) === voor) return false;
+    zetActies([...nu, a]);
+    return true;
+  }
 
   useEffect(() => {
-    if (!spel) {
-      ga('/spelen', true);
-      return;
-    }
-    alleSets().then((sets) => setStapel(maakStapel(sets, spel.setIds).kaarten));
+    Promise.all([leesSpelActies(), alleSets()]).then(([bewaard, sets]) => {
+      const toestand = bewaard && speelAf(bewaard);
+      if (!bewaard || !toestand) {
+        ga('/spelen', true);
+        return;
+      }
+      actiesRef.current = bewaard;
+      tRef.current = toestand;
+      setActiesState(bewaard);
+      setT(toestand);
+      setStapel(maakStapel(sets, toestand.setIds).kaarten);
+    });
     // Speelt er nog iets (bijv. na terugkomen in de app)?
     afspeelstatus()
       .then((s) => setSpeelt(!!s?.is_playing))
       .catch(() => {});
-    // Alleen bij het openen van het scherm.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const huidig = stapel?.find((k) => kaartSleutel(k) === spel?.huidig) ?? null;
-
   // Na het onthullen de focus naar het antwoord, zodat schermlezers het voorlezen.
+  const onthuld = t?.fase === 'onthuld';
   useEffect(() => {
-    if (spel?.onthuld) onthullingRef.current?.focus();
-  }, [spel?.onthuld]);
+    if (onthuld) onthullingRef.current?.focus();
+  }, [onthuld]);
+
+  const spelKaart = (sleutel?: string) => stapel?.find((k) => kaartSleutel(k) === sleutel) ?? null;
 
   async function doe(actie: () => Promise<void>) {
     setBezig(true);
@@ -105,22 +135,27 @@ export default function Spel() {
     }
   }
 
+  function stopMuziek() {
+    pauzeer(apparaatId).catch(() => {});
+    setSpeelt(false);
+  }
+
+  /** Trekt een kaart voor de speler aan de beurt en speelt hem af. */
   async function trek(poging = 0) {
-    const nu = spelRef.current;
+    const nu = tRef.current;
     if (!nu || !stapel) return;
     const k = trekKaart(stapel, nu.gespeeld);
     if (!k) {
-      setSpel({ ...nu, huidig: null, onthuld: false });
-      if (speelt) pauzeer(apparaatId).catch(() => {});
-      setSpeelt(false);
+      stopMuziek();
       return;
     }
     const startMs = leesInstellingen().willekeurigStart ? willekeurigStart() : 0;
-    setSpel({ ...nu, gespeeld: [...nu.gespeeld, kaartSleutel(k)], huidig: kaartSleutel(k), onthuld: false, startMs });
+    if (!doeActie({ type: 'trek', kaart: naarKaartInfo(k), startMs })) return;
+    setPlek(null);
     const gelukt = await speelKaart(k, startMs);
     if (!gelukt) {
       if (poging + 1 >= MAX_NIEUWE_POGINGEN) {
-        setFout('Een paar nummers konden niet worden afgespeeld. Controleer of Spotify werkt en tik op "Volgende".');
+        setFout('Een paar nummers konden niet worden afgespeeld. Controleer of Spotify werkt en tik op ▶.');
         return;
       }
       setMelding('Dat nummer is niet (meer) beschikbaar op Spotify. Er is een nieuwe kaart getrokken.');
@@ -128,11 +163,29 @@ export default function Spel() {
     }
   }
 
-  const volgende = () =>
+  const trekEerste = () =>
     doe(async () => {
       setMelding(null);
       await trek();
     });
+
+  const volgende = () =>
+    doe(async () => {
+      setMelding(null);
+      if (!doeActie({ type: 'volgende' })) return;
+      if (tRef.current?.fase === 'trekken') await trek();
+      else stopMuziek(); // Spel afgelopen.
+    });
+
+  function onthul() {
+    if (plek === null) {
+      setFout('Kies eerst een plek in de tijdlijn.');
+      return;
+    }
+    setFout(null);
+    setMelding(null);
+    doeActie({ type: 'onthul', plek });
+  }
 
   const pauzeHervat = () =>
     doe(async () => {
@@ -146,7 +199,8 @@ export default function Spel() {
         setSpeelt(true);
       } catch {
         // Niets om te hervatten (bijv. Spotify was gesloten): begin het nummer opnieuw.
-        if (huidig) await speelKaart(huidig, spel?.startMs ?? 0);
+        const k = spelKaart(tRef.current?.kaart?.sleutel);
+        if (k) await speelKaart(k, tRef.current?.startMs ?? 0);
       }
     });
 
@@ -158,36 +212,78 @@ export default function Spel() {
 
   const opnieuw = () =>
     doe(async () => {
-      await spoelNaar(spel?.startMs ?? 0, apparaatId);
+      await spoelNaar(tRef.current?.startMs ?? 0, apparaatId);
       if (!speelt) {
         await hervat(apparaatId);
         setSpeelt(true);
       }
     });
 
-  function onthul() {
-    if (spel) setSpel({ ...spel, onthuld: true });
-  }
+  const maakOngedaan = () =>
+    doe(async () => {
+      const nu = actiesRef.current;
+      if (!nu) return;
+      const terug = ongedaan(nu);
+      const weg = nu.slice(terug.length);
+      zetActies(terug);
+      setMelding(null);
+      const laatste = weg[weg.length - 1];
+      if (laatste?.type === 'onthul') setPlek(laatste.plek);
+      // Hoorde er een andere kaart bij? Dan klopt de muziek niet meer.
+      if (weg.some((a) => a.type === 'trek')) {
+        const k = spelKaart(tRef.current?.kaart?.sleutel);
+        if (k && tRef.current?.fase !== 'afgelopen') await speelKaart(k, tRef.current?.startMs ?? 0);
+        else stopMuziek();
+      }
+    });
 
   async function stoppen() {
     if (speelt) pauzeer(apparaatId).catch(() => {});
     ga('/spelen');
   }
 
-  async function opnieuwBeginnen() {
-    if (!spel) return;
-    const ok = await bevestig({
-      titel: 'Opnieuw beginnen?',
-      tekst: 'Alle kaarten uit deze sets doen weer mee.',
-      ja: 'Opnieuw beginnen',
-    });
-    if (ok) setSpel(nieuwSpel(spel.setIds));
+  function voegSpelerToe() {
+    const naam = nieuweNaam.trim();
+    const nu = tRef.current;
+    if (!naam || !nu || !stapel) return;
+    if (nu.spelers.some((s) => s.naam.toLowerCase() === naam.toLowerCase())) {
+      setFout(`"${naam}" speelt al mee. Kies een andere naam.`);
+      return;
+    }
+    const k = trekKaart(stapel, nu.gespeeld);
+    if (!k) {
+      setFout('Er zijn geen kaarten meer over voor een nieuwe speler.');
+      return;
+    }
+    setFout(null);
+    doeActie({ type: 'voegSpelerToe', speler: { id: crypto.randomUUID().slice(0, 8), naam, startkaart: naarKaartInfo(k) } });
+    setNieuweNaam('');
   }
 
-  if (!spel || !stapel) return <div className="laden">Laden…</div>;
+  async function verwijderSpeler(spelerId: string, naam: string) {
+    const ok = await bevestig({
+      titel: `${naam} verwijderen?`,
+      tekst: 'De tijdlijn van deze speler verdwijnt. Met "Ongedaan maken" haal je hem terug.',
+      ja: 'Verwijderen',
+    });
+    if (!ok) return;
+    const wasAanBeurt = tRef.current?.spelers[tRef.current.beurt]?.id === spelerId;
+    if (doeActie({ type: 'verwijderSpeler', spelerId }) && wasAanBeurt) {
+      setPlek(null);
+      stopMuziek();
+    }
+  }
 
-  const klaar = spel.gespeeld.length > 0 && !spel.huidig;
-  const nogOver = stapel.length - spel.gespeeld.filter((s) => stapel.some((k) => kaartSleutel(k) === s)).length;
+  if (!t || !acties || !stapel) return <div className="laden">Laden…</div>;
+
+  const aanBeurt = t.spelers[t.beurt];
+  const kaart = t.kaart;
+  const huidig = spelKaart(kaart?.sleutel);
+  const nogOver = stapel.filter((k) => !t.gespeeld.includes(kaartSleutel(k))).length;
+  const kaartenOp = t.fase === 'trekken' && nogOver === 0;
+  const ongedaanTekst = laatsteActieTekst(acties);
+  const winnaar = t.winnaar && t.spelers.find((s) => s.id === t.winnaar!.spelerId);
+  const stand = [...t.spelers].sort((a, b) => b.tijdlijn.length - a.tijdlijn.length);
 
   return (
     <main className="scherm speelscherm">
@@ -196,11 +292,21 @@ export default function Spel() {
           ← Stoppen
         </button>
         <span className="klein-tekst">
-          {klaar
-            ? `${spel.gespeeld.length} kaarten gespeeld`
-            : `${spel.huidig ? `Kaart ${spel.gespeeld.length}` : 'Klaar om te starten'} · nog ${nogOver}`}
+          Doel: {t.instellingen.doelKaarten} kaarten · nog {nogOver} nummers
         </span>
       </div>
+
+      <ol className="stand" role="list" aria-label="Stand">
+        {t.spelers.map((s, i) => (
+          <li key={s.id} className={i === t.beurt && !winnaar ? 'aan-beurt' : ''} aria-current={i === t.beurt && !winnaar ? 'true' : undefined}>
+            <span className="stand-naam">{s.naam}</span>
+            <span className="stand-getal">
+              {s.tijdlijn.length}
+              <span className="visueel-verborgen"> kaarten</span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
       {!spoilertipGezien && (
         <div className="melding info knoppen">
@@ -224,7 +330,7 @@ export default function Spel() {
         </div>
       )}
 
-      {lijst?.length === 0 && (
+      {lijst?.length === 0 && !winnaar && (
         <div className="melding info knoppen">
           Open eerst de Spotify-app en speel kort iets af. Kom daarna terug naar Mikester.
           <a className="knop klein" href="spotify:">
@@ -237,97 +343,219 @@ export default function Spel() {
       )}
 
       <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
-      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
-      {klaar ? (
+      {winnaar ? (
+        <section className="kaart knoppen winnaar" aria-labelledby={`${id}-winnaar`}>
+          <p className="winnaar-beker" aria-hidden="true">
+            🏆
+          </p>
+          <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
+            {winnaar.naam} wint!
+          </h1>
+          <p style={{ margin: 0 }}>
+            {t.winnaar!.manier === 'kaarten' ? 'Gewonnen met kaarten' : 'Gewonnen met munten'} ·{' '}
+            {aantalKaarten(winnaar.tijdlijn.length)} in de tijdlijn
+          </p>
+          <h2 className="label">Eindstand</h2>
+          <ol className="eindstand">
+            {stand.map((s) => (
+              <li key={s.id}>
+                {s.naam}: {aantalKaarten(s.tijdlijn.length)}
+              </li>
+            ))}
+          </ol>
+          {t.kaart && t.uitslag?.goed && winnaar.id === aanBeurt.id ? (
+            <TijdlijnUitslag
+              tijdlijn={winnaar.tijdlijn}
+              kaart={t.kaart}
+              uitslag={t.uitslag}
+              titel={`Tijdlijn van ${winnaar.naam}`}
+            />
+          ) : (
+            <TijdlijnTonen tijdlijn={winnaar.tijdlijn} titel={`Tijdlijn van ${winnaar.naam}`} />
+          )}
+          <button type="button" className="knop" onClick={() => ga('/spelen')}>
+            Nieuw spel
+          </button>
+        </section>
+      ) : kaartenOp ? (
         <section className="kaart knoppen" style={{ textAlign: 'center' }}>
           <h1 className="paginatitel" style={{ margin: 0 }}>
             Alle kaarten zijn gespeeld!
           </h1>
-          <button type="button" className="knop" onClick={() => setSpel(nieuwSpel(spel.setIds))}>
-            Opnieuw met dezelfde sets
-          </button>
-          <button type="button" className="knop secundair" onClick={() => ga('/spelen')}>
-            Andere sets kiezen
+          <p style={{ margin: 0 }}>
+            Niemand haalde {t.instellingen.doelKaarten} kaarten. De meeste kaarten:{' '}
+            <strong>{stand[0].naam}</strong> ({stand[0].tijdlijn.length}).
+          </p>
+          <button type="button" className="knop" onClick={() => ga('/spelen')}>
+            Nieuw spel
           </button>
         </section>
-      ) : !huidig ? (
+      ) : t.fase === 'trekken' ? (
         <div className="speelmidden">
+          <h1 className="beurtkop">
+            <span className="klein-tekst">Aan de beurt</span>
+            {aanBeurt.naam}
+          </h1>
           <div className="kaartrug" aria-hidden="true">
             ?
           </div>
-          <button type="button" className="knop groot" onClick={volgende} disabled={bezig || !apparaatId}>
+          <button type="button" className="knop groot" onClick={trekEerste} disabled={bezig || !apparaatId}>
             Trek een kaart
           </button>
+          <TijdlijnTonen tijdlijn={aanBeurt.tijdlijn} titel={`Tijdlijn van ${aanBeurt.naam}`} />
         </div>
       ) : (
         <>
-          {spel.onthuld ? (
-            <section
-              className="onthulling"
-              ref={onthullingRef}
-              tabIndex={-1}
-              aria-labelledby={`${antwoordId}-jaar ${antwoordId}-titel ${antwoordId}-artiest`}
-            >
-              {huidig.kaart.hoesUrl && (
-                <img className="hoes" src={huidig.kaart.hoesUrl} alt="" width={120} height={120} decoding="async" />
-              )}
-              <p className="onthul-jaar" id={`${antwoordId}-jaar`}>
-                {huidig.kaart.jaar}
-              </p>
-              <p className="onthul-titel" id={`${antwoordId}-titel`}>
-                {huidig.kaart.schoneTitel}
-              </p>
-              <p className="onthul-artiest" id={`${antwoordId}-artiest`}>
-                {huidig.kaart.artiest}
-              </p>
-              <p className="klein-tekst" style={{ margin: 0 }}>
-                {huidig.setNaam} · #{huidig.kaart.id}
-              </p>
-            </section>
-          ) : (
-            <div className="speelmidden">
-              <button
-                type="button"
-                className="speelknop"
-                onClick={pauzeHervat}
-                disabled={bezig}
-                aria-label={speelt ? 'Pauze' : 'Afspelen'}
+          <h1 className="beurtkop">
+            <span className="klein-tekst">Aan de beurt</span>
+            {aanBeurt.naam}
+          </h1>
+
+          {t.fase === 'onthuld' && kaart && t.uitslag ? (
+            <>
+              <section
+                className="onthulling"
+                ref={onthullingRef}
+                tabIndex={-1}
+                aria-labelledby={`${id}-uitslag ${id}-jaar ${id}-titel ${id}-artiest`}
               >
-                <span aria-hidden="true">{speelt ? '❚❚' : '▶'}</span>
+                <p className={`uitslag ${t.uitslag.goed ? 'goed' : 'fout'}`} id={`${id}-uitslag`}>
+                  {t.uitslag.goed ? 'Goed!' : 'Helaas, fout'}
+                </p>
+                {huidig?.kaart.hoesUrl && (
+                  <img className="hoes" src={huidig.kaart.hoesUrl} alt="" width={120} height={120} decoding="async" />
+                )}
+                <p className="onthul-jaar" id={`${id}-jaar`}>
+                  {kaart.jaar}
+                </p>
+                <p className="onthul-titel" id={`${id}-titel`}>
+                  {kaart.titel}
+                </p>
+                <p className="onthul-artiest" id={`${id}-artiest`}>
+                  {kaart.artiest}
+                </p>
+                {huidig && (
+                  <p className="klein-tekst" style={{ margin: 0 }}>
+                    {huidig.setNaam} · #{huidig.kaart.id}
+                  </p>
+                )}
+              </section>
+              <button type="button" className="knop groot" onClick={volgende} disabled={bezig}>
+                Volgende
+              </button>
+              <div className="rij bedieningsrij">
+                <button type="button" className="knop secundair klein" onClick={pauzeHervat} disabled={bezig}>
+                  {speelt ? 'Pauze' : 'Afspelen'}
+                </button>
+                <button type="button" className="knop secundair klein" onClick={opnieuw} disabled={bezig}>
+                  Opnieuw
+                </button>
+              </div>
+              <TijdlijnUitslag
+                tijdlijn={aanBeurt.tijdlijn}
+                kaart={kaart}
+                uitslag={t.uitslag}
+                titel={`Tijdlijn van ${aanBeurt.naam}`}
+              />
+            </>
+          ) : (
+            <>
+              <div className="speelmidden">
+                <button
+                  type="button"
+                  className="speelknop"
+                  onClick={pauzeHervat}
+                  disabled={bezig}
+                  aria-label={speelt ? 'Pauze' : 'Afspelen'}
+                >
+                  <span aria-hidden="true">{speelt ? '❚❚' : '▶'}</span>
+                </button>
+              </div>
+              <div className="rij bedieningsrij">
+                <button type="button" className="knop secundair klein" onClick={plusTien} disabled={bezig}>
+                  +10 s
+                </button>
+                <button type="button" className="knop secundair klein" onClick={opnieuw} disabled={bezig}>
+                  Opnieuw
+                </button>
+              </div>
+              <TijdlijnKiezen
+                tijdlijn={aanBeurt.tijdlijn}
+                plek={plek}
+                bijKiezen={(p) => {
+                  setPlek(p);
+                  setFout(null);
+                }}
+                legend={`Waar legt ${aanBeurt.naam} de kaart?`}
+              />
+              <button type="button" className="knop groot onthulknop" onClick={onthul}>
+                Onthul
+              </button>
+            </>
+          )}
+        </>
+      )}
+
+      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
+
+      {ongedaanTekst && (
+        <button type="button" className="knop secundair" onClick={maakOngedaan} disabled={bezig}>
+          ↶ Ongedaan maken: {ongedaanTekst}
+        </button>
+      )}
+
+      {!winnaar && (
+        <details className="kaart spelersbeheer">
+          <summary>Spelers aanpassen</summary>
+          <ul className="knoppen kale-lijst" role="list">
+            {t.spelers.map((s) => (
+              <li key={s.id} className="spelerregel">
+                <span>
+                  {s.naam} <span className="klein-tekst">· {aantalKaarten(s.tijdlijn.length)}</span>
+                </span>
+                {t.spelers.length > MIN_SPELERS && (
+                  <button
+                    type="button"
+                    className="knop secundair klein"
+                    onClick={() => verwijderSpeler(s.id, s.naam)}
+                  >
+                    Verwijderen
+                    <span className="visueel-verborgen"> {s.naam}</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {t.spelers.length < MAX_SPELERS && (
+            <div className="spelerregel">
+              <label className="visueel-verborgen" htmlFor={`${id}-nieuw`}>
+                Naam nieuwe speler
+              </label>
+              <input
+                id={`${id}-nieuw`}
+                name="nieuweSpeler"
+                type="text"
+                value={nieuweNaam}
+                placeholder="Naam nieuwe speler"
+                maxLength={20}
+                autoComplete="off"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                onChange={(e) => setNieuweNaam(e.target.value)}
+                onKeyDown={(e) => {
+                  if (isEnter(e)) voegSpelerToe();
+                }}
+              />
+              <button type="button" className="knop secundair klein" onClick={voegSpelerToe}>
+                Toevoegen
               </button>
             </div>
           )}
-
-          <div className="rij bedieningsrij">
-            {spel.onthuld && (
-              <button
-                type="button"
-                className="knop secundair klein"
-                onClick={pauzeHervat}
-                disabled={bezig}
-              >
-                {speelt ? 'Pauze' : 'Afspelen'}
-              </button>
-            )}
-            <button type="button" className="knop secundair klein" onClick={plusTien} disabled={bezig}>
-              +10 s
-            </button>
-            <button type="button" className="knop secundair klein" onClick={opnieuw} disabled={bezig}>
-              Opnieuw
-            </button>
-          </div>
-
-          {spel.onthuld ? (
-            <button type="button" className="knop groot" onClick={volgende} disabled={bezig}>
-              Volgende
-            </button>
-          ) : (
-            <button type="button" className="knop groot onthulknop" onClick={onthul}>
-              Onthul
-            </button>
-          )}
-        </>
+          <p className="klein-tekst" style={{ margin: 0 }}>
+            Een nieuwe speler begint met één open kaart en komt als laatste aan de beurt.
+          </p>
+        </details>
       )}
 
       <div className="speelvoet klein-tekst">
@@ -335,11 +563,6 @@ export default function Spel() {
         <button type="button" className="link-knop" onClick={() => ga('/instellingen')}>
           Instellingen
         </button>
-        {spel.gespeeld.length > 0 && (
-          <button type="button" className="link-knop" onClick={opnieuwBeginnen}>
-            Opnieuw beginnen
-          </button>
-        )}
       </div>
     </main>
   );

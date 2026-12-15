@@ -2,6 +2,7 @@
 // Pure functies, zodat ze makkelijk te testen zijn.
 import type { Kaart, KaartSet } from '../data/model';
 import { nummerSleutel } from '../data/opschonen';
+import type { KaartInfo } from './motor';
 
 export type SpelKaart = { setId: string; setNaam: string; kaart: Kaart };
 
@@ -58,6 +59,34 @@ export function trekKaart(
   const over = stapel.filter((k) => !al.has(kaartSleutel(k)));
   if (!over.length) return null;
   return over[Math.min(over.length - 1, Math.floor(willekeurig() * over.length))];
+}
+
+/** De gegevens van een kaart die de spelmotor bewaart. */
+export function naarKaartInfo(k: SpelKaart): KaartInfo {
+  return {
+    sleutel: kaartSleutel(k),
+    jaar: k.kaart.jaar,
+    titel: k.kaart.schoneTitel,
+    artiest: k.kaart.artiest,
+  };
+}
+
+/** Trekt `aantal` verschillende kaarten (bijv. de startkaarten). Null als er te weinig zijn. */
+export function trekKaarten(
+  stapel: SpelKaart[],
+  gespeeld: Iterable<string>,
+  aantal: number,
+  willekeurig: () => number = Math.random,
+): SpelKaart[] | null {
+  const al = [...gespeeld];
+  const getrokken: SpelKaart[] = [];
+  for (let i = 0; i < aantal; i++) {
+    const k = trekKaart(stapel, al, willekeurig);
+    if (!k) return null;
+    getrokken.push(k);
+    al.push(kaartSleutel(k));
+  }
+  return getrokken;
 }
 
 /** Willekeurig startpunt in milliseconden (standaard tussen 30 en 60 seconden). */

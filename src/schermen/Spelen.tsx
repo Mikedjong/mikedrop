@@ -1,11 +1,13 @@
-// Spelen: kies een modus en (zonder kaarten) de sets waaruit getrokken wordt.
+// Spelen: kies een modus, de sets waaruit getrokken wordt, en de spelers.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KaartSet } from '../data/model';
-import { alleSets } from '../data/opslag';
+import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { isIngelogd } from '../spotify/auth';
-import { maakStapel } from '../spel/stapel';
-import { leesSpel, nieuwSpel } from '../spel/spelOpslag';
+import { maakStapel, naarKaartInfo, trekKaarten } from '../spel/stapel';
+import { MAX_SPELERS, MIN_SPELERS, speelAf, STANDAARD_SPELINSTELLINGEN, type Actie, type Toestand } from '../spel/motor';
+import { bewaarSpelersnamen, leesSpelersnamen, ruimOudSpelOp } from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
+import { enterBevestigt } from '../onderdelen/toetsen';
 import { ga } from '../router';
 import { setOmschrijving } from './Kaartsets';
 
@@ -43,19 +45,31 @@ function CategorieVink({
   );
 }
 
+const nieuweId = () => crypto.randomUUID().slice(0, 8);
+
 export default function Spelen() {
   const bevestig = useBevestig();
-  const kopId = useId();
+  const formId = useId();
   const [sets, setSets] = useState<KaartSet[] | null>(null);
-  const [gekozen, setGekozen] = useState<Set<string>>(() => new Set(leesSpel()?.setIds ?? []));
+  const [lopend, setLopend] = useState<Toestand | null>(null);
+  const [gekozen, setGekozen] = useState<Set<string>>(new Set());
+  const [namen, setNamen] = useState<{ id: string; naam: string }[]>(() => {
+    const oud = leesSpelersnamen();
+    const lijst = oud.length >= MIN_SPELERS ? oud : ['', ''];
+    return lijst.map((naam) => ({ id: nieuweId(), naam }));
+  });
+  const [doelKaarten, setDoelKaarten] = useState(String(STANDAARD_SPELINSTELLINGEN.doelKaarten));
   const [fout, setFout] = useState<string | null>(null);
-  const lopend = leesSpel();
+  const foutRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    alleSets().then((alle) => {
+    ruimOudSpelOp();
+    Promise.all([alleSets(), leesSpelActies()]).then(([alle, acties]) => {
       setSets(alle);
-      // Alleen sets die nog bestaan.
-      setGekozen((g) => new Set([...g].filter((id) => alle.some((s) => s.id === id))));
+      const t = acties ? speelAf(acties) : null;
+      setLopend(t);
+      // Dezelfde sets als het vorige spel, voor zover ze nog bestaan.
+      if (t) setGekozen(new Set(t.setIds.filter((id) => alle.some((s) => s.id === id))));
     });
   }, []);
 
@@ -79,16 +93,43 @@ export default function Spelen() {
     });
   }
 
-  async function start(ids: string[]) {
-    if (lopend?.gespeeld.length) {
+  function toonFout(tekst: string) {
+    setFout(tekst);
+    requestAnimationFrame(() => foutRef.current?.scrollIntoView({ block: 'center' }));
+  }
+
+  async function start(setIds: string[]) {
+    const spelers = namen.map((n) => ({ ...n, naam: n.naam.trim() })).filter((n) => n.naam);
+    const doel = Number(doelKaarten);
+    const sp = sets ? maakStapel(sets, setIds) : null;
+
+    if (!setIds.length) return toonFout('Kies eerst een of meer sets.');
+    if (spelers.length < MIN_SPELERS) return toonFout(`Vul minstens ${MIN_SPELERS} namen in.`);
+    const dubbel = spelers.find((s, i) => spelers.findIndex((t) => t.naam.toLowerCase() === s.naam.toLowerCase()) !== i);
+    if (dubbel) return toonFout(`De naam "${dubbel.naam}" staat er twee keer in. Maak ze verschillend.`);
+    if (!Number.isInteger(doel) || doel < 3 || doel > 30) return toonFout('Kies een doel tussen 3 en 30 kaarten.');
+    const startkaarten = sp && trekKaarten(sp.kaarten, [], spelers.length);
+    if (!startkaarten || sp.kaarten.length < spelers.length * 3) {
+      return toonFout('Er zitten te weinig nummers in deze sets voor zoveel spelers. Kies meer sets.');
+    }
+
+    if (lopend && !lopend.winnaar) {
       const ok = await bevestig({
         titel: 'Nieuw spel beginnen?',
-        tekst: `Het huidige spel (${lopend.gespeeld.length} kaarten gespeeld) stopt. Alle kaarten doen weer mee.`,
+        tekst: 'Het spel dat nu bezig is, stopt en wordt gewist.',
         ja: 'Nieuw spel',
       });
       if (!ok) return;
     }
-    nieuwSpel(ids);
+
+    const actie: Actie = {
+      type: 'start',
+      setIds,
+      instellingen: { ...STANDAARD_SPELINSTELLINGEN, doelKaarten: doel },
+      spelers: spelers.map((s, i) => ({ id: s.id, naam: s.naam, startkaart: naarKaartInfo(startkaarten[i]) })),
+    };
+    bewaarSpelersnamen(spelers.map((s) => s.naam));
+    await bewaarSpelActies([actie]);
     ga('/spel');
   }
 
@@ -99,12 +140,16 @@ export default function Spelen() {
           ← Start
         </button>
         <h1 className="paginatitel">Spelen</h1>
-        <div className="melding info">Log eerst in bij Spotify (op het startscherm). Alleen jouw telefoon speelt de muziek af.</div>
+        <div className="melding info">
+          Log eerst in bij Spotify (op het startscherm). Alleen jouw telefoon speelt de muziek af.
+        </div>
       </main>
     );
   }
 
   if (!sets) return <div className="laden">Laden…</div>;
+
+  const ingevuld = namen.filter((n) => n.naam.trim()).length;
 
   return (
     <main className="scherm">
@@ -113,11 +158,11 @@ export default function Spelen() {
       </button>
       <h1 className="paginatitel">Spelen</h1>
 
-      {lopend && lopend.gespeeld.length > 0 && (
+      {lopend && !lopend.winnaar && (
         <section className="kaart knoppen">
           <h2 style={{ margin: 0 }}>Spel bezig</h2>
           <p className="klein-tekst" style={{ margin: 0 }}>
-            {lopend.gespeeld.length} {lopend.gespeeld.length === 1 ? 'kaart' : 'kaarten'} gespeeld.
+            {lopend.spelers.map((s) => `${s.naam} (${s.tijdlijn.length})`).join(' · ')}
           </p>
           <button type="button" className="knop" onClick={() => ga('/spel')}>
             Verder spelen
@@ -142,62 +187,143 @@ export default function Spelen() {
       ) : (
         <form
           className="kaart knoppen"
-          aria-labelledby={kopId}
+          aria-labelledby={`${formId}-kop`}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (!stapel?.kaarten.length) {
-              setFout(gekozen.size ? 'In deze sets staan geen nummers met een jaartal.' : 'Kies eerst een of meer sets.');
-              return;
-            }
             start([...gekozen]);
           }}
         >
-          <h2 id={kopId} style={{ margin: 0 }}>
+          <h2 id={`${formId}-kop`} style={{ margin: 0 }}>
             Zonder kaarten
           </h2>
-          <p className="klein-tekst" style={{ margin: 0 }}>
-            De app trekt willekeurig nummers uit de sets die je kiest.
-          </p>
 
-          <button type="button" className="knop secundair" onClick={() => start(sets.map((s) => s.id))}>
-            Alles mixen
-          </button>
+          <fieldset className="kale-groep knoppen">
+            <legend className="label">1. Welke nummers?</legend>
+            <button type="button" className="knop secundair klein" onClick={() => zet(sets.map((s) => s.id), true)}>
+              Alles mixen
+            </button>
+            {perCategorie.map(([categorie, inCategorie]) => (
+              <fieldset key={categorie} className="kale-groep setgroep">
+                <legend className="visueel-verborgen">{categorie}</legend>
+                <CategorieVink
+                  naam={categorie}
+                  aantal={inCategorie.length}
+                  gekozen={inCategorie.filter((s) => gekozen.has(s.id)).length}
+                  bijWijziging={(aan) => zet(inCategorie.map((s) => s.id), aan)}
+                />
+                {inCategorie.map((s) => (
+                  <label key={s.id} className="keuze">
+                    <input
+                      type="checkbox"
+                      name="set"
+                      value={s.id}
+                      checked={gekozen.has(s.id)}
+                      onChange={(e) => zet([s.id], e.target.checked)}
+                    />
+                    <span>
+                      {s.naam}
+                      <span className="klein-tekst"> · {setOmschrijving(s)}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+            <p className="klein-tekst" role="status" style={{ margin: 0 }}>
+              {stapel && gekozen.size > 0
+                ? `${stapel.kaarten.length} nummers${stapel.dubbel ? ` · ${stapel.dubbel} dubbel overgeslagen` : ''}${
+                    stapel.zonderJaar ? ` · ${stapel.zonderJaar} zonder jaartal overgeslagen` : ''
+                  }`
+                : 'Nog geen sets gekozen.'}
+            </p>
+          </fieldset>
 
-          {perCategorie.map(([categorie, inCategorie]) => (
-            <fieldset key={categorie} className="kale-groep setgroep">
-              <legend className="visueel-verborgen">{categorie}</legend>
-              <CategorieVink
-                naam={categorie}
-                aantal={inCategorie.length}
-                gekozen={inCategorie.filter((s) => gekozen.has(s.id)).length}
-                bijWijziging={(aan) => zet(inCategorie.map((s) => s.id), aan)}
-              />
-              {inCategorie.map((s) => (
-                <label key={s.id} className="keuze">
-                  <input
-                    type="checkbox"
-                    name="set"
-                    value={s.id}
-                    checked={gekozen.has(s.id)}
-                    onChange={(e) => zet([s.id], e.target.checked)}
-                  />
-                  <span>
-                    {s.naam}
-                    <span className="klein-tekst"> · {setOmschrijving(s)}</span>
-                  </span>
+          <fieldset className="kale-groep knoppen">
+            <legend className="label">2. Hoe spelen jullie?</legend>
+            <label className="keuze">
+              <input type="radio" name="modus" value="individueel" defaultChecked />
+              <span>Individueel · ieder een eigen tijdlijn</span>
+            </label>
+            <label className="keuze">
+              <input type="radio" name="modus" value="teams" disabled />
+              <span>
+                Teams <span className="klein-tekst">· komt in fase 4c</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset className="kale-groep knoppen">
+            <legend className="label">
+              3. Spelers ({ingevuld} van max. {MAX_SPELERS})
+            </legend>
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              In deze volgorde zijn jullie aan de beurt. Iedereen begint met één open kaart.
+            </p>
+            {namen.map((n, i) => (
+              <div key={n.id} className="spelerregel">
+                <label className="visueel-verborgen" htmlFor={`${formId}-${n.id}`}>
+                  Naam speler {i + 1}
                 </label>
-              ))}
-            </fieldset>
-          ))}
+                <input
+                  id={`${formId}-${n.id}`}
+                  name="speler"
+                  type="text"
+                  value={n.naam}
+                  placeholder={`Speler ${i + 1}`}
+                  maxLength={20}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  onChange={(e) => {
+                    setFout(null);
+                    setNamen((lijst) => lijst.map((x) => (x.id === n.id ? { ...x, naam: e.target.value } : x)));
+                  }}
+                  onKeyDown={enterBevestigt}
+                />
+                {namen.length > MIN_SPELERS && (
+                  <button
+                    type="button"
+                    className="knop secundair klein ikoonknop"
+                    aria-label={`${n.naam || `Speler ${i + 1}`} weghalen`}
+                    onClick={() => setNamen((lijst) => lijst.filter((x) => x.id !== n.id))}
+                  >
+                    <span aria-hidden="true">✕</span>
+                  </button>
+                )}
+              </div>
+            ))}
+            {namen.length < MAX_SPELERS && (
+              <button
+                type="button"
+                className="knop secundair klein"
+                onClick={() => setNamen((lijst) => [...lijst, { id: nieuweId(), naam: '' }])}
+              >
+                + Speler
+              </button>
+            )}
+          </fieldset>
 
-          <p className="klein-tekst" role="status" style={{ margin: 0 }}>
-            {stapel && gekozen.size > 0
-              ? `${stapel.kaarten.length} nummers${stapel.dubbel ? ` · ${stapel.dubbel} dubbel overgeslagen` : ''}${
-                  stapel.zonderJaar ? ` · ${stapel.zonderJaar} zonder jaartal overgeslagen` : ''
-                }`
-              : 'Kies een of meer sets.'}
-          </p>
-          <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
+          <div>
+            <label className="label" htmlFor={`${formId}-doel`}>
+              4. Winnen met hoeveel kaarten in je tijdlijn?
+            </label>
+            <input
+              id={`${formId}-doel`}
+              name="doelKaarten"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={2}
+              value={doelKaarten}
+              onChange={(e) => setDoelKaarten(e.target.value.replace(/\D/g, ''))}
+              style={{ maxInlineSize: '6rem' }}
+              enterKeyHint="done"
+            />
+          </div>
+
+          <div role="alert" ref={foutRef}>
+            {fout && <div className="melding fout">{fout}</div>}
+          </div>
           <button type="submit" className="knop">
             Start spel
           </button>

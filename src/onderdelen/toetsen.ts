@@ -6,8 +6,12 @@ import type { KeyboardEvent } from 'react';
  * de volgorde-fout in Safari af.
  */
 export function enterBevestigt(e: KeyboardEvent<HTMLInputElement>): void {
-  if (e.key !== 'Enter') return;
+  if (isEnter(e)) e.currentTarget.blur();
+}
+
+/** True bij een echte Enter (geen IME-bevestiging). Voorkomt ook het standaardgedrag. */
+export function isEnter(e: KeyboardEvent<HTMLInputElement>): boolean {
+  if (e.key !== 'Enter') return false;
   e.preventDefault();
-  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-  e.currentTarget.blur();
+  return !(e.nativeEvent.isComposing || e.keyCode === 229);
 }

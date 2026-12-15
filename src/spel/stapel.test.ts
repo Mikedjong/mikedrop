@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Kaart, KaartSet } from '../data/model';
-import { kaartSleutel, maakStapel, trekKaart, willekeurigStart } from './stapel';
+import { kaartSleutel, maakStapel, naarKaartInfo, trekKaart, trekKaarten, willekeurigStart } from './stapel';
 
 const kaart = (id: string, trackId: string, artiest: string, titel: string, jaar = 1980): Kaart => ({
   id,
@@ -68,6 +68,20 @@ describe('trekKaart', () => {
 
   it('geeft null als alles gespeeld is', () => {
     expect(trekKaart(stapel, stapel.map(kaartSleutel))).toBeNull();
+  });
+});
+
+describe('trekKaarten', () => {
+  const stapel = maakStapel([a, b], ['a', 'b']).kaarten;
+  it('trekt verschillende kaarten', () => {
+    const k = trekKaarten(stapel, [], 3, () => 0)!;
+    expect(k.map(kaartSleutel)).toEqual(['a:001', 'a:002', 'b:003']);
+  });
+  it('geeft null als er te weinig kaarten zijn', () => {
+    expect(trekKaarten(stapel, ['a:001'], 3)).toBeNull();
+  });
+  it('zet een kaart om voor de spelmotor', () => {
+    expect(naarKaartInfo(stapel[0])).toEqual({ sleutel: 'a:001', jaar: 1975, titel: 'Bohemian Rhapsody', artiest: 'Queen' });
   });
 });
 

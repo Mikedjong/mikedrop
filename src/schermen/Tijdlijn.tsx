@@ -1,0 +1,123 @@
+// De tijdlijn van een speler: open kaarten op jaartal. Bij het spelen staan er
+// keuzerondjes tussen de kaarten om de plek te kiezen.
+import { Fragment, useId } from 'react';
+import type { KaartInfo, Uitslag } from '../spel/motor';
+
+function KaartInhoud({ k, label }: { k: KaartInfo; label?: string }) {
+  return (
+    <>
+      <span className="tk-jaar">{k.jaar}</span>
+      <span className="tk-tekst">
+        <span className="tk-titel">{k.titel}</span>
+        <span className="tk-artiest">{k.artiest}</span>
+      </span>
+      {label && <span className="tk-label">{label}</span>}
+    </>
+  );
+}
+
+function plekNaam(tijdlijn: KaartInfo[], plek: number): string {
+  if (plek === 0) return `Vóór ${tijdlijn[0].jaar}`;
+  if (plek === tijdlijn.length) return `Na ${tijdlijn[plek - 1].jaar}`;
+  return `Tussen ${tijdlijn[plek - 1].jaar} en ${tijdlijn[plek].jaar}`;
+}
+
+/**
+ * Plek kiezen: een keuzerondje vóór, tussen en na de kaarten. Geen lijst-opmaak
+ * om de rondjes heen: een schermlezer telt de keuzes in een fieldset zelf al.
+ */
+export function TijdlijnKiezen({
+  tijdlijn,
+  plek,
+  bijKiezen,
+  legend,
+}: {
+  tijdlijn: KaartInfo[];
+  plek: number | null;
+  bijKiezen: (plek: number) => void;
+  legend: string;
+}) {
+  const naam = useId();
+  return (
+    <fieldset className="kale-groep tijdlijn">
+      <legend className="label">{legend}</legend>
+      <div className="tijdlijnlijst">
+        {Array.from({ length: tijdlijn.length + 1 }, (_, p) => (
+          <Fragment key={p}>
+            <label className="plekknop">
+              <input
+                type="radio"
+                name={naam}
+                value={p}
+                checked={plek === p}
+                onChange={() => bijKiezen(p)}
+                className="visueel-verborgen"
+              />
+              <span className="plek-tekst">{plekNaam(tijdlijn, p)}</span>
+              <span className="plek-gekozen" aria-hidden="true">
+                Hier leggen
+              </span>
+            </label>
+            {p < tijdlijn.length && (
+              <div className="tijdlijnkaart">
+                <KaartInhoud k={tijdlijn[p]} />
+              </div>
+            )}
+          </Fragment>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Tijdlijn na het onthullen: de nieuwe kaart gemarkeerd, of (bij fout) waar hij had moeten liggen. */
+export function TijdlijnUitslag({
+  tijdlijn,
+  kaart,
+  uitslag,
+  titel,
+}: {
+  tijdlijn: KaartInfo[];
+  kaart: KaartInfo;
+  uitslag: Uitslag;
+  titel: string;
+}) {
+  const items = uitslag.goed
+    ? tijdlijn.map((k) => ({ k, soort: k.sleutel === kaart.sleutel ? ('nieuw' as const) : null }))
+    : [
+        ...tijdlijn.slice(0, uitslag.juistePlek).map((k) => ({ k, soort: null })),
+        { k: kaart, soort: 'mis' as const },
+        ...tijdlijn.slice(uitslag.juistePlek).map((k) => ({ k, soort: null })),
+      ];
+  return <TijdlijnLijst titel={titel} items={items} />;
+}
+
+/** Alleen kijken. */
+export function TijdlijnTonen({ tijdlijn, titel }: { tijdlijn: KaartInfo[]; titel: string }) {
+  return <TijdlijnLijst titel={titel} items={tijdlijn.map((k) => ({ k, soort: null }))} />;
+}
+
+function TijdlijnLijst({
+  titel,
+  items,
+}: {
+  titel: string;
+  items: { k: KaartInfo; soort: 'nieuw' | 'mis' | null }[];
+}) {
+  const kopId = useId();
+  return (
+    <div className="tijdlijn">
+      <h2 className="label" id={kopId}>
+        {titel}
+      </h2>
+      {/* role="list": Safari laat de lijst-betekenis vallen bij list-style: none. */}
+      <ol className="tijdlijnlijst" role="list" aria-labelledby={kopId}>
+        {items.map(({ k, soort }) => (
+          <li key={k.sleutel + (soort ?? '')} className={`tijdlijnkaart ${soort ?? ''}`}>
+            <KaartInhoud k={k} label={soort === 'nieuw' ? 'nieuw' : soort === 'mis' ? 'hoorde hier' : undefined} />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

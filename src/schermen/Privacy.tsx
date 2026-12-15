@@ -35,8 +35,8 @@ export default function Privacy() {
       <section className="kaart tekstblok">
         <h2>Wat Mikester bewaart</h2>
         <p>
-          Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), je
-          instellingen en je Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
+          Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), het
+          lopende spel met de namen van de spelers, je instellingen en je Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
         </p>
         <p>Mikester leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
       </section>

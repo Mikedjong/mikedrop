@@ -1,18 +1,5 @@
-// Het lopende spel (zonder kaarten) en de instellingen, bewaard op het toestel.
-// Zo gaat er niets verloren als de app per ongeluk sluit.
-// Fase 4 vervangt het spel door de spelmotor (met spelers en tijdlijnen).
-
-export type DigitaalSpel = {
-  setIds: string[];
-  /** Sleutels ("setId:kaartId") van kaarten die al getrokken zijn, in volgorde. */
-  gespeeld: string[];
-  /** De kaart die nu op tafel ligt (ook in `gespeeld`). */
-  huidig: string | null;
-  onthuld: boolean;
-  /** Startpunt van het huidige nummer, voor "Opnieuw". */
-  startMs: number;
-  gestart: string;
-};
+// Instellingen en de laatst gebruikte spelersnamen, bewaard op het toestel.
+// Het lopende spel zelf staat in IndexedDB (zie data/opslag.ts).
 
 export type Instellingen = {
   willekeurigStart: boolean;
@@ -20,8 +7,8 @@ export type Instellingen = {
   spoilertipGezien: boolean;
 };
 
-const SPEL = 'mikester.spel';
 const INSTELLINGEN = 'mikester.instellingen';
+const SPELERS = 'mikester.spelers';
 
 const STANDAARD: Instellingen = { willekeurigStart: true, spoilertipGezien: false };
 
@@ -34,29 +21,6 @@ function lees<T>(sleutel: string): T | null {
   }
 }
 
-export function leesSpel(): DigitaalSpel | null {
-  const s = lees<DigitaalSpel>(SPEL);
-  return s && Array.isArray(s.setIds) && Array.isArray(s.gespeeld) ? s : null;
-}
-
-export function bewaarSpel(spel: DigitaalSpel | null): void {
-  if (spel) localStorage.setItem(SPEL, JSON.stringify(spel));
-  else localStorage.removeItem(SPEL);
-}
-
-export function nieuwSpel(setIds: string[]): DigitaalSpel {
-  const spel: DigitaalSpel = {
-    setIds,
-    gespeeld: [],
-    huidig: null,
-    onthuld: false,
-    startMs: 0,
-    gestart: new Date().toISOString(),
-  };
-  bewaarSpel(spel);
-  return spel;
-}
-
 export function leesInstellingen(): Instellingen {
   return { ...STANDAARD, ...lees<Partial<Instellingen>>(INSTELLINGEN) };
 }
@@ -65,4 +29,19 @@ export function wijzigInstellingen(wijziging: Partial<Instellingen>): Instelling
   const nieuw = { ...leesInstellingen(), ...wijziging };
   localStorage.setItem(INSTELLINGEN, JSON.stringify(nieuw));
   return nieuw;
+}
+
+/** Namen van het vorige spel, zodat je ze niet elke keer opnieuw hoeft te typen. */
+export function leesSpelersnamen(): string[] {
+  const namen = lees<unknown>(SPELERS);
+  return Array.isArray(namen) ? namen.filter((n): n is string => typeof n === 'string').slice(0, 8) : [];
+}
+
+export function bewaarSpelersnamen(namen: string[]): void {
+  localStorage.setItem(SPELERS, JSON.stringify(namen.slice(0, 8)));
+}
+
+/** Het spel van fase 3 (zonder spelers) bestaat niet meer. */
+export function ruimOudSpelOp(): void {
+  localStorage.removeItem('mikester.spel');
 }
