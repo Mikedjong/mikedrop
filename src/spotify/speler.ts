@@ -8,6 +8,8 @@ export type Apparaat = {
   type: string; // 'Smartphone', 'Computer', 'Speaker', ...
   is_active: boolean;
   is_restricted: boolean;
+  supports_volume?: boolean;
+  volume_percent?: number | null;
 };
 
 const APPARAAT_SLEUTEL = 'mikester.apparaat';
@@ -38,24 +40,63 @@ const q = (deviceId: string) => `device_id=${encodeURIComponent(deviceId)}`;
 
 const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function speelNummer(trackId: string, deviceId: string, startMs = 0) {
-  await spotify(`/me/player/play?${q(deviceId)}`, {
+async function zetVolume(procent: number, deviceId: string) {
+  await spotify(`/me/player/volume?volume_percent=${Math.round(procent)}&${q(deviceId)}`, {
     method: 'PUT',
-    body: JSON.stringify({ uris: [`spotify:track:${trackId}`], position_ms: Math.round(startMs) }),
   });
-  if (startMs <= 0) return;
+}
 
-  // De Spotify-app op de telefoon negeert position_ms vaak en begint dan bij 0.
-  // Daarom wachten we tot het nummer echt speelt en spoelen we daarna zelf door.
-  for (let poging = 0; poging < 8; poging++) {
-    await wacht(400);
-    const status = await afspeelstatus();
-    if (status?.item?.id !== trackId) continue;
-    if ((status.progress_ms ?? 0) < startMs - 3_000) await spoelNaar(startMs, deviceId);
+export async function speelNummer(trackId: string, deviceId: string, startMs = 0) {
+  const start = () =>
+    spotify(`/me/player/play?${q(deviceId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ uris: [`spotify:track:${trackId}`], position_ms: Math.round(startMs) }),
+    });
+
+  if (startMs <= 0) {
+    await start();
     return;
   }
-  // Nog geen status? Dan toch proberen door te spoelen.
-  await spoelNaar(startMs, deviceId);
+
+  // De Spotify-app op de telefoon negeert position_ms vaak en begint dan bij 0.
+  // Zodat niemand het begin hoort: (1) het geluid tijdelijk uit, als het apparaat
+  // dat toestaat, en (2) meteen zelf doorspoelen en controleren tot het klopt.
+  const apparaat = (await apparaten().catch(() => [])).find((a) => a.id === deviceId);
+  const oudVolume =
+    apparaat?.supports_volume && apparaat.volume_percent ? apparaat.volume_percent : null;
+  let gedempt = false;
+  if (oudVolume !== null) {
+    gedempt = await zetVolume(0, deviceId).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  try {
+    await start();
+    await spoelNaar(startMs, deviceId).catch(() => {});
+    for (let poging = 0; poging < 20; poging++) {
+      await wacht(150);
+      const status = await afspeelstatus().catch(() => null);
+      if (status?.item?.id !== trackId) continue;
+      if ((status.progress_ms ?? 0) >= startMs - 2_000) break;
+      await spoelNaar(startMs, deviceId).catch(() => {});
+    }
+  } finally {
+    if (gedempt && oudVolume !== null) await herstelVolume(oudVolume, deviceId);
+  }
+}
+
+async function herstelVolume(procent: number, deviceId: string) {
+  for (let poging = 0; poging < 3; poging++) {
+    try {
+      await zetVolume(procent, deviceId);
+      return;
+    } catch {
+      await wacht(500);
+    }
+  }
+  throw new Error('Het volume van Spotify staat nog op 0. Zet het in de Spotify-app weer hoger.');
 }
 
 export async function pauzeer(deviceId: string) {
