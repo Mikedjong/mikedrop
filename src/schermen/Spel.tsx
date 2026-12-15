@@ -15,6 +15,7 @@ import {
   pasToe,
   speelAf,
   type Actie,
+  type Antwoord,
   type Toestand,
 } from '../spel/motor';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
@@ -23,6 +24,7 @@ import { isEnter } from '../onderdelen/toetsen';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
+import { HintsTonen, JokerKiezen, Munten, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
 
 const MAX_NIEUWE_POGINGEN = 3;
 
@@ -45,6 +47,8 @@ export default function Spel() {
   const [melding, setMelding] = useState<string | null>(null);
   const [nieuweNaam, setNieuweNaam] = useState('');
   const [spoilertipGezien, setTipGezien] = useState(() => leesInstellingen().spoilertipGezien);
+  const [instellingen] = useState(leesInstellingen);
+  const [mikeDrop, setMikeDrop] = useState(false);
   const onthullingRef = useRef<HTMLElement>(null);
 
   function zetActies(nieuw: Actie[]) {
@@ -237,6 +241,14 @@ export default function Spel() {
       }
     });
 
+  function antwoord(uitkomst: Antwoord) {
+    if (!doeActie({ type: 'antwoord', uitkomst })) return;
+    if (uitkomst === 'mikedrop') {
+      setMikeDrop(true);
+      setTimeout(() => setMikeDrop(false), 2800);
+    }
+  }
+
   async function stoppen() {
     if (speelt) pauzeer(apparaatId).catch(() => {});
     ga('/spelen');
@@ -283,7 +295,14 @@ export default function Spel() {
   const kaartenOp = t.fase === 'trekken' && nogOver === 0;
   const ongedaanTekst = laatsteActieTekst(acties);
   const winnaar = t.winnaar && t.spelers.find((s) => s.id === t.winnaar!.spelerId);
-  const stand = [...t.spelers].sort((a, b) => b.tijdlijn.length - a.tijdlijn.length);
+  const stand = [...t.spelers].sort((a, b) => b.tijdlijn.length - a.tijdlijn.length || b.munten - a.munten);
+  const steler =
+    t.uitslag?.kaartNaar && t.uitslag.kaartNaar !== aanBeurt.id
+      ? t.spelers.find((s) => s.id === t.uitslag!.kaartNaar)
+      : undefined;
+  const stelPlekken = new Map(
+    t.stelers.map((st) => [st.plek, `Mikester! ${t.spelers.find((s) => s.id === st.spelerId)?.naam ?? ''}`]),
+  );
 
   return (
     <main className="scherm speelscherm">
@@ -296,17 +315,7 @@ export default function Spel() {
         </span>
       </div>
 
-      <ol className="stand" role="list" aria-label="Stand">
-        {t.spelers.map((s, i) => (
-          <li key={s.id} className={i === t.beurt && !winnaar ? 'aan-beurt' : ''} aria-current={i === t.beurt && !winnaar ? 'true' : undefined}>
-            <span className="stand-naam">{s.naam}</span>
-            <span className="stand-getal">
-              {s.tijdlijn.length}
-              <span className="visueel-verborgen"> kaarten</span>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <Stand t={t} />
 
       {!spoilertipGezien && (
         <div className="melding info knoppen">
@@ -343,6 +352,13 @@ export default function Spel() {
       )}
 
       <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
+      <div role="status" className="mikedrop-plek">
+        {mikeDrop && (
+          <p className="mikedrop" onClick={() => setMikeDrop(false)}>
+            MIKE DROP!
+          </p>
+        )}
+      </div>
 
       {winnaar ? (
         <section className="kaart knoppen winnaar" aria-labelledby={`${id}-winnaar`}>
@@ -353,14 +369,15 @@ export default function Spel() {
             {winnaar.naam} wint!
           </h1>
           <p style={{ margin: 0 }}>
-            {t.winnaar!.manier === 'kaarten' ? 'Gewonnen met kaarten' : 'Gewonnen met munten'} ·{' '}
-            {aantalKaarten(winnaar.tijdlijn.length)} in de tijdlijn
+            {t.winnaar!.manier === 'kaarten'
+              ? `Gewonnen met kaarten · ${aantalKaarten(winnaar.tijdlijn.length)} in de tijdlijn`
+              : `Gewonnen met munten · ${winnaar.munten} munten`}
           </p>
           <h2 className="label">Eindstand</h2>
           <ol className="eindstand">
             {stand.map((s) => (
               <li key={s.id}>
-                {s.naam}: {aantalKaarten(s.tijdlijn.length)}
+                {s.naam}: {aantalKaarten(s.tijdlijn.length)} · {s.munten === 1 ? '1 munt' : `${s.munten} munten`}
               </li>
             ))}
           </ol>
@@ -423,6 +440,7 @@ export default function Spel() {
                 <p className={`uitslag ${t.uitslag.goed ? 'goed' : 'fout'}`} id={`${id}-uitslag`}>
                   {t.uitslag.goed ? 'Goed!' : 'Helaas, fout'}
                 </p>
+                <StelUitslag t={t} />
                 {huidig?.kaart.hoesUrl && (
                   <img className="hoes" src={huidig.kaart.hoesUrl} alt="" width={120} height={120} decoding="async" />
                 )}
@@ -441,6 +459,11 @@ export default function Spel() {
                   </p>
                 )}
               </section>
+              <Munten
+                t={t}
+                bijAntwoord={antwoord}
+                bijOpenRonde={(spelerId, goed) => doeActie({ type: 'openRonde', spelerId, goed })}
+              />
               <button type="button" className="knop groot" onClick={volgende} disabled={bezig}>
                 Volgende
               </button>
@@ -458,6 +481,14 @@ export default function Spel() {
                 uitslag={t.uitslag}
                 titel={`Tijdlijn van ${aanBeurt.naam}`}
               />
+              {steler && (
+                <TijdlijnUitslag
+                  tijdlijn={steler.tijdlijn}
+                  kaart={kaart}
+                  uitslag={{ ...t.uitslag, goed: true }}
+                  titel={`Tijdlijn van ${steler.naam}`}
+                />
+              )}
             </>
           ) : (
             <>
@@ -480,18 +511,22 @@ export default function Spel() {
                   Opnieuw
                 </button>
               </div>
+              {kaart && <HintsTonen kaart={kaart} hints={t.hints} instellingen={instellingen} />}
               <TijdlijnKiezen
                 tijdlijn={aanBeurt.tijdlijn}
                 plek={plek}
+                bezet={stelPlekken}
                 bijKiezen={(p) => {
                   setPlek(p);
                   setFout(null);
                 }}
                 legend={`Waar legt ${aanBeurt.naam} de kaart?`}
               />
+              <Stelen t={t} plek={plek} bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })} />
               <button type="button" className="knop groot onthulknop" onClick={onthul}>
                 Onthul
               </button>
+              <JokerKiezen t={t} instellingen={instellingen} bijKiezen={(hintId) => doeActie({ type: 'joker', hintId })} />
             </>
           )}
         </>

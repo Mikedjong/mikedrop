@@ -31,11 +31,14 @@ export function TijdlijnKiezen({
   plek,
   bijKiezen,
   legend,
+  bezet,
 }: {
   tijdlijn: KaartInfo[];
   plek: number | null;
   bijKiezen: (plek: number) => void;
   legend: string;
+  /** Plekken die al gekozen zijn (door de speler of een steler), met wie. */
+  bezet?: Map<number, string>;
 }) {
   const naam = useId();
   return (
@@ -50,13 +53,18 @@ export function TijdlijnKiezen({
                 name={naam}
                 value={p}
                 checked={plek === p}
+                disabled={bezet?.has(p)}
                 onChange={() => bijKiezen(p)}
                 className="visueel-verborgen"
               />
               <span className="plek-tekst">{plekNaam(tijdlijn, p)}</span>
-              <span className="plek-gekozen" aria-hidden="true">
-                Hier leggen
-              </span>
+              {bezet?.has(p) ? (
+                <span className="plek-bezet">{bezet.get(p)}</span>
+              ) : (
+                <span className="plek-gekozen" aria-hidden="true">
+                  Hier leggen
+                </span>
+              )}
             </label>
             {p < tijdlijn.length && (
               <div className="tijdlijnkaart">

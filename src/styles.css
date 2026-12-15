@@ -788,35 +788,69 @@ progress::-moz-progress-bar {
   text-wrap: balance;
 }
 
-/* Stand: alle spelers met hun aantal kaarten. */
+/* Stand: een kleine tabel met kaarten, munten en jokers per speler. */
 .stand {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stand li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 40px;
-  padding: 4px 12px;
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   border: 1px solid var(--rand);
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--vlak);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
-.stand li.aan-beurt {
-  border-color: var(--roze);
-  box-shadow: 0 0 0 1px var(--roze);
+.stand th,
+.stand td {
+  padding: 6px 10px;
+  text-align: center;
 }
 
-.stand-getal {
+.stand thead th {
+  color: var(--gedempt);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stand tbody th {
+  max-inline-size: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  font-weight: 700;
+}
+
+.stand thead th:first-child {
+  text-align: start;
+}
+
+.stand tr.aan-beurt > * {
+  background: rgb(255 79 176 / 0.15);
+}
+
+.stand tr.aan-beurt th {
+  box-shadow: inset 4px 0 0 var(--roze);
+}
+
+.getal-kaarten,
+.getal-munten,
+.getal-jokers {
   font: 800 16px var(--kop);
+}
+
+.getal-kaarten {
+  color: var(--tekst);
+}
+
+.getal-munten {
   color: var(--goud);
+}
+
+.getal-jokers {
+  color: var(--cyaan);
 }
 
 /* Tijdlijn: kaarten onder elkaar, oud naar nieuw. */
@@ -994,4 +1028,180 @@ progress::-moz-progress-bar {
 .spelerregel .knop {
   flex: none;
   inline-size: auto;
+}
+
+/* ---------- Fase 4b: munten, jokers, stelen ---------- */
+
+.paneel summary {
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.paneel[open] summary {
+  margin-block-end: 12px;
+}
+
+.paneel.joker {
+  border-color: rgb(79 227 240 / 0.5);
+}
+
+.paneel.mikester {
+  border-color: rgb(255 201 79 / 0.5);
+}
+
+.paneelkop {
+  margin: 0;
+  font: 800 17px/1.3 var(--kop);
+}
+
+.hintknop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+}
+
+.knop.mikesterknop {
+  background: var(--goud);
+  color: var(--achtergrond);
+}
+
+.knop.mikedropknop {
+  background: linear-gradient(90deg, var(--roze), var(--goud));
+  color: var(--achtergrond);
+}
+
+/* Gekozen hints (na een joker). */
+.hints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint {
+  padding: 12px 14px;
+  border: 1px solid var(--cyaan);
+  border-radius: 14px;
+  background: rgb(79 227 240 / 0.08);
+}
+
+.hint-tekst {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 1.4em;
+  margin: 4px 0 0;
+  font: 800 22px/1.4 var(--kop);
+  color: var(--cyaan);
+}
+
+.hint-woord {
+  white-space: pre;
+}
+
+/* Plekken die al gekozen zijn (door de speler of een steler). */
+.plekknop:has(input:disabled) {
+  border-style: solid;
+  border-color: var(--goud);
+  color: var(--goud);
+  cursor: not-allowed;
+}
+
+.plek-bezet {
+  font-weight: 700;
+}
+
+.plek-bezet::before {
+  content: '· ';
+}
+
+.stelers li,
+.steluitslag li {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--goud);
+  margin-block-end: 6px;
+}
+
+.steluitslag {
+  margin: 4px 0 0;
+}
+
+.steluitslag li.goed {
+  border-color: var(--groen);
+  color: var(--groen);
+}
+
+.steluitslag li.fout {
+  border-color: var(--rood);
+  color: #ffd2d2;
+}
+
+/* MIKE DROP! Groot over het scherm, verdwijnt vanzelf (of tik erop). */
+.mikedrop-plek {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.mikedrop {
+  margin: 0;
+  padding: 24px 28px;
+  border-radius: 24px;
+  background: var(--achtergrond);
+  border: 3px solid var(--goud);
+  box-shadow: 0 0 80px rgb(255 79 176 / 0.6);
+  font: 800 clamp(44px, 15vw, 88px) / 1 var(--kop);
+  color: var(--goud);
+  text-align: center;
+  rotate: -6deg;
+  pointer-events: auto;
+  cursor: pointer;
+
+  /* Alleen bij "geen voorkeur voor minder beweging": van groot naar normaal, dan wegvallen. */
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mike-drop 2.8s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  }
+}
+
+@keyframes mike-drop {
+  0% {
+    opacity: 0;
+    scale: 3;
+    rotate: -20deg;
+  }
+  18% {
+    opacity: 1;
+    scale: 1;
+    rotate: -6deg;
+  }
+  80% {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.9;
+    translate: 0 60vh;
+  }
+}
+/* Getal-instelling met het veld rechts naast de tekst. */
+.getalregel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.getalregel input {
+  flex: none;
+  max-inline-size: 5rem;
+  text-align: center;
 }

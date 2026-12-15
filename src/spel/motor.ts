@@ -2,17 +2,19 @@
 //
 // Alles hier is "puur": (toestand, actie) → nieuwe toestand, zonder schermen,
 // Spotify of opslag. Het spel wordt bewaard als lijst van acties. Daardoor zijn
-// "Ongedaan maken" (laatste actie weglaten en opnieuw afspelen) en herstellen
+// "Ongedaan maken" (laatste stap weglaten en opnieuw afspelen) en herstellen
 // na het per ongeluk sluiten van de app eenvoudig.
 //
 // Toeval (welke kaart, welk startpunt) zit ín de actie, zodat opnieuw afspelen
 // altijd hetzelfde spel oplevert.
+//
+// Kaarten verdien je alleen met jaartallen, munten alleen met titel en artiest.
 
 export type KaartInfo = {
   sleutel: string; // "setId:kaartId"
   jaar: number;
-  titel: string;
-  artiest: string;
+  titel: string; // schone titel
+  artiest: string; // schone artiest
 };
 
 export type Speler = {
@@ -20,20 +22,32 @@ export type Speler = {
   naam: string;
   /** Altijd op jaartal gesorteerd. Bevat ook de startkaart. */
   tijdlijn: KaartInfo[];
-  munten: number; // fase 4b
-  jokers: number; // fase 4b
+  munten: number;
+  jokers: number;
 };
 
 export type SpelInstellingen = {
   doelKaarten: number;
   doelMunten: number;
   startJokers: number;
+  /** Na een fout antwoord mogen de anderen artiest + titel raden. */
+  openRonde: boolean;
+  /** Exact jaar + artiest + titel in je eigen beurt = een joker. */
+  mikeDrop: boolean;
+  /** "Mikester!": met een munt een plek in de tijdlijn van een ander aanwijzen. */
+  stelen: boolean;
+  /** Meer dan één joker per beurt. */
+  meerdereJokers: boolean;
 };
 
 export const STANDAARD_SPELINSTELLINGEN: SpelInstellingen = {
   doelKaarten: 10,
   doelMunten: 8,
   startJokers: 0,
+  openRonde: true,
+  mikeDrop: true,
+  stelen: true,
+  meerdereJokers: true,
 };
 
 export const MIN_SPELERS = 2;
@@ -41,13 +55,22 @@ export const MAX_SPELERS = 8;
 
 export type Fase = 'trekken' | 'luisteren' | 'onthuld' | 'afgelopen';
 
+export type Steel = { spelerId: string; plek: number };
+
 export type Uitslag = {
   goed: boolean;
   /** De gekozen plek (0 = vóór de eerste kaart). */
   plek: number;
-  /** Bij fout: de eerste plek waar de kaart wel had gepast. */
+  /** De eerste plek waar de kaart wel had gepast. */
   juistePlek: number;
+  /** Mikester!-pogingen met hun uitkomst. Fout = munt kwijt. */
+  stelers: (Steel & { goed: boolean })[];
+  /** Wie de kaart kreeg: de speler aan de beurt, een steler of niemand. */
+  kaartNaar: string | null;
 };
+
+/** Artiest + titel van de speler aan de beurt. */
+export type Antwoord = 'goed' | 'fout' | 'mikedrop';
 
 export type Winnaar = { spelerId: string; manier: 'kaarten' | 'munten' };
 
@@ -61,7 +84,14 @@ export type Toestand = {
   /** De kaart die nu gespeeld wordt (null in fase "trekken"). */
   kaart: KaartInfo | null;
   startMs: number;
+  /** Hints (ids) die deze beurt met een joker zijn gekozen. */
+  hints: string[];
+  /** Mikester!-pogingen van deze beurt (vóór het onthullen). */
+  stelers: Steel[];
   uitslag: Uitslag | null;
+  antwoord: Antwoord | null;
+  /** Open ronde van deze beurt, in volgorde. */
+  openRonde: { spelerId: string; goed: boolean }[];
   /** Sleutels van alle kaarten die in dit spel al gebruikt zijn (ook startkaarten). */
   gespeeld: string[];
   /** Spelers die deze beurt een doel bereikten, in volgorde. */
@@ -74,10 +104,14 @@ export type Toestand = {
 export type NieuweSpeler = { id: string; naam: string; startkaart: KaartInfo };
 
 export type Actie =
-  | { type: 'start'; setIds: string[]; instellingen: SpelInstellingen; spelers: NieuweSpeler[] }
+  | { type: 'start'; setIds: string[]; instellingen: Partial<SpelInstellingen>; spelers: NieuweSpeler[] }
   /** Trek een kaart. Ook tijdens "luisteren": dan vervangt hij een kaart die niet afspeelde. */
   | { type: 'trek'; kaart: KaartInfo; startMs: number }
+  | { type: 'joker'; hintId: string }
+  | { type: 'steel'; spelerId: string; plek: number }
   | { type: 'onthul'; plek: number }
+  | { type: 'antwoord'; uitkomst: Antwoord }
+  | { type: 'openRonde'; spelerId: string; goed: boolean }
   | { type: 'volgende' }
   | { type: 'voegSpelerToe'; speler: NieuweSpeler }
   | { type: 'verwijderSpeler'; spelerId: string };
@@ -96,6 +130,10 @@ export function juistePlek(tijdlijn: KaartInfo[], jaar: number): number {
   return i === -1 ? tijdlijn.length : i;
 }
 
+function voegIn(tijdlijn: KaartInfo[], plek: number, k: KaartInfo): KaartInfo[] {
+  return [...tijdlijn.slice(0, plek), k, ...tijdlijn.slice(plek)];
+}
+
 function nieuweSpeler(s: NieuweSpeler, instellingen: SpelInstellingen): Speler {
   return { id: s.id, naam: s.naam, tijdlijn: [s.startkaart], munten: 0, jokers: instellingen.startJokers };
 }
@@ -106,7 +144,14 @@ function doelVan(s: Speler, inst: SpelInstellingen): Winnaar['manier'] | null {
   return null;
 }
 
-/** Noteert wie (nieuw) een doel heeft bereikt; wint de speler aan de beurt, dan is het spel meteen voorbij. */
+function wijzigSpeler(t: Toestand, id: string, wijzig: (s: Speler) => Speler): Speler[] {
+  return t.spelers.map((s) => (s.id === id ? wijzig(s) : s));
+}
+
+/**
+ * Noteert wie (nieuw) een doel heeft bereikt. Haalt de speler aan de beurt een
+ * doel, dan wint hij meteen, ook als een ander het in deze beurt eerder haalde.
+ */
 function controleerDoelen(t: Toestand): Toestand {
   const bereikt = [...t.doelBereikt];
   for (const s of t.spelers) {
@@ -120,26 +165,37 @@ function controleerDoelen(t: Toestand): Toestand {
   return { ...t, doelBereikt: bereikt };
 }
 
+const LEGE_BEURT = {
+  kaart: null,
+  startMs: 0,
+  hints: [] as string[],
+  stelers: [] as Steel[],
+  uitslag: null,
+  antwoord: null,
+  openRonde: [] as { spelerId: string; goed: boolean }[],
+  doelBereikt: [] as string[],
+} satisfies Partial<Toestand>;
+
 export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
   if (a.type === 'start') {
     const namen = a.spelers.filter((s) => s.naam.trim());
     if (namen.length < MIN_SPELERS || namen.length > MAX_SPELERS) return t;
+    // Oudere spellen (fase 4a) kennen nog niet alle instellingen.
+    const instellingen = { ...STANDAARD_SPELINSTELLINGEN, ...a.instellingen };
     return {
-      instellingen: a.instellingen,
+      ...LEGE_BEURT,
+      instellingen,
       setIds: a.setIds,
-      spelers: namen.map((s) => nieuweSpeler(s, a.instellingen)),
+      spelers: namen.map((s) => nieuweSpeler(s, instellingen)),
       beurt: 0,
       fase: 'trekken',
-      kaart: null,
-      startMs: 0,
-      uitslag: null,
       gespeeld: namen.map((s) => s.startkaart.sleutel),
-      doelBereikt: [],
       winnaar: null,
       beurten: 0,
     };
   }
   if (!t || t.fase === 'afgelopen') return t;
+  const aanBeurt = t.spelers[t.beurt];
 
   switch (a.type) {
     case 'trek': {
@@ -153,39 +209,94 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       };
     }
 
+    case 'joker': {
+      if (t.fase !== 'luisteren' || aanBeurt.jokers < 1 || t.hints.includes(a.hintId)) return t;
+      if (!t.instellingen.meerdereJokers && t.hints.length > 0) return t;
+      return {
+        ...t,
+        spelers: wijzigSpeler(t, aanBeurt.id, (s) => ({ ...s, jokers: s.jokers - 1 })),
+        hints: [...t.hints, a.hintId],
+      };
+    }
+
+    case 'steel': {
+      if (t.fase !== 'luisteren' || !t.instellingen.stelen) return t;
+      const steler = t.spelers.find((s) => s.id === a.spelerId);
+      if (!steler || steler.id === aanBeurt.id || steler.munten < 1) return t;
+      if (t.stelers.some((s) => s.spelerId === a.spelerId || s.plek === a.plek)) return t;
+      if (a.plek < 0 || a.plek > aanBeurt.tijdlijn.length) return t;
+      return { ...t, stelers: [...t.stelers, { spelerId: a.spelerId, plek: a.plek }] };
+    }
+
     case 'onthul': {
       if (t.fase !== 'luisteren' || !t.kaart) return t;
-      const speler = t.spelers[t.beurt];
-      if (a.plek < 0 || a.plek > speler.tijdlijn.length) return t;
-      const goed = plekKlopt(speler.tijdlijn, a.plek, t.kaart.jaar);
-      const uitslag: Uitslag = { goed, plek: a.plek, juistePlek: juistePlek(speler.tijdlijn, t.kaart.jaar) };
-      const spelers = goed
-        ? t.spelers.map((s, i) =>
-            i === t.beurt
-              ? { ...s, tijdlijn: [...s.tijdlijn.slice(0, a.plek), t.kaart!, ...s.tijdlijn.slice(a.plek)] }
-              : s,
-          )
-        : t.spelers;
+      if (a.plek < 0 || a.plek > aanBeurt.tijdlijn.length) return t;
+      if (t.stelers.some((s) => s.plek === a.plek)) return t;
+      const kaart = t.kaart;
+      const goed = plekKlopt(aanBeurt.tijdlijn, a.plek, kaart.jaar);
+      const stelers = t.stelers.map((s) => ({ ...s, goed: plekKlopt(aanBeurt.tijdlijn, s.plek, kaart.jaar) }));
+      const kaartNaar = goed ? aanBeurt.id : (stelers.find((s) => s.goed)?.spelerId ?? null);
+      const spelers = t.spelers.map((s) => {
+        let nieuw = s;
+        if (s.id === kaartNaar) {
+          const plek = s.id === aanBeurt.id ? a.plek : juistePlek(s.tijdlijn, kaart.jaar);
+          nieuw = { ...nieuw, tijdlijn: voegIn(s.tijdlijn, plek, kaart) };
+        }
+        if (stelers.some((st) => st.spelerId === s.id && !st.goed)) {
+          nieuw = { ...nieuw, munten: Math.max(0, nieuw.munten - 1) };
+        }
+        return nieuw;
+      });
+      const uitslag: Uitslag = {
+        goed,
+        plek: a.plek,
+        juistePlek: juistePlek(aanBeurt.tijdlijn, kaart.jaar),
+        stelers,
+        kaartNaar,
+      };
       return controleerDoelen({ ...t, spelers, fase: 'onthuld', uitslag });
+    }
+
+    case 'antwoord': {
+      if (t.fase !== 'onthuld' || t.antwoord) return t;
+      if (a.uitkomst === 'mikedrop' && !(t.instellingen.mikeDrop && t.uitslag?.goed)) return t;
+      const spelers =
+        a.uitkomst === 'fout'
+          ? t.spelers
+          : wijzigSpeler(t, aanBeurt.id, (s) => ({
+              ...s,
+              munten: s.munten + 1,
+              jokers: s.jokers + (a.uitkomst === 'mikedrop' ? 1 : 0),
+            }));
+      return controleerDoelen({ ...t, spelers, antwoord: a.uitkomst });
+    }
+
+    case 'openRonde': {
+      if (t.fase !== 'onthuld' || !t.instellingen.openRonde || t.antwoord !== 'fout') return t;
+      if (t.openRonde.some((o) => o.goed || o.spelerId === a.spelerId)) return t;
+      const speler = t.spelers.find((s) => s.id === a.spelerId);
+      if (!speler || speler.id === aanBeurt.id) return t;
+      const spelers = wijzigSpeler(t, speler.id, (s) => ({
+        ...s,
+        munten: a.goed ? s.munten + 1 : Math.max(0, s.munten - 1),
+      }));
+      return controleerDoelen({ ...t, spelers, openRonde: [...t.openRonde, { spelerId: speler.id, goed: a.goed }] });
     }
 
     case 'volgende': {
       if (t.fase !== 'onthuld') return t;
-      // Haalde iemand anders (niet de speler aan de beurt) deze beurt een doel? Dan wint
+      // Haalde een ander (niet de speler aan de beurt) deze beurt een doel? Dan wint
       // wie dat als eerste deed.
-      const eerste = t.spelers.find((s) => s.id === t.doelBereikt[0]);
-      const manier = eerste && doelVan(eerste, t.instellingen);
-      if (eerste && manier) {
-        return { ...t, fase: 'afgelopen', winnaar: { spelerId: eerste.id, manier } };
+      for (const id of t.doelBereikt) {
+        const s = t.spelers.find((x) => x.id === id);
+        const manier = s && doelVan(s, t.instellingen);
+        if (s && manier) return { ...t, fase: 'afgelopen', winnaar: { spelerId: s.id, manier } };
       }
       return {
         ...t,
+        ...LEGE_BEURT,
         beurt: (t.beurt + 1) % t.spelers.length,
         fase: 'trekken',
-        kaart: null,
-        startMs: 0,
-        uitslag: null,
-        doelBereikt: [],
         beurten: t.beurten + 1,
       };
     }
@@ -204,18 +315,11 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       const i = t.spelers.findIndex((s) => s.id === a.spelerId);
       if (i === -1 || t.spelers.length <= MIN_SPELERS) return t;
       const spelers = t.spelers.filter((_, j) => j !== i);
-      if (i < t.beurt) return { ...t, spelers, beurt: t.beurt - 1 };
-      if (i > t.beurt) return { ...t, spelers };
+      const stelers = t.stelers.filter((s) => s.spelerId !== a.spelerId);
+      if (i < t.beurt) return { ...t, spelers, stelers, beurt: t.beurt - 1 };
+      if (i > t.beurt) return { ...t, spelers, stelers };
       // De speler aan de beurt gaat weg: zijn kaart vervalt, de volgende is aan de beurt.
-      return {
-        ...t,
-        spelers,
-        beurt: i % spelers.length,
-        fase: 'trekken',
-        kaart: null,
-        uitslag: null,
-        doelBereikt: [],
-      };
+      return { ...t, ...LEGE_BEURT, spelers, beurt: i % spelers.length, fase: 'trekken' };
     }
   }
 }
@@ -249,19 +353,27 @@ export function laatsteActieTekst(acties: Actie[]): string | null {
   const stap = acties.slice(acties.length - laatsteStap(acties));
   if (!stap.length) return null;
   const a = stap[0];
+  const naam = (id: string) =>
+    speelAf(acties.slice(0, acties.length - stap.length))?.spelers.find((s) => s.id === id)?.naam ?? 'speler';
   switch (a.type) {
     case 'trek':
       return 'kaart trekken';
+    case 'joker':
+      return 'joker';
+    case 'steel':
+      return `Mikester! van ${naam(a.spelerId)}`;
     case 'onthul':
       return 'onthullen';
+    case 'antwoord':
+      return a.uitkomst === 'mikedrop' ? 'Mike Drop' : 'artiest en titel';
+    case 'openRonde':
+      return `open ronde ${naam(a.spelerId)}`;
     case 'volgende':
       return 'volgende beurt';
     case 'voegSpelerToe':
       return `${a.speler.naam} toevoegen`;
-    case 'verwijderSpeler': {
-      const naam = speelAf(acties.slice(0, -1))?.spelers.find((s) => s.id === a.spelerId)?.naam;
-      return `${naam ?? 'speler'} verwijderen`;
-    }
+    case 'verwijderSpeler':
+      return `${naam(a.spelerId)} verwijderen`;
     default:
       return null;
   }

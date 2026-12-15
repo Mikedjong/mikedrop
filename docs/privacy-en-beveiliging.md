@@ -19,6 +19,7 @@ Stand: 15 december 2026 (na fase 2). Getoetst aan de Modern Web Guidance-richtli
 | Kaartsets | IndexedDB op het toestel | Alleen de app op dit toestel |
 | Lopend spel: gekozen sets, spelersnamen, tijdlijnen en gespeelde kaarten (als lijst acties) | IndexedDB (`mikester`, tabel `spel`) | Alleen de app op dit toestel |
 | Spelersnamen van het vorige spel (zodat je ze niet opnieuw hoeft te typen) | `localStorage` (`mikester.spelers`) | Alleen de app op dit toestel |
+| Spelregels van het vorige spel (doelen, open ronde, stelen, jokers) | `localStorage` (`mikester.spelregels`) | Alleen de app op dit toestel |
 | Instellingen (willekeurig startpunt, spoilertip) | `localStorage` (`mikester.instellingen`) | Alleen de app |
 | Gekozen Spotify-apparaat | `localStorage` | Alleen de app |
 | Geëxporteerde set (JSON) | Waar jij hem neerzet of naartoe stuurt | Wie het bestand krijgt |

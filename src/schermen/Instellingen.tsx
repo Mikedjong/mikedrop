@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { isIngelogd } from '../spotify/auth';
 import { useApparaat } from '../spotify/useApparaat';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
+import { HINTS } from '../spel/hints';
 import { ga } from '../router';
 
 const SOORT: Record<string, string> = {
@@ -108,6 +109,59 @@ export default function Instellingen() {
             <span className="klein-tekst"> · herinnering dat Spotify de titel in je meldingenbalk toont</span>
           </span>
         </label>
+      </section>
+
+      <section className="kaart knoppen">
+        <h2 style={{ margin: 0 }}>Hints voor jokers</h2>
+        <p className="klein-tekst" style={{ margin: 0 }}>
+          Met een joker kiest de speler aan de beurt vóór het onthullen één van deze hints.
+        </p>
+        {HINTS.map((h) => {
+          const aan = !instellingen.hintsUit.includes(h.id);
+          return (
+            <fieldset key={h.id} className="kale-groep setgroep">
+              <legend className="visueel-verborgen">{h.naam}</legend>
+              <label className="keuze categorie">
+                <input
+                  type="checkbox"
+                  name="hint"
+                  value={h.id}
+                  checked={aan}
+                  onChange={(e) =>
+                    wijzig({
+                      hintsUit: e.target.checked
+                        ? instellingen.hintsUit.filter((id) => id !== h.id)
+                        : [...instellingen.hintsUit, h.id],
+                    })
+                  }
+                />
+                <span>
+                  <strong>{h.naam}</strong>
+                  <span className="klein-tekst"> · {h.beschrijving}</span>
+                </span>
+              </label>
+              {aan &&
+                h.opties?.map((o) => (
+                  <label key={o.id} className="keuze">
+                    <input
+                      type="checkbox"
+                      name={`${h.id}-${o.id}`}
+                      checked={!!instellingen.hintOpties[h.id]?.[o.id]}
+                      onChange={(e) =>
+                        wijzig({
+                          hintOpties: {
+                            ...instellingen.hintOpties,
+                            [h.id]: { ...instellingen.hintOpties[h.id], [o.id]: e.target.checked },
+                          },
+                        })
+                      }
+                    />
+                    <span>{o.naam}</span>
+                  </label>
+                ))}
+            </fieldset>
+          );
+        })}
       </section>
 
       <button type="button" className="link-knop" style={{ alignSelf: 'center' }} onClick={() => ga('/privacy')}>

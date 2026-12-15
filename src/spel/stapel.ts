@@ -67,7 +67,7 @@ export function naarKaartInfo(k: SpelKaart): KaartInfo {
     sleutel: kaartSleutel(k),
     jaar: k.kaart.jaar,
     titel: k.kaart.schoneTitel,
-    artiest: k.kaart.artiest,
+    artiest: k.kaart.schoneArtiest || k.kaart.artiest,
   };
 }
 

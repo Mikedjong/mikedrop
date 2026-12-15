@@ -4,8 +4,14 @@ import type { KaartSet } from '../data/model';
 import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { isIngelogd } from '../spotify/auth';
 import { maakStapel, naarKaartInfo, trekKaarten } from '../spel/stapel';
-import { MAX_SPELERS, MIN_SPELERS, speelAf, STANDAARD_SPELINSTELLINGEN, type Actie, type Toestand } from '../spel/motor';
-import { bewaarSpelersnamen, leesSpelersnamen, ruimOudSpelOp } from '../spel/spelOpslag';
+import { MAX_SPELERS, MIN_SPELERS, speelAf, type Actie, type SpelInstellingen, type Toestand } from '../spel/motor';
+import {
+  bewaarSpelersnamen,
+  bewaarSpelregels,
+  leesSpelersnamen,
+  leesSpelregels,
+  ruimOudSpelOp,
+} from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
 import { enterBevestigt } from '../onderdelen/toetsen';
 import { ga } from '../router';
@@ -58,7 +64,11 @@ export default function Spelen() {
     const lijst = oud.length >= MIN_SPELERS ? oud : ['', ''];
     return lijst.map((naam) => ({ id: nieuweId(), naam }));
   });
-  const [doelKaarten, setDoelKaarten] = useState(String(STANDAARD_SPELINSTELLINGEN.doelKaarten));
+  const [regels, setRegels] = useState(leesSpelregels);
+  const [getallen, setGetallen] = useState(() => {
+    const r = leesSpelregels();
+    return { doelKaarten: String(r.doelKaarten), doelMunten: String(r.doelMunten), startJokers: String(r.startJokers) };
+  });
   const [fout, setFout] = useState<string | null>(null);
   const foutRef = useRef<HTMLDivElement>(null);
 
@@ -100,14 +110,22 @@ export default function Spelen() {
 
   async function start(setIds: string[]) {
     const spelers = namen.map((n) => ({ ...n, naam: n.naam.trim() })).filter((n) => n.naam);
-    const doel = Number(doelKaarten);
     const sp = sets ? maakStapel(sets, setIds) : null;
 
     if (!setIds.length) return toonFout('Kies eerst een of meer sets.');
     if (spelers.length < MIN_SPELERS) return toonFout(`Vul minstens ${MIN_SPELERS} namen in.`);
     const dubbel = spelers.find((s, i) => spelers.findIndex((t) => t.naam.toLowerCase() === s.naam.toLowerCase()) !== i);
     if (dubbel) return toonFout(`De naam "${dubbel.naam}" staat er twee keer in. Maak ze verschillend.`);
-    if (!Number.isInteger(doel) || doel < 3 || doel > 30) return toonFout('Kies een doel tussen 3 en 30 kaarten.');
+    const doelKaarten = Number(getallen.doelKaarten);
+    const doelMunten = Number(getallen.doelMunten);
+    const startJokers = Number(getallen.startJokers || 0);
+    if (!Number.isInteger(doelKaarten) || doelKaarten < 3 || doelKaarten > 30) {
+      return toonFout('Kies een doel tussen 3 en 30 kaarten.');
+    }
+    if (!Number.isInteger(doelMunten) || doelMunten < 1 || doelMunten > 30) {
+      return toonFout('Kies een doel tussen 1 en 30 munten.');
+    }
+    if (!Number.isInteger(startJokers) || startJokers > 5) return toonFout('Kies 0 tot 5 startjokers.');
     const startkaarten = sp && trekKaarten(sp.kaarten, [], spelers.length);
     if (!startkaarten || sp.kaarten.length < spelers.length * 3) {
       return toonFout('Er zitten te weinig nummers in deze sets voor zoveel spelers. Kies meer sets.');
@@ -125,10 +143,11 @@ export default function Spelen() {
     const actie: Actie = {
       type: 'start',
       setIds,
-      instellingen: { ...STANDAARD_SPELINSTELLINGEN, doelKaarten: doel },
+      instellingen: { ...regels, doelKaarten, doelMunten, startJokers },
       spelers: spelers.map((s, i) => ({ id: s.id, naam: s.naam, startkaart: naarKaartInfo(startkaarten[i]) })),
     };
     bewaarSpelersnamen(spelers.map((s) => s.naam));
+    bewaarSpelregels({ ...regels, doelKaarten, doelMunten, startJokers });
     await bewaarSpelActies([actie]);
     ga('/spel');
   }
@@ -303,23 +322,56 @@ export default function Spelen() {
             )}
           </fieldset>
 
-          <div>
-            <label className="label" htmlFor={`${formId}-doel`}>
-              4. Winnen met hoeveel kaarten in je tijdlijn?
-            </label>
-            <input
-              id={`${formId}-doel`}
-              name="doelKaarten"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={2}
-              value={doelKaarten}
-              onChange={(e) => setDoelKaarten(e.target.value.replace(/\D/g, ''))}
-              style={{ maxInlineSize: '6rem' }}
-              enterKeyHint="done"
-            />
-          </div>
+          <fieldset className="kale-groep knoppen">
+            <legend className="label">4. Spelregels</legend>
+            {(
+              [
+                ['doelKaarten', 'Winnen met … kaarten in je tijdlijn'],
+                ['doelMunten', 'Of winnen met … munten'],
+                ['startJokers', 'Jokers per speler bij de start'],
+              ] as const
+            ).map(([sleutel, tekst]) => (
+              <div key={sleutel} className="getalregel">
+                <label htmlFor={`${formId}-${sleutel}`}>{tekst}</label>
+                <input
+                  id={`${formId}-${sleutel}`}
+                  name={sleutel}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={2}
+                  autoComplete="off"
+                  value={getallen[sleutel]}
+                  onChange={(e) => {
+                    setFout(null);
+                    setGetallen((g) => ({ ...g, [sleutel]: e.target.value.replace(/\D/g, '') }));
+                  }}
+                  enterKeyHint="done"
+                />
+              </div>
+            ))}
+            {(
+              [
+                ['openRonde', 'Open ronde', 'weet de speler artiest en titel niet, dan mogen de anderen raden'],
+                ['stelen', 'Mikester! (stelen)', 'met een munt een plek in de tijdlijn van een ander aanwijzen'],
+                ['mikeDrop', 'Mike Drop', 'exact jaar + artiest + titel geeft een joker'],
+                ['meerdereJokers', 'Meerdere jokers per beurt', 'anders maximaal één hint per beurt'],
+              ] as const satisfies readonly (readonly [keyof SpelInstellingen, string, string])[]
+            ).map(([sleutel, naam, uitleg]) => (
+              <label key={sleutel} className="keuze">
+                <input
+                  type="checkbox"
+                  name={sleutel}
+                  checked={regels[sleutel]}
+                  onChange={(e) => setRegels((r) => ({ ...r, [sleutel]: e.target.checked }))}
+                />
+                <span>
+                  {naam}
+                  <span className="klein-tekst"> · {uitleg}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
 
           <div role="alert" ref={foutRef}>
             {fout && <div className="melding fout">{fout}</div>}

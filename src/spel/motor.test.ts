@@ -73,7 +73,7 @@ describe('spelverloop', () => {
     expect(goed.spelers[0].tijdlijn.map((k) => k.jaar)).toEqual([1980, 1990]);
 
     const fout = speelAf([start(), { type: 'trek', kaart: kaart(1990), startMs: 0 }, { type: 'onthul', plek: 0 }])!;
-    expect(fout.uitslag).toEqual({ goed: false, plek: 0, juistePlek: 1 });
+    expect(fout.uitslag).toMatchObject({ goed: false, plek: 0, juistePlek: 1, kaartNaar: null });
     expect(fout.spelers[0].tijdlijn.map((k) => k.jaar)).toEqual([1980]);
   });
 
@@ -146,6 +146,168 @@ describe('spelers wijzigen tijdens het spel', () => {
   it('houdt minstens twee spelers', () => {
     const t = speelAf([start()])!;
     expect(pasToe(t, { type: 'verwijderSpeler', spelerId: 'a' })).toBe(t);
+  });
+});
+
+const t0 = (extra: Partial<typeof STANDAARD_SPELINSTELLINGEN> = {}, ...acties: Actie[]) => {
+  const s = start() as Extract<Actie, { type: 'start' }>;
+  return speelAf([{ ...s, instellingen: { ...s.instellingen, ...extra } }, ...acties])!;
+};
+const trek = (jaar: number): Actie => ({ type: 'trek', kaart: kaart(jaar), startMs: 0 });
+
+describe('munten', () => {
+  it('artiest + titel goed geeft een munt, fout geen straf', () => {
+    const goed = t0({}, trek(1990), { type: 'onthul', plek: 0 }, { type: 'antwoord', uitkomst: 'goed' });
+    expect(goed.spelers[0].munten).toBe(1);
+    expect(goed.spelers[0].tijdlijn).toHaveLength(1); // jaartal fout: geen kaart, wel munt
+    const fout = t0({}, trek(1990), { type: 'onthul', plek: 1 }, { type: 'antwoord', uitkomst: 'fout' });
+    expect(fout.spelers[0].munten).toBe(0);
+  });
+
+  it('antwoord kan maar één keer per beurt', () => {
+    const t = t0({}, trek(1990), { type: 'onthul', plek: 1 }, { type: 'antwoord', uitkomst: 'goed' });
+    expect(pasToe(t, { type: 'antwoord', uitkomst: 'goed' })).toBe(t);
+  });
+
+  it('wint met munten', () => {
+    const t = t0({ doelMunten: 1 }, trek(1990), { type: 'onthul', plek: 0 }, { type: 'antwoord', uitkomst: 'goed' });
+    expect(t.winnaar).toEqual({ spelerId: 'a', manier: 'munten' });
+  });
+});
+
+describe('Mike Drop', () => {
+  it('geeft een munt én een joker, alleen bij een goede plek', () => {
+    const t = t0({}, trek(1990), { type: 'onthul', plek: 1 }, { type: 'antwoord', uitkomst: 'mikedrop' });
+    expect(t.spelers[0]).toMatchObject({ munten: 1, jokers: 1 });
+    const fout = t0({}, trek(1990), { type: 'onthul', plek: 0 });
+    expect(pasToe(fout, { type: 'antwoord', uitkomst: 'mikedrop' })).toBe(fout);
+  });
+
+  it('kan uit staan', () => {
+    const t = t0({ mikeDrop: false }, trek(1990), { type: 'onthul', plek: 1 });
+    expect(pasToe(t, { type: 'antwoord', uitkomst: 'mikedrop' })).toBe(t);
+  });
+});
+
+describe('open ronde', () => {
+  const basis = [trek(1990), { type: 'onthul', plek: 1 } as Actie, { type: 'antwoord', uitkomst: 'fout' } as Actie];
+
+  it('goed = munt erbij, daarna is de ronde voorbij', () => {
+    const t = t0({}, ...basis, { type: 'openRonde', spelerId: 'b', goed: true });
+    expect(t.spelers[1].munten).toBe(1);
+    expect(pasToe(t, { type: 'openRonde', spelerId: 'b', goed: true })).toBe(t);
+  });
+
+  it('fout = munt kwijt, maar nooit onder nul', () => {
+    const t = t0({}, ...basis, { type: 'openRonde', spelerId: 'b', goed: false });
+    expect(t.spelers[1].munten).toBe(0);
+    expect(t.openRonde).toEqual([{ spelerId: 'b', goed: false }]);
+  });
+
+  it('alleen na een fout antwoord, niet voor de speler aan de beurt, en kan uit', () => {
+    const goed = t0({}, trek(1990), { type: 'onthul', plek: 1 }, { type: 'antwoord', uitkomst: 'goed' });
+    expect(pasToe(goed, { type: 'openRonde', spelerId: 'b', goed: true })).toBe(goed);
+    const t = t0({}, ...basis);
+    expect(pasToe(t, { type: 'openRonde', spelerId: 'a', goed: true })).toBe(t);
+    const uit = t0({ openRonde: false }, ...basis);
+    expect(pasToe(uit, { type: 'openRonde', spelerId: 'b', goed: true })).toBe(uit);
+  });
+});
+
+describe('jokers', () => {
+  it('kosten een joker en tonen een hint, alleen vóór het onthullen', () => {
+    const t = t0({ startJokers: 2 }, trek(1990), { type: 'joker', hintId: 'puntjesTitel' });
+    expect(t.spelers[0].jokers).toBe(1);
+    expect(t.hints).toEqual(['puntjesTitel']);
+    expect(pasToe(t, { type: 'joker', hintId: 'puntjesTitel' })).toBe(t); // dezelfde hint niet twee keer
+    const na = pasToe(t, { type: 'onthul', plek: 1 })!;
+    expect(pasToe(na, { type: 'joker', hintId: 'eersteLetterTitel' })).toBe(na);
+  });
+
+  it('zonder jokers of met "één joker per beurt"', () => {
+    const geen = t0({}, trek(1990));
+    expect(pasToe(geen, { type: 'joker', hintId: 'x' })).toBe(geen);
+    const een = t0({ startJokers: 3, meerdereJokers: false }, trek(1990), { type: 'joker', hintId: 'x' });
+    expect(pasToe(een, { type: 'joker', hintId: 'y' })).toBe(een);
+  });
+
+  it('hints verdwijnen bij de volgende beurt', () => {
+    const t = t0({ startJokers: 1 }, trek(1990), { type: 'joker', hintId: 'x' }, { type: 'onthul', plek: 1 }, { type: 'volgende' });
+    expect(t.hints).toEqual([]);
+  });
+});
+
+describe('Mikester! (stelen)', () => {
+  // Bram verdient eerst een munt in de open ronde; daarna is Anna weer aan de beurt (tijdlijn 1980).
+  const metMunt = () => [
+    trek(1950),
+    { type: 'onthul', plek: 0 } as Actie,
+    { type: 'antwoord', uitkomst: 'fout' } as Actie,
+    { type: 'openRonde', spelerId: 'b', goed: true } as Actie,
+    { type: 'volgende' } as Actie,
+    trek(2010),
+    { type: 'onthul', plek: 1 } as Actie,
+    { type: 'volgende' } as Actie,
+    trek(1990),
+  ];
+  // Anna: [1950, 1980]; kaart 1990 hoort ná 1980 (plek 2).
+
+  it('speler fout, steler goed: de kaart gaat naar de steler', () => {
+    const t = t0({}, ...metMunt(), { type: 'steel', spelerId: 'b', plek: 2 }, { type: 'onthul', plek: 0 });
+    expect(t.uitslag).toMatchObject({ goed: false, kaartNaar: 'b' });
+    expect(t.spelers[0].tijdlijn.map((k) => k.jaar)).toEqual([1950, 1980]);
+    // Bram had [2000, 2010]; 1990 komt vooraan.
+    expect(t.spelers[1].tijdlijn.map((k) => k.jaar)).toEqual([1990, 2000, 2010]);
+    expect(t.spelers[1].munten).toBe(1);
+  });
+
+  it('steler fout: munt kwijt, speler houdt zijn kaart', () => {
+    const t = t0({}, ...metMunt(), { type: 'steel', spelerId: 'b', plek: 0 }, { type: 'onthul', plek: 2 });
+    expect(t.uitslag).toMatchObject({ goed: true, kaartNaar: 'a' });
+    expect(t.spelers[1].munten).toBe(0);
+  });
+
+  it('niemand goed: de kaart is weg', () => {
+    const t = t0({}, ...metMunt(), { type: 'steel', spelerId: 'b', plek: 1 }, { type: 'onthul', plek: 0 });
+    expect(t.uitslag?.kaartNaar).toBeNull();
+    expect(t.spelers[1].tijdlijn).toHaveLength(2);
+  });
+
+  it('vereist een munt, een andere plek en kan uit', () => {
+    const zonderMunt = t0({}, trek(1990));
+    expect(pasToe(zonderMunt, { type: 'steel', spelerId: 'b', plek: 0 })).toBe(zonderMunt);
+    const t = t0({}, ...metMunt(), { type: 'steel', spelerId: 'b', plek: 2 });
+    // De speler kan niet op de plek van de steler leggen.
+    expect(pasToe(t, { type: 'onthul', plek: 2 })).toBe(t);
+    // Niet stelen bij jezelf.
+    expect(pasToe(t, { type: 'steel', spelerId: 'a', plek: 0 })).toBe(t);
+    const uit = t0({ stelen: false }, ...metMunt());
+    expect(pasToe(uit, { type: 'steel', spelerId: 'b', plek: 2 })).toBe(uit);
+  });
+
+  it('wie met een gestolen kaart het doel haalt, wint na de beurt', () => {
+    const s = t0({ doelKaarten: 3 }, ...metMunt(), { type: 'steel', spelerId: 'b', plek: 2 }, { type: 'onthul', plek: 0 });
+    expect(s.winnaar).toBeNull();
+    expect(pasToe(s, { type: 'volgende' })?.winnaar).toEqual({ spelerId: 'b', manier: 'kaarten' });
+  });
+
+  it('de speler aan de beurt gaat voor als hij in dezelfde beurt ook een doel haalt', () => {
+    const s = t0(
+      { doelKaarten: 3, doelMunten: 2 },
+      trek(1950),
+      { type: 'onthul', plek: 0 },
+      { type: 'antwoord', uitkomst: 'goed' }, // Anna 1 munt
+      { type: 'volgende' },
+      trek(2010),
+      { type: 'onthul', plek: 1 },
+      { type: 'antwoord', uitkomst: 'goed' }, // Bram 1 munt
+      { type: 'volgende' },
+      trek(1990),
+      { type: 'steel', spelerId: 'b', plek: 2 },
+      { type: 'onthul', plek: 0 }, // Bram steelt: 3 kaarten
+      { type: 'antwoord', uitkomst: 'goed' }, // Anna 2 munten
+    );
+    expect(s.winnaar).toEqual({ spelerId: 'a', manier: 'munten' });
   });
 });
 
