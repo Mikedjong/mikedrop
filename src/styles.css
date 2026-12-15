@@ -225,3 +225,262 @@ input[type='text'] {
   font-weight: 800;
   font-size: 28px;
 }
+
+/* ---------- Fase 2: kaartsets ---------- */
+
+.terug {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--gedempt);
+  font: 600 16px var(--tekstfont);
+  cursor: pointer;
+}
+
+.paginatitel {
+  font-family: var(--kop);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.setkop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 6px solid var(--rand);
+  padding-left: 14px;
+}
+
+.setkaart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--rand);
+  border-radius: 16px;
+  background: var(--vlak);
+  color: var(--tekst);
+  font: 16px var(--tekstfont);
+  text-align: left;
+  cursor: pointer;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--rand);
+  color: var(--tekst);
+}
+
+.badge.goud {
+  background: rgba(255, 201, 79, 0.15);
+  color: var(--goud);
+}
+
+.badge.cyaan {
+  background: rgba(79, 227, 240, 0.15);
+  color: var(--cyaan);
+}
+
+.badge.groen {
+  background: rgba(61, 220, 151, 0.15);
+  color: var(--groen);
+}
+
+.kleuren {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kleurbol {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+
+.kleurbol.gekozen {
+  border-color: var(--tekst);
+  box-shadow: 0 0 0 3px var(--achtergrond) inset;
+}
+
+.knop.gevaar {
+  color: var(--rood);
+  border-color: rgba(255, 107, 107, 0.4);
+}
+
+details > summary {
+  cursor: pointer;
+  min-height: 24px;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rand);
+  background: transparent;
+  color: var(--gedempt);
+  font: 600 14px var(--tekstfont);
+  cursor: pointer;
+}
+
+.chip.actief {
+  background: var(--roze);
+  border-color: var(--roze);
+  color: var(--achtergrond);
+}
+
+.kaartlijst {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kaartrij {
+  background: var(--vlak);
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  padding: 8px 8px 8px 12px;
+}
+
+.kaartrij.gecontroleerd {
+  border-color: rgba(61, 220, 151, 0.35);
+}
+
+.kaartrij-hoofd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kaartrij-tekst {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tekst);
+  font: 15px var(--tekstfont);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kaartrij-tekst strong,
+.kaartrij-tekst .klein-tekst {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kaartnr {
+  font-size: 12px;
+  color: var(--gedempt);
+}
+
+.jaar-invoer {
+  flex: none;
+  width: 76px !important;
+  min-height: 48px;
+  padding: 8px !important;
+  text-align: center;
+  font: 800 17px var(--kop) !important;
+  border-radius: 12px;
+  border: 1px solid var(--rand);
+  background: var(--achtergrond);
+  color: var(--tekst);
+}
+
+.jaar-invoer.ongeldig {
+  border-color: var(--rood);
+}
+
+.vink {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--rand);
+  background: transparent;
+  color: var(--gedempt);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.vink.aan {
+  background: var(--groen);
+  border-color: var(--groen);
+  color: var(--achtergrond);
+}
+
+.kaartrij-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+.link-knop {
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--cyaan);
+  font: 600 14px var(--tekstfont);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.kaartrij-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 4px 6px 0;
+}
+
+.voortgang {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--rand);
+  overflow: hidden;
+}
+
+.voortgang > div {
+  height: 100%;
+  background: var(--roze);
+  transition: width 0.3s ease;
+}

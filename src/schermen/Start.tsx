@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { bijWijziging, isIngelogd, startLogin, uitloggen } from '../spotify/auth';
+import { ga } from '../router';
 import Woordmerk from '../onderdelen/Woordmerk';
 import Afspeeltest from './Afspeeltest';
-import ApiControle from './ApiControle';
 
 export default function Start({ loginFout }: { loginFout: string | null }) {
   const [ingelogd, setIngelogd] = useState(isIngelogd);
@@ -47,22 +47,24 @@ export default function Start({ loginFout }: { loginFout: string | null }) {
         <button className="knop" disabled>
           Spelen
         </button>
-        <button className="knop secundair" disabled>
+        <button className="knop secundair" onClick={() => ga('/sets')}>
           Kaartsets
         </button>
         <button className="knop secundair" disabled>
           Instellingen
         </button>
         <p className="klein-tekst" style={{ textAlign: 'center', margin: 0 }}>
-          Kaartsets komen in fase 2, spelen in fase 3.
+          Spelen komt in fase 3.
         </p>
       </div>
 
       {ingelogd && (
-        <>
+        <details>
+          <summary className="klein-tekst" style={{ padding: '8px 0' }}>
+            Afspeeltest
+          </summary>
           <Afspeeltest />
-          <ApiControle />
-        </>
+        </details>
       )}
     </main>
   );

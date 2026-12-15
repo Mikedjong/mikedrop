@@ -72,6 +72,7 @@ type Kaart = {
   jaar: number;          // origineel releasejaar, handmatig te corrigeren
   jaarGecontroleerd: boolean;
   verdacht: boolean;     // jaartal mogelijk niet het origineel (zie Kaartsets)
+  jaarVoorstel?: { jaar: number; bron: 'musicbrainz'; opgezocht: string } | null; // jaar 0 = niet gevonden
   extra?: Record<string, string>; // later: land, solo/band, genre … voor handmatige hints
 };
 
@@ -82,10 +83,14 @@ type KaartSet = {
   categorie: string;     // hoofdcategorie, bijv. "Nederlandstalig", "Feest", "Internationaal"
   kleur?: string;        // kleur van de kaart-achterkant voor deze categorie
   bronPlaylist?: string;
+  volgendKaartNr: number; // kaartnummers nooit hergebruiken (geprinte kaarten)
   kaarten: Kaart[];
   aangemaakt: string;
+  gewijzigd: string;
 };
 ```
+- Code: `src/data/model.ts`. Navigatie via `#/…` (`src/router.ts`), zodat de terugknop van Android werkt.
+- MusicBrainz "Jaar opzoeken": eerst via ISRC, dan via artiest + titel (tot 300 resultaten, want de originele opname staat vaak niet bovenaan). Hetzelfde jaar als Spotify = automatisch gecontroleerd.
 - Bij het importeren van een set met een bestaand set-ID: vragen of hij de bestaande set vervangt of een nieuw ID krijgt.
 
 ## Schermen

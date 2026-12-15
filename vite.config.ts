@@ -12,7 +12,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data: https://i.scdn.co",
-  "connect-src 'self' https://api.spotify.com https://accounts.spotify.com",
+  "connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://musicbrainz.org",
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'self'",

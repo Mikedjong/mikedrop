@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { isCallbackPagina, verwerkCallback } from './spotify/auth';
+import { useRoute } from './router';
 import Start from './schermen/Start';
+import Kaartsets from './schermen/Kaartsets';
+import SetDetail from './schermen/SetDetail';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -9,6 +12,7 @@ let callback: Promise<void> | null = null;
 export default function App() {
   const [bezig, setBezig] = useState(isCallbackPagina);
   const [loginFout, setLoginFout] = useState<string | null>(null);
+  const route = useRoute();
 
   useEffect(() => {
     if (!bezig) return;
@@ -19,5 +23,12 @@ export default function App() {
   }, [bezig]);
 
   if (bezig) return <div className="laden">Inloggen…</div>;
-  return <Start loginFout={loginFout} />;
+  switch (route.naam) {
+    case 'sets':
+      return <Kaartsets />;
+    case 'set':
+      return <SetDetail key={route.id} id={route.id} />;
+    default:
+      return <Start loginFout={loginFout} />;
+  }
 }
