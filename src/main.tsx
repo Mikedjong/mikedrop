@@ -5,9 +5,15 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/unbounded/latin-800.css';
 import './styles.css';
 import App from './App';
+import { BevestigProvider } from './onderdelen/Bevestig';
+import { registreerServiceWorker } from './serviceWorker';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BevestigProvider>
+      <App />
+    </BevestigProvider>
   </StrictMode>,
 );
+
+registreerServiceWorker();

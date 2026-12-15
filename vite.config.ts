@@ -15,8 +15,13 @@ const CSP = [
   "connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://musicbrainz.org",
   "manifest-src 'self'",
   "worker-src 'self'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "object-src 'none'",
+  "form-action 'none'",
+  // Trusted Types: geen tekst als HTML/script in de pagina; alleen onze eigen
+  // policy voor het registreren van de service worker (src/serviceWorker.ts).
+  "require-trusted-types-for 'script'",
+  'trusted-types mikester-sw',
 ].join('; ');
 
 function cspPlugin(): Plugin {
@@ -51,9 +56,10 @@ function pagesRoutesPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   // Op GitHub Pages draait de app onder /mikester/, lokaal gewoon onder /.
-  base: command === 'build' ? '/mikester/' : '/',
+  // Lokaal ontwikkelen op /, de gebouwde versie (en ite preview) op /mikester/.
+  base: command === 'build' || isPreview ? '/mikester/' : '/',
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -70,6 +76,8 @@ export default defineConfig(({ command }) => ({
     pagesRoutesPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
+      // We registreren zelf (via een Trusted Types-policy), zie src/serviceWorker.ts.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Mikester',

@@ -87,10 +87,10 @@ export default function Kaartsets() {
 
       {nieuw && <NieuweSet bestaandeSets={sets ?? []} />}
 
-      {fout && <div className="melding fout">{fout}</div>}
+      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
       {conflict && (
-        <div className="melding info">
+        <div className="melding info" role="group" aria-label="Set bestaat al">
           Er bestaat al een set met de code “{conflict.id}”. Wat wil je doen?
           <button className="knop klein" onClick={() => losConflictOp(true)}>
             Bestaande set vervangen

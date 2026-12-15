@@ -1,0 +1,73 @@
+// Privacy: wat Mikester bewaart, waar het heen gaat, en alles wissen.
+import { useState } from 'react';
+import { wisAlleGegevens } from '../data/opslag';
+import { useBevestig } from '../onderdelen/Bevestig';
+import { ga } from '../router';
+
+export default function Privacy() {
+  const bevestig = useBevestig();
+  const [fout, setFout] = useState<string | null>(null);
+
+  async function wis() {
+    const ok = await bevestig({
+      titel: 'Alle gegevens van dit toestel wissen?',
+      tekst:
+        'Je kaartsets, spelstanden, instellingen en de Spotify-login worden van dit toestel verwijderd. Dit kan niet ongedaan worden gemaakt. Exporteer eerst de sets die je wilt houden.',
+      ja: 'Alles wissen',
+      gevaarlijk: true,
+    });
+    if (!ok) return;
+    try {
+      await wisAlleGegevens();
+      location.replace(`${import.meta.env.BASE_URL}`);
+    } catch (e) {
+      setFout((e as Error).message);
+    }
+  }
+
+  return (
+    <main className="scherm">
+      <button type="button" className="terug" onClick={() => ga('/')}>
+        ← Start
+      </button>
+      <h1 className="paginatitel">Privacy</h1>
+
+      <section className="kaart tekstblok">
+        <h2>Wat Mikester bewaart</h2>
+        <p>
+          Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), je
+          instellingen en je Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
+        </p>
+        <p>Mikester leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
+      </section>
+
+      <section className="kaart tekstblok">
+        <h2>Waar iets naartoe gaat</h2>
+        <ul className="lijst">
+          <li>
+            <strong>Spotify</strong>: inloggen, afspelen en het ophalen van een geplakte playlist.
+          </li>
+          <li>
+            <strong>MusicBrainz</strong>: artiest, titel en ISRC-code, alleen als je op “Jaar opzoeken” tikt.
+          </li>
+          <li>
+            <strong>GitHub Pages</strong>: het laden van de app zelf.
+          </li>
+        </ul>
+        <p>Alle andere verbindingen worden door de app geblokkeerd.</p>
+      </section>
+
+      <section className="kaart tekstblok">
+        <h2>Zelf regelen</h2>
+        <p>
+          Spotify-toegang intrekken: ga op spotify.com naar Account → Apps beheren → Mikester → Toegang
+          verwijderen.
+        </p>
+        <button type="button" className="knop secundair gevaar" onClick={wis}>
+          Alle gegevens van dit toestel wissen
+        </button>
+        <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
+      </section>
+    </main>
+  );
+}

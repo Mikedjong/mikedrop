@@ -141,10 +141,15 @@ export default function Afspeeltest() {
             <input
               id="nummer"
               type="text"
+              name="nummer"
               value={link}
               onChange={(e) => setLink(e.target.value)}
               inputMode="url"
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
             />
           </div>
 
@@ -184,11 +189,13 @@ export default function Afspeeltest() {
         </div>
       )}
 
-      {fout && (
-        <div className="melding fout" style={{ marginTop: 12 }}>
-          {fout}
-        </div>
-      )}
+      <div role="alert">
+        {fout && (
+          <div className="melding fout" style={{ marginTop: 12 }}>
+            {fout}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

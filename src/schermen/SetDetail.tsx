@@ -8,6 +8,8 @@ import { exporteer, kanDelen } from '../data/uitwisselen';
 import { isIngelogd } from '../spotify/auth';
 import { ga } from '../router';
 import { CategorieKeuze, KleurKeuze } from '../onderdelen/SetVelden';
+import { useBevestig } from '../onderdelen/Bevestig';
+import { enterBevestigt } from '../onderdelen/toetsen';
 import { setOmschrijving } from './Kaartsets';
 import { pakMelding } from './NieuweSet';
 import KaartRij from './KaartRij';
@@ -25,6 +27,7 @@ const FILTERS: { id: Filter; naam: string; past: (k: Kaart) => boolean }[] = [
 ];
 
 export default function SetDetail({ id }: { id: string }) {
+  const bevestig = useBevestig();
   const [set, setSet] = useState<KaartSet | null | undefined>(undefined);
   const huidig = useRef<KaartSet | null>(null);
   const [categorieen, setCategorieen] = useState(STANDAARD_CATEGORIEEN);
@@ -149,9 +152,12 @@ export default function SetDetail({ id }: { id: string }) {
 
   async function verwijderDezeSet() {
     if (!set) return;
-    const ok = confirm(
-      `Set “${set.naam}” met ${set.kaarten.length} kaarten verwijderen?\n\nDit kan niet ongedaan worden gemaakt. Maak eventueel eerst een export.`,
-    );
+    const ok = await bevestig({
+      titel: `Set “${set.naam}” verwijderen?`,
+      tekst: `Alle ${set.kaarten.length} kaarten worden van dit toestel gewist. Dit kan niet ongedaan worden gemaakt. Maak eventueel eerst een export.`,
+      ja: 'Set verwijderen',
+      gevaarlijk: true,
+    });
     if (!ok) return;
     await verwijderSet(set.id);
     ga('/sets', true);
@@ -170,12 +176,8 @@ export default function SetDetail({ id }: { id: string }) {
         </span>
       </header>
 
-      {melding && (
-        <div className="melding info" onClick={() => setMelding(null)}>
-          {melding}
-        </div>
-      )}
-      {fout && <div className="melding fout">{fout}</div>}
+      <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
+      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
       <details className="kaart">
         <summary>
@@ -186,9 +188,13 @@ export default function SetDetail({ id }: { id: string }) {
             <span className="label">Naam</span>
             <input
               type="text"
+              name="setnaam"
               defaultValue={set.naam}
               maxLength={80}
+              autoComplete="off"
+              enterKeyHint="done"
               onBlur={(e) => e.target.value.trim() && wijzig((s) => ({ ...s, naam: e.target.value.trim() }))}
+              onKeyDown={enterBevestigt}
             />
           </label>
           <CategorieKeuze
@@ -230,13 +236,11 @@ export default function SetDetail({ id }: { id: string }) {
         </p>
         {opzoeken ? (
           <div className="knoppen">
-            <div className="voortgang">
-              <div style={{ width: `${(opzoeken.gedaan / opzoeken.totaal) * 100}%` }} />
-            </div>
-            <span className="klein-tekst">
+            <label className="klein-tekst" htmlFor="opzoek-voortgang">
               Opzoeken bij MusicBrainz: {opzoeken.gedaan} van {opzoeken.totaal}
-            </span>
-            <button className="knop secundair klein" onClick={() => (stop.current = true)}>
+            </label>
+            <progress id="opzoek-voortgang" max={opzoeken.totaal} value={opzoeken.gedaan} />
+            <button type="button" className="knop secundair klein" onClick={() => (stop.current = true)}>
               Stoppen
             </button>
           </div>
@@ -265,33 +269,47 @@ export default function SetDetail({ id }: { id: string }) {
             {nogNietOpgezocht.length > 0 && (
               <p className="klein-tekst" style={{ margin: 0 }}>
                 Zoekt het vroegste releasejaar op MusicBrainz (2 tot 4 seconden per nummer). Je bepaalt zelf
-                of je het overneemt.
+                of je het overneemt. Alleen artiest, titel en ISRC-code gaan naar MusicBrainz.
               </p>
             )}
           </div>
         )}
       </section>
 
-      <div className="chips" role="tablist">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            role="tab"
-            aria-selected={filter === f.id}
-            className={`chip ${filter === f.id ? 'actief' : ''}`}
-            onClick={() => setFilter(f.id)}
-          >
-            {f.naam} ({set.kaarten.filter(f.past).length})
-          </button>
-        ))}
-      </div>
-      <input
-        type="text"
-        placeholder="Zoek op titel, artiest of nummer"
-        value={zoekTekst}
-        onChange={(e) => setZoekTekst(e.target.value)}
-        aria-label="Zoeken"
-      />
+      <search className="knoppen">
+        <fieldset className="kale-groep chips">
+          <legend className="visueel-verborgen">Welke kaarten tonen</legend>
+          {FILTERS.map((f) => (
+            <label key={f.id} className="chip">
+              <input
+                type="radio"
+                name="kaartfilter"
+                value={f.id}
+                checked={filter === f.id}
+                onChange={() => setFilter(f.id)}
+                className="visueel-verborgen"
+              />
+              {f.naam} ({set.kaarten.filter(f.past).length})
+            </label>
+          ))}
+        </fieldset>
+        <label className="visueel-verborgen" htmlFor="kaart-zoeken">
+          Zoek op titel, artiest of nummer
+        </label>
+        <input
+          id="kaart-zoeken"
+          name="zoeken"
+          type="search"
+          placeholder="Zoek op titel, artiest of nummer"
+          value={zoekTekst}
+          onChange={(e) => setZoekTekst(e.target.value)}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+        />
+      </search>
 
       <ul className="kaartlijst">
         {zichtbaar.map((k) => (

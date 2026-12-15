@@ -4,6 +4,7 @@ import { useRoute } from './router';
 import Start from './schermen/Start';
 import Kaartsets from './schermen/Kaartsets';
 import SetDetail from './schermen/SetDetail';
+import Privacy from './schermen/Privacy';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -28,6 +29,8 @@ export default function App() {
       return <Kaartsets />;
     case 'set':
       return <SetDetail key={route.id} id={route.id} />;
+    case 'privacy':
+      return <Privacy />;
     default:
       return <Start loginFout={loginFout} />;
   }

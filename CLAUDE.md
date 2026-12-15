@@ -219,6 +219,16 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 - Geen client secret, geen eigen server, geen analytics of tracking.
 - Geen gevoelige gegevens in de repository. `.env` in `.gitignore`, met een `.env.example`.
 - Content Security Policy waar mogelijk (alleen Spotify, MusicBrainz en later Firebase toestaan). Geen externe scripts van onbekende CDN's.
+- Volledige uitwerking, keuzes en open punten: `docs/privacy-en-beveiliging.md`. Houd dat bestand bij als er iets verandert (nieuwe dienst, nieuw opgeslagen gegeven).
+- CSP (meta-tag, alleen in de build) dwingt Trusted Types af: nooit `innerHTML`, `dangerouslySetInnerHTML`, `eval` of HTML uit strings bouwen. De enige policy is `mikester-sw` (service worker registreren, `src/serviceWorker.ts`). Een nieuwe dienst = `connect-src` in `vite.config.ts` uitbreiden én het privacydocument en het Privacy-scherm bijwerken.
+- Alleen opslaan met de prefix `mikester.` (localStorage) of in de IndexedDB-database `mikester`, zodat "Alle gegevens wissen" (Privacy-scherm) alles vindt.
+- Uitloggen wist alle Spotify-gegevens van het toestel. Spotify-tokens staan bewust in localStorage (geen server); de risico's worden beperkt door de strenge CSP.
+- Na elke wijziging aan de CSP de gebouwde versie testen met `vite preview` (launch-config `mikester-preview`, `http://127.0.0.1:4173/mikester/`): de CSP geldt niet in `npm run dev`.
+
+## Modern Web Guidance
+- Alle web-UI, CSS en client-side JavaScript bouwen volgens de skill **modern-web-guidance**: vóór het bouwen van een onderdeel zoeken en de gids ophalen, en de code daaraan toetsen.
+- Al toegepast: `dialog` (bevestigen via `src/onderdelen/Bevestig.tsx`, nooit `window.confirm`), `progress` (native `<progress>`), `ime-safe-enter-submit` (`src/onderdelen/toetsen.ts`), `forms` (echte radio's/checkboxen, labels, `name`, `autocomplete`, `enterkeyhint`), `form-factor-adaptation` (tikvlakken ≥ 44 px, focusrand), `security`, `privacy`.
+- Browserdoel: Baseline Widely available, plus Chrome op Android en Safari op iOS (recent).
 
 ## Werkwijze
 Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen:

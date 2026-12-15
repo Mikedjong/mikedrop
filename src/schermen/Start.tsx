@@ -41,7 +41,7 @@ export default function Start({ loginFout }: { loginFout: string | null }) {
         )}
       </section>
 
-      {fout && <div className="melding fout">{fout}</div>}
+      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
       <div className="knoppen">
         <button className="knop" disabled>
@@ -66,6 +66,10 @@ export default function Start({ loginFout }: { loginFout: string | null }) {
           <Afspeeltest />
         </details>
       )}
+
+      <button type="button" className="link-knop" style={{ alignSelf: 'center' }} onClick={() => ga('/privacy')}>
+        Privacy en gegevens
+      </button>
     </main>
   );
 }

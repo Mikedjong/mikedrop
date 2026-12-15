@@ -28,3 +28,20 @@ export async function bewaarSet(set: KaartSet): Promise<void> {
 export async function verwijderSet(id: string): Promise<void> {
   await (await db).delete('sets', id);
 }
+
+/**
+ * Wist alles wat Mikester op dit toestel bewaart: de database en de eigen
+ * localStorage-sleutels. Andere apps op hetzelfde adres (github.io) blijven ongemoeid.
+ */
+export async function wisAlleGegevens(): Promise<void> {
+  (await db).close();
+  await new Promise<void>((ok, fout) => {
+    const verzoek = indexedDB.deleteDatabase('mikester');
+    verzoek.onsuccess = () => ok();
+    verzoek.onerror = () => fout(new Error('Wissen van de database is mislukt.'));
+    verzoek.onblocked = () => fout(new Error('De database is nog in gebruik. Sluit andere Mikester-vensters en probeer opnieuw.'));
+  });
+  for (const sleutel of Object.keys(localStorage)) {
+    if (sleutel.startsWith('mikester.')) localStorage.removeItem(sleutel);
+  }
+}

@@ -14,6 +14,8 @@
   --tekstfont: 'Inter', system-ui, sans-serif;
 
   color-scheme: dark;
+  accent-color: var(--roze);
+  scrollbar-color: var(--rand) var(--achtergrond);
   font-family: var(--tekstfont);
   color: var(--tekst);
   background: var(--achtergrond);
@@ -37,6 +39,7 @@ body {
     radial-gradient(ellipse at 50% -10%, rgba(255, 79, 176, 0.18), transparent 60%),
     var(--achtergrond);
   -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
 }
 
 .scherm {
@@ -186,7 +189,9 @@ h2 {
 }
 
 select,
-input[type='text'] {
+input[type='text'],
+input[type='url'],
+input[type='search'] {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
@@ -302,20 +307,28 @@ input[type='text'] {
 .kleuren {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .kleurbol {
-  width: 40px;
-  height: 40px;
+  position: relative;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 3px solid transparent;
   cursor: pointer;
 }
 
-.kleurbol.gekozen {
+.kleurbol:has(input:checked) {
   border-color: var(--tekst);
   box-shadow: 0 0 0 3px var(--achtergrond) inset;
+}
+
+.kleurbol:has(input:focus-visible),
+.chip:has(input:focus-visible),
+.vink:has(input:focus-visible) {
+  outline: 3px solid var(--cyaan);
+  outline-offset: 2px;
 }
 
 .knop.gevaar {
@@ -330,25 +343,26 @@ details > summary {
 
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
 }
 
 .chip {
   flex: none;
-  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--rand);
   background: transparent;
   color: var(--gedempt);
   font: 600 14px var(--tekstfont);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.chip.actief {
+.chip:has(input:checked) {
   background: var(--roze);
   border-color: var(--roze);
   color: var(--achtergrond);
@@ -424,12 +438,11 @@ details > summary {
   color: var(--tekst);
 }
 
-.jaar-invoer.ongeldig {
-  border-color: var(--rood);
-}
-
 .vink {
+  position: relative;
   flex: none;
+  display: grid;
+  place-items: center;
   width: 48px;
   height: 48px;
   border-radius: 12px;
@@ -440,7 +453,7 @@ details > summary {
   cursor: pointer;
 }
 
-.vink.aan {
+.vink:has(input:checked) {
   background: var(--groen);
   border-color: var(--groen);
   color: var(--achtergrond);
@@ -455,7 +468,7 @@ details > summary {
 }
 
 .link-knop {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 6px;
   border: none;
   background: none;
@@ -472,15 +485,116 @@ details > summary {
   padding: 10px 4px 6px 0;
 }
 
-.voortgang {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--rand);
-  overflow: hidden;
+/* ---------- Modern Web Guidance: toegankelijkheid en native onderdelen ---------- */
+
+/* Zichtbare focusrand voor toetsenbord (forms: nooit outline weghalen zonder alternatief). */
+:focus-visible {
+  outline: 3px solid var(--cyaan);
+  outline-offset: 2px;
 }
 
-.voortgang > div {
-  height: 100%;
+/* Kopjes gebalanceerd, lopende tekst zonder weeskinderen (form-factor-adaptation). */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* Verbergen maar wel bereikbaar voor schermlezers (forms: niet display:none). */
+.visueel-verborgen {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Fieldset zonder eigen rand (de legend blijft voor schermlezers). */
+.kale-groep {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.kale-groep > legend {
+  padding: 0;
+}
+
+.tekstblok p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.knop.gevaar-vol {
+  background: var(--rood);
+  color: var(--achtergrond);
+}
+
+/* Bevestigingsvenster: native <dialog> (dialog-guide). */
+.dialoog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid var(--rand);
+  border-radius: 20px;
+  background: var(--vlak);
+  color: var(--tekst);
+}
+
+.dialoog h1 {
+  font: 800 20px/1.3 var(--kop);
+  margin: 0 0 10px;
+}
+
+.dialoog p {
+  color: var(--gedempt);
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+
+.dialoog::backdrop {
+  background: rgb(13 11 26 / 0.75);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+/* Voortgangsbalk: native <progress> (progress-guide). */
+progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  width: 100%;
+  height: 10px;
+  --progress-bar-radius: 1e5px;
+  border-radius: var(--progress-bar-radius);
+  background: var(--rand);
+}
+
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress::-webkit-progress-value {
   background: var(--roze);
-  transition: width 0.3s ease;
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.3s;
+}
+
+progress::-moz-progress-bar {
+  background: var(--roze);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.3s;
 }

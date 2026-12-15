@@ -19,11 +19,14 @@ export function CategorieKeuze({
       </label>
       <input
         id={id}
+        name="categorie"
         type="text"
         list={`${id}-lijst`}
         value={waarde}
         onChange={(e) => bijWijziging(e.target.value)}
         maxLength={40}
+        autoComplete="off"
+        enterKeyHint="next"
       />
       <datalist id={`${id}-lijst`}>
         {opties.map((o) => (
@@ -34,24 +37,27 @@ export function CategorieKeuze({
   );
 }
 
+/** Kleurkeuze als echte keuzerondjes (Modern Web Guidance: forms – 2–5+ exclusieve opties). */
 export function KleurKeuze({ waarde, bijWijziging }: { waarde?: string; bijWijziging: (v: string) => void }) {
+  const naam = useId();
   return (
-    <div>
-      <span className="label">Kleur van de kaart-achterkant</span>
-      <div className="kleuren" role="radiogroup" aria-label="Kaartkleur">
+    <fieldset className="kale-groep">
+      <legend className="label">Kleur van de kaart-achterkant</legend>
+      <div className="kleuren">
         {KAARTKLEUREN.map((k) => (
-          <button
-            key={k.waarde}
-            type="button"
-            role="radio"
-            aria-checked={waarde === k.waarde}
-            aria-label={k.naam}
-            className={`kleurbol ${waarde === k.waarde ? 'gekozen' : ''}`}
-            style={{ background: k.waarde }}
-            onClick={() => bijWijziging(k.waarde)}
-          />
+          <label key={k.waarde} className="kleurbol" style={{ background: k.waarde }} title={k.naam}>
+            <input
+              type="radio"
+              name={naam}
+              value={k.waarde}
+              checked={waarde === k.waarde}
+              onChange={() => bijWijziging(k.waarde)}
+              className="visueel-verborgen"
+            />
+            <span className="visueel-verborgen">{k.naam}</span>
+          </label>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }

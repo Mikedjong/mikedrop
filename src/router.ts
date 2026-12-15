@@ -2,11 +2,16 @@
 // en met de terugknop van Android.
 import { useEffect, useState } from 'react';
 
-export type Route = { naam: 'start' } | { naam: 'sets' } | { naam: 'set'; id: string };
+export type Route =
+  | { naam: 'start' }
+  | { naam: 'sets' }
+  | { naam: 'set'; id: string }
+  | { naam: 'privacy' };
 
 export function leesRoute(hash = location.hash): Route {
   const delen = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (delen[0] === 'sets') return { naam: 'sets' };
+  if (delen[0] === 'privacy') return { naam: 'privacy' };
   if (delen[0] === 'set' && delen[1]) return { naam: 'set', id: decodeURIComponent(delen[1]) };
   return { naam: 'start' };
 }

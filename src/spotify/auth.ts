@@ -173,7 +173,9 @@ export async function accessToken(forceerVernieuwen = false): Promise<string> {
   return t.accessToken;
 }
 
+/** Wist alle Spotify-gegevens van dit toestel: tokens, inlogstatus en het gekozen apparaat. */
 export function uitloggen(): void {
   localStorage.removeItem(PKCE_SLEUTEL);
+  localStorage.removeItem('mikester.apparaat');
   bewaarTokens(null);
 }
