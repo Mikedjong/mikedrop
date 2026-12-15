@@ -1,6 +1,6 @@
 // Afspelen via de Spotify Web API op een apparaat (bijv. de Spotify-app op de telefoon).
 // De Web Playback SDK werkt niet in mobiele browsers, daarom deze aanpak.
-import { spotify } from './api';
+import { spotify, SpotifyFout } from './api';
 
 export type Apparaat = {
   id: string | null;
@@ -46,7 +46,7 @@ async function zetVolume(procent: number, deviceId: string) {
   });
 }
 
-export async function speelNummer(trackId: string, deviceId: string, startMs = 0) {
+export async function speelNummer(trackId: string, deviceId: string, startMs = 0, bekend?: Apparaat) {
   const start = () =>
     spotify(`/me/player/play?${q(deviceId)}`, {
       method: 'PUT',
@@ -61,7 +61,7 @@ export async function speelNummer(trackId: string, deviceId: string, startMs = 0
   // De Spotify-app op de telefoon negeert position_ms vaak en begint dan bij 0.
   // Zodat niemand het begin hoort: (1) het geluid tijdelijk uit, als het apparaat
   // dat toestaat, en (2) meteen zelf doorspoelen en controleren tot het klopt.
-  const apparaat = (await apparaten().catch(() => [])).find((a) => a.id === deviceId);
+  const apparaat = bekend ?? (await apparaten().catch(() => [])).find((a) => a.id === deviceId);
   const oudVolume =
     apparaat?.supports_volume && apparaat.volume_percent ? apparaat.volume_percent : null;
   let gedempt = false;
@@ -121,4 +121,80 @@ export type Afspeelstatus = {
 
 export async function afspeelstatus(): Promise<Afspeelstatus | null> {
   return spotify<Afspeelstatus>('/me/player');
+}
+
+/** Spotify is op geen enkel apparaat bereikbaar (de app is dicht of slaapt). */
+export class GeenApparaatFout extends Error {
+  constructor() {
+    super('Spotify is niet bereikbaar op je telefoon. Open de Spotify-app, speel kort iets af en kom terug naar Mikester.');
+  }
+}
+
+/** Wachttijden (ms); in tests op 0. */
+export const wachttijden = { naOverzetten: 800, opApparaat: 1500 };
+
+/** Zet het afspelen over naar een apparaat. Dat maakt een slapende Spotify-app wakker. */
+export async function zetOver(deviceId: string) {
+  await spotify('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: false }) });
+}
+
+/** Ligt een fout aan het apparaat (niet actief, niet gevonden) en niet aan het nummer? */
+export function isApparaatFout(e: unknown): boolean {
+  return e instanceof SpotifyFout && (e.reden === 'NO_ACTIVE_DEVICE' || e.status === 404 || e.status === 502);
+}
+
+async function zoekApparaat(voorkeurId: string): Promise<Apparaat | null> {
+  // Een slapende Spotify-app meldt zich soms pas na een paar tellen weer aan.
+  for (let poging = 0; poging < 3; poging++) {
+    if (poging > 0) await wacht(wachttijden.opApparaat);
+    const lijst = await apparaten();
+    const gekozen = lijst.find((a) => a.id === voorkeurId) ?? standaardApparaat(lijst);
+    if (gekozen) return gekozen;
+  }
+  return null;
+}
+
+/**
+ * Speelt een nummer af en doet er alles aan om Spotify te bereiken: de apparaten
+ * opnieuw ophalen (de lijst kan verouderd zijn), het afspelen naar het apparaat
+ * overzetten als het niet actief is, en bij "apparaat niet gevonden" nog eens proberen.
+ * Geeft het ID van het gebruikte apparaat terug.
+ * Gooit GeenApparaatFout als Spotify nergens bereikbaar is; andere fouten (bijv. 400:
+ * nummer niet beschikbaar) gaan ongewijzigd door.
+ */
+export async function speelOpApparaat(trackId: string, voorkeurId: string, startMs = 0): Promise<string> {
+  let apparaat: Apparaat | null = await zoekApparaat(voorkeurId);
+  if (!apparaat?.id) throw new GeenApparaatFout();
+  for (let poging = 0; ; poging++) {
+    const id: string = apparaat.id!;
+    if (!apparaat.is_active || poging > 0) {
+      await zetOver(id).catch(() => {});
+      await wacht(wachttijden.naOverzetten);
+    }
+    try {
+      await speelNummer(trackId, id, startMs, apparaat);
+      return id;
+    } catch (e) {
+      if (!isApparaatFout(e)) throw e;
+      if (poging >= 2) {
+        // Is het apparaat er nog en actief, dan ligt het waarschijnlijk aan het nummer.
+        const nog = (await apparaten().catch(() => [])).find((a) => a.id === id);
+        if (nog?.is_active && !(e instanceof SpotifyFout && e.reden === 'NO_ACTIVE_DEVICE')) throw e;
+        throw new GeenApparaatFout();
+      }
+      apparaat = (await zoekApparaat(id)) ?? apparaat;
+    }
+  }
+}
+
+/** Hervatten; lukt dat niet omdat het apparaat slaapt, dan eerst overzetten en nog eens. */
+export async function hervatOpApparaat(deviceId: string) {
+  try {
+    await hervat(deviceId);
+  } catch (e) {
+    if (!deviceId || !isApparaatFout(e)) throw e;
+    await zetOver(deviceId);
+    await wacht(wachttijden.naOverzetten);
+    await hervat(deviceId);
+  }
 }

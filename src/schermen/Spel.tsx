@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { SpotifyFout } from '../spotify/api';
-import { afspeelstatus, hervat, pauzeer, speelNummer, spoelNaar } from '../spotify/speler';
+import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
 import { kaartSleutel, maakStapel, naarKaartInfo, trekKaart, willekeurigStart, type SpelKaart } from '../spel/stapel';
 import {
@@ -37,7 +37,7 @@ export default function Spel() {
   useSchermAan();
   const bevestig = useBevestig();
   const id = useId();
-  const { lijst, apparaat, apparaatId, zoek } = useApparaat();
+  const { lijst, apparaat, apparaatId, zoek, gebruik } = useApparaat();
   const [acties, setActiesState] = useState<Actie[] | null>(null);
   const [t, setT] = useState<Toestand | null>(null);
   const actiesRef = useRef<Actie[] | null>(null);
@@ -114,25 +114,21 @@ export default function Spel() {
 
   /** Speelt een kaart af. Geeft false als het nummer niet beschikbaar is. */
   async function speelKaart(k: SpelKaart, startMs: number): Promise<boolean> {
-    if (!apparaatId) {
-      setFout('Geen Spotify-apparaat gevonden. Open eerst de Spotify-app en speel kort iets af.');
-      return true;
-    }
     try {
-      await speelNummer(k.kaart.trackId, apparaatId, startMs);
+      // Zoekt zelf opnieuw naar Spotify en maakt een slapende Spotify-app wakker.
+      const gebruikt = await speelOpApparaat(k.kaart.trackId, apparaatId, startMs);
+      if (gebruikt !== apparaatId) gebruik(gebruikt);
       setSpeelt(true);
       return true;
     } catch (e) {
-      const f = e as SpotifyFout;
-      if (f.reden === 'NO_ACTIVE_DEVICE' || f.status === 404) {
-        const gevonden = await zoek();
-        const apparaatBestaat = gevonden?.some((a) => a.id === apparaatId);
-        // Het apparaat is er nog, dus het ligt aan het nummer.
-        if (apparaatBestaat && f.reden !== 'NO_ACTIVE_DEVICE') return false;
-        setFout('Spotify is niet bereikbaar op je telefoon. Open de Spotify-app, speel kort iets af en tik op ▶.');
+      if (e instanceof GeenApparaatFout) {
+        zoek();
+        setFout(`${e.message} Tik daarna op ▶.`);
         return true;
       }
-      if (f.status === 400) return false;
+      const f = e as SpotifyFout;
+      // Spotify is wel bereikbaar, maar dit nummer speelt niet: het ligt aan het nummer.
+      if (f.status === 400 || f.status === 404) return false;
       if (f.status === 403 && f.reden !== 'PREMIUM_REQUIRED') {
         throw new Error(
           'Spotify weigert het afspelen. Staan de meldingen van Spotify uit of staat Spotify in de slaapstand (batterijbesparing)? Zet de meldingen weer aan, open Spotify en probeer opnieuw.',
@@ -202,7 +198,7 @@ export default function Spel() {
         return;
       }
       try {
-        await hervat(apparaatId);
+        await hervatOpApparaat(apparaatId);
         setSpeelt(true);
       } catch {
         // Niets om te hervatten (bijv. Spotify was gesloten): begin het nummer opnieuw.
@@ -221,7 +217,7 @@ export default function Spel() {
     doe(async () => {
       await spoelNaar(tRef.current?.startMs ?? 0, apparaatId);
       if (!speelt) {
-        await hervat(apparaatId);
+        await hervatOpApparaat(apparaatId);
         setSpeelt(true);
       }
     });

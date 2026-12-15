@@ -12,7 +12,7 @@ import { willekeurigStart } from '../spel/stapel';
 import { leesInstellingen } from '../spel/spelOpslag';
 import { isIngelogd } from '../spotify/auth';
 import type { SpotifyFout } from '../spotify/api';
-import { afspeelstatus, hervat, pauzeer, speelNummer, spoelNaar } from '../spotify/speler';
+import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
 
 type Fase = 'camera' | 'spelen' | 'onthuld';
@@ -35,7 +35,7 @@ async function zoekKaart(tekst: string): Promise<{ set: KaartSet; kaart: Kaart }
 export default function Scannen() {
   useSchermAan();
   const id = useId();
-  const { lijst, apparaat, apparaatId, zoek } = useApparaat();
+  const { lijst, apparaat, apparaatId, zoek, gebruik } = useApparaat();
   const [fase, setFase] = useState<Fase>('camera');
   const [camera, setCamera] = useState<Camera>('starten');
   const [gescand, setGescand] = useState<Gescand | null>(null);
@@ -116,19 +116,17 @@ export default function Scannen() {
 
   async function speel(trackId: string, startMs: number) {
     const deviceId = apparaatRef.current;
-    if (!deviceId) {
-      setFout('Geen Spotify-apparaat gevonden. Open eerst de Spotify-app en speel kort iets af.');
-      return;
-    }
     try {
-      await speelNummer(trackId, deviceId, startMs);
+      // Zoekt zelf opnieuw naar Spotify en maakt een slapende Spotify-app wakker.
+      const gebruikt = await speelOpApparaat(trackId, deviceId, startMs);
+      if (gebruikt !== deviceId) gebruik(gebruikt);
       setSpeelt(true);
     } catch (e) {
       const f = e as SpotifyFout;
-      if (f.reden === 'NO_ACTIVE_DEVICE' || f.status === 404) {
-        await zoek();
-        setFout('Spotify is niet bereikbaar op je telefoon. Open de Spotify-app, speel kort iets af en tik op ▶.');
-      } else if (f.status === 400) {
+      if (e instanceof GeenApparaatFout) {
+        zoek();
+        setFout(`${e.message} Tik daarna op ▶.`);
+      } else if (f.status === 400 || f.status === 404) {
         setFout('Dit nummer is niet (meer) beschikbaar op Spotify. Leg de kaart weg en scan een andere.');
       } else if (f.status === 403 && f.reden !== 'PREMIUM_REQUIRED') {
         setFout(
@@ -214,7 +212,7 @@ export default function Scannen() {
         return;
       }
       try {
-        await hervat(apparaatId);
+        await hervatOpApparaat(apparaatId);
         setSpeelt(true);
       } catch {
         if (gescand) await speel(gescand.kaart.trackId, gescand.startMs);
@@ -231,7 +229,7 @@ export default function Scannen() {
     doe(async () => {
       await spoelNaar(gescand?.startMs ?? 0, apparaatId);
       if (!speelt) {
-        await hervat(apparaatId);
+        await hervatOpApparaat(apparaatId);
         setSpeelt(true);
       }
     });
