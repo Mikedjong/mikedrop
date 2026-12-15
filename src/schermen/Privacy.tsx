@@ -1,12 +1,18 @@
 // Privacy: wat Mikester bewaart, waar het heen gaat, en alles wissen.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { wisAlleGegevens } from '../data/opslag';
 import { useBevestig } from '../onderdelen/Bevestig';
 import { ga } from '../router';
+import { vraagBlijvendeOpslag } from '../onderdelen/blijvendeOpslag';
 
 export default function Privacy() {
   const bevestig = useBevestig();
   const [fout, setFout] = useState<string | null>(null);
+  const [beschermd, setBeschermd] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    vraagBlijvendeOpslag().then(setBeschermd);
+  }, []);
 
   async function wis() {
     const ok = await bevestig({
@@ -44,6 +50,13 @@ export default function Privacy() {
           beeld wordt nergens bewaard of naartoe gestuurd. Een PDF met kaarten maakt de app ook zelf.
         </p>
         <p>Mikester leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
+        {beschermd !== null && (
+          <p className="klein-tekst">
+            {beschermd
+              ? 'Je telefoon ruimt deze gegevens niet zelf op, ook niet bij weinig opslagruimte.'
+              : 'Je telefoon kan deze gegevens opruimen bij weinig opslagruimte. Zet Mikester op je startscherm en exporteer je sets als back-up.'}
+          </p>
+        )}
       </section>
 
       <section className="kaart tekstblok">

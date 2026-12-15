@@ -7,6 +7,7 @@ import './styles.css';
 import App from './App';
 import { BevestigProvider } from './onderdelen/Bevestig';
 import { registreerServiceWorker } from './serviceWorker';
+import { vraagBlijvendeOpslag } from './onderdelen/blijvendeOpslag';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -17,3 +18,4 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registreerServiceWorker();
+void vraagBlijvendeOpslag();

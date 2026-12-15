@@ -1293,3 +1293,25 @@ progress::-moz-progress-bar {
   box-shadow: 0 0 0 100vmax rgb(13 11 26 / 0.35);
   pointer-events: none;
 }
+
+/* ---- Fase 6: inlogcode kopiëren ---- */
+.kopieer {
+  display: grid;
+  gap: 6px;
+}
+
+.kopieer-tip {
+  min-block-size: 1.4em;
+  font-size: 14px;
+  color: var(--groen);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.kopieer-tip[data-status] {
+  opacity: 1;
+}
+
+.kopieer-tip[data-status='mislukt'] {
+  color: var(--goud);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isCallbackPagina, verwerkCallback } from './spotify/auth';
+import { InlogEldersFout, isCallbackPagina, verwerkCallback } from './spotify/auth';
 import { useRoute } from './router';
 import Start from './schermen/Start';
 import Kaartsets from './schermen/Kaartsets';
@@ -10,6 +10,8 @@ import Spel from './schermen/Spel';
 import Instellingen from './schermen/Instellingen';
 import Scannen from './schermen/Scannen';
 import PdfMaken from './schermen/PdfMaken';
+import InlogOverzetten from './schermen/InlogOverzetten';
+import Installeren from './schermen/Installeren';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -18,17 +20,19 @@ let callback: Promise<void> | null = null;
 export default function App() {
   const [bezig, setBezig] = useState(isCallbackPagina);
   const [loginFout, setLoginFout] = useState<string | null>(null);
+  const [inlogcode, setInlogcode] = useState<string | null>(null);
   const route = useRoute();
 
   useEffect(() => {
     if (!bezig) return;
     callback ??= verwerkCallback();
     callback
-      .catch((e: Error) => setLoginFout(e.message))
+      .catch((e: Error) => (e instanceof InlogEldersFout ? setInlogcode(e.inlogcode) : setLoginFout(e.message)))
       .finally(() => setBezig(false));
   }, [bezig]);
 
   if (bezig) return <div className="laden">Inloggen…</div>;
+  if (inlogcode) return <InlogOverzetten inlogcode={inlogcode} />;
   switch (route.naam) {
     case 'sets':
       return <Kaartsets />;
@@ -44,6 +48,8 @@ export default function App() {
       return <Instellingen />;
     case 'scan':
       return <Scannen />;
+    case 'installeren':
+      return <Installeren />;
     case 'pdf':
       return <PdfMaken key={route.id} id={route.id} />;
     default:

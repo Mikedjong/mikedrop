@@ -11,9 +11,10 @@ export type Route =
   | { naam: 'spelen' }
   | { naam: 'spel' }
   | { naam: 'instellingen' }
-  | { naam: 'scan' };
+  | { naam: 'scan' }
+  | { naam: 'installeren' };
 
-const VASTE_ROUTES = ['sets', 'privacy', 'spelen', 'spel', 'instellingen', 'scan'] as const;
+const VASTE_ROUTES = ['sets', 'privacy', 'spelen', 'spel', 'instellingen', 'scan', 'installeren'] as const;
 
 export function leesRoute(hash = location.hash): Route {
   const delen = hash.replace(/^#\/?/, '').split('/').filter(Boolean);

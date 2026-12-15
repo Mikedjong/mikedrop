@@ -70,7 +70,7 @@ export async function startLogin(): Promise<void> {
   const state = willekeurigeTekst(24);
   // localStorage (niet sessionStorage): op telefoons komt de terugkeer
   // na het inloggen soms in een ander tabblad terecht.
-  localStorage.setItem(PKCE_SLEUTEL, JSON.stringify({ verifier, state }));
+  localStorage.setItem(PKCE_SLEUTEL, JSON.stringify({ verifier, state, gestart: Date.now() }));
 
   const params = new URLSearchParams({
     response_type: 'code',
@@ -110,27 +110,39 @@ async function tokenVerzoek(body: Record<string, string>): Promise<Tokens> {
   };
 }
 
-/** Verwerkt de terugkeer van Spotify na het inloggen. */
-export async function verwerkCallback(): Promise<void> {
-  const params = new URLSearchParams(location.search);
-  const opgeslagen = localStorage.getItem(PKCE_SLEUTEL);
-  localStorage.removeItem(PKCE_SLEUTEL);
-  // Haal de code uit de adresbalk, ook als er iets misgaat.
-  history.replaceState(null, '', import.meta.env.BASE_URL);
+type Pkce = { verifier: string; state: string; gestart?: number };
 
-  const fout = params.get('error');
-  if (fout === 'access_denied') throw new Error('Inloggen is geannuleerd.');
-  if (fout) throw new Error(`Spotify gaf een fout bij het inloggen: ${fout}.`);
-
-  const code = params.get('code');
-  if (!code || !opgeslagen) {
-    throw new Error('Het inloggen is onderbroken. Probeer het opnieuw.');
+function leesPkce(): Pkce | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PKCE_SLEUTEL) ?? 'null') as Pkce | null;
+    return p?.verifier && p.state ? p : null;
+  } catch {
+    return null;
   }
-  const { verifier, state } = JSON.parse(opgeslagen) as { verifier: string; state: string };
-  if (params.get('state') !== state) {
-    throw new Error('De login klopt niet (state komt niet overeen). Probeer het opnieuw.');
-  }
+}
 
+/** Een inlogcode van Spotify is ongeveer 10 minuten geldig. */
+const LOGIN_GELDIG_MS = 10 * 60_000;
+const INLOGCODE_PREFIX = 'mikester-login';
+
+/**
+ * De terugkeer na het inloggen kwam in een venster zonder de inlogsleutel van de app.
+ * Dat gebeurt op de iPhone: een Mikester op het beginscherm opent Spotify in een apart
+ * Safari-venster met een eigen opslag. De code moet dan met de hand terug naar de app.
+ */
+export class InlogEldersFout extends Error {
+  constructor(public inlogcode: string) {
+    super('Het inloggen is in een apart venster terechtgekomen.');
+  }
+}
+
+/** Is er een login gestart (in deze app) die nog afgerond kan worden? */
+export function lopendeLogin(): boolean {
+  const p = leesPkce();
+  return !!p && Date.now() - (p.gestart ?? 0) < LOGIN_GELDIG_MS;
+}
+
+async function wisselCodeIn(code: string, verifier: string) {
   bewaarTokens(
     await tokenVerzoek({
       grant_type: 'authorization_code',
@@ -139,6 +151,46 @@ export async function verwerkCallback(): Promise<void> {
       code_verifier: verifier,
     }),
   );
+}
+
+/** Verwerkt de terugkeer van Spotify na het inloggen. */
+export async function verwerkCallback(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  const pkce = leesPkce();
+  // Haal de code uit de adresbalk, ook als er iets misgaat.
+  history.replaceState(null, '', import.meta.env.BASE_URL);
+
+  const fout = params.get('error');
+  if (fout) localStorage.removeItem(PKCE_SLEUTEL);
+  if (fout === 'access_denied') throw new Error('Inloggen is geannuleerd.');
+  if (fout) throw new Error(`Spotify gaf een fout bij het inloggen: ${fout}.`);
+
+  const code = params.get('code');
+  const state = params.get('state');
+  if (!code || !state) throw new Error('Het inloggen is onderbroken. Probeer het opnieuw.');
+  // Geen (of een andere) inlogsleutel in dit venster: de login is elders gestart.
+  if (!pkce || pkce.state !== state) throw new InlogEldersFout(`${INLOGCODE_PREFIX}:${state}:${code}`);
+
+  localStorage.removeItem(PKCE_SLEUTEL);
+  await wisselCodeIn(code, pkce.verifier);
+}
+
+/**
+ * Rondt een login af met een inlogcode die uit een ander venster is gekopieerd.
+ * De state moet kloppen met de login die deze app zelf startte.
+ */
+export async function rondLoginAf(tekst: string): Promise<void> {
+  const delen = /^\s*mikester-login:([A-Za-z0-9_-]+):([A-Za-z0-9_.~-]+)\s*$/.exec(tekst);
+  if (!delen) throw new Error('Dit is geen inlogcode van Mikester. Kopieer hem opnieuw in het andere venster.');
+  const pkce = leesPkce();
+  if (!pkce || !lopendeLogin()) {
+    throw new Error('Deze login is verlopen. Tik op "Inloggen met Spotify" en probeer het opnieuw.');
+  }
+  if (pkce.state !== delen[1]) {
+    throw new Error('Deze inlogcode hoort bij een andere login. Tik op "Inloggen met Spotify" en probeer het opnieuw.');
+  }
+  localStorage.removeItem(PKCE_SLEUTEL);
+  await wisselCodeIn(delen[2], pkce.verifier);
 }
 
 let lopendeVernieuwing: Promise<Tokens> | null = null;

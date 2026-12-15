@@ -1,6 +1,6 @@
 # Mikester – privacy en beveiliging
 
-Stand: 15 december 2026 (na fase 5). Getoetst aan de Modern Web Guidance-richtlijnen
+Stand: 15 december 2026 (na fase 6). Getoetst aan de Modern Web Guidance-richtlijnen
 `security`, `privacy`, `forms` en `dialog`, en aan de Spotify-documentatie.
 
 ## Uitgangspunten
@@ -16,6 +16,8 @@ Stand: 15 december 2026 (na fase 5). Getoetst aan de Modern Web Guidance-richtli
 | Gegeven | Waar | Wie kan erbij |
 |---|---|---|
 | Spotify-tokens (inloggen) | `localStorage` op het toestel | Alleen de app op dit toestel |
+| Inlogsleutel (PKCE) tijdens het inloggen, max. 10 minuten | `localStorage` (`mikester.spotify.pkce`) | Alleen de app op dit toestel |
+| Inlogcode bij inloggen op de iPhone (alleen als de terugkeer in een apart venster belandt) | Klembord van de telefoon, door jou gekopieerd | Jij; zonder de inlogsleutel van de app is de code waardeloos en hij verloopt na ca. 10 minuten |
 | Kaartsets | IndexedDB op het toestel | Alleen de app op dit toestel |
 | Lopend spel: gekozen sets, spelersnamen, tijdlijnen en gespeelde kaarten (als lijst acties) | IndexedDB (`mikester`, tabel `spel`) | Alleen de app op dit toestel |
 | Spelersnamen van het vorige spel (zodat je ze niet opnieuw hoeft te typen) | `localStorage` (`mikester.spelers`) | Alleen de app op dit toestel |
@@ -71,6 +73,15 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   ziet geen nummer of Spotify-link.
 - De PDF wordt in de app gemaakt (pdf-lib), met de lettertypes van de app. Er gaat niets naar een
   dienst. De CSP is voor fase 5 niet uitgebreid.
+
+**iPhone en installeren (fase 6)**
+- Op de iPhone kan de terugkeer na het inloggen in een apart Safari-venster belanden, met een eigen opslag.
+  De app toont daar de inlogcode (`mikester-login:<state>:<code>`) om te kopiëren. De app op het
+  beginscherm wisselt hem pas in als de `state` klopt met de login die hij zelf startte, en alleen
+  met zijn eigen PKCE-sleutel. Een gestolen code is zonder die sleutel niet te gebruiken.
+- De app vraagt de browser om blijvende opslag (`navigator.storage.persist()`), zodat kaartsets niet
+  automatisch worden opgeruimd. Het Privacy-scherm toont of dat gelukt is.
+- Geen browsersnuffelen: of de app geïnstalleerd is, bepaalt hij met `display-mode: standalone`.
 
 **Code en hosting**
 - Geen geheimen in de repository; `.env` staat in `.gitignore`.
