@@ -598,3 +598,180 @@ progress::-moz-progress-bar {
   border-radius: var(--progress-bar-radius);
   transition: inline-size 0.3s;
 }
+
+/* ---------- Fase 3: spelen ---------- */
+
+/* Keuzeregel met checkbox of keuzerondje: het hele label is het tikvlak (≥ 48 px). */
+.keuze {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 48px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.keuze > input {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: 0;
+}
+
+.keuze.categorie {
+  border-block-end: 1px solid var(--rand);
+}
+
+.setgroep .keuze:not(.categorie) {
+  padding-inline-start: 18px;
+}
+
+.speelscherm {
+  min-block-size: 100dvh;
+}
+
+.speelkop,
+.speelvoet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.speelvoet {
+  margin-block-start: auto;
+  justify-content: center;
+}
+
+.speelmidden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding-block: 24px;
+}
+
+.kaartrug {
+  display: grid;
+  place-items: center;
+  inline-size: min(60vw, 220px);
+  aspect-ratio: 1;
+  border-radius: 24px;
+  border: 2px solid var(--rand);
+  background:
+    radial-gradient(circle at 30% 20%, rgb(255 79 176 / 0.35), transparent 60%),
+    var(--vlak);
+  font: 800 96px/1 var(--kop);
+  color: var(--roze);
+}
+
+.knop.groot {
+  min-block-size: 72px;
+  font: 800 22px var(--kop);
+  letter-spacing: 0.02em;
+}
+
+.knop.onthulknop {
+  background: var(--goud);
+}
+
+/* De grote play/pauze-knop. */
+.speelknop {
+  display: grid;
+  place-items: center;
+  inline-size: min(56vw, 200px);
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: var(--roze);
+  color: var(--achtergrond);
+  font-size: 64px;
+  cursor: pointer;
+  box-shadow: 0 0 48px rgb(255 79 176 / 0.45);
+}
+
+.speelknop:disabled {
+  opacity: 0.6;
+}
+
+.speelknop:active {
+  scale: 0.96;
+}
+
+.bedieningsrij {
+  flex-wrap: wrap;
+}
+
+/* Het antwoord. Komt binnen met een korte animatie (animate-element-entry-exit). */
+.onthulling {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 18px;
+  border-radius: 24px;
+  border: 1px solid var(--rand);
+  background:
+    radial-gradient(circle at 50% 0%, rgb(255 201 79 / 0.25), transparent 70%),
+    var(--vlak);
+  text-align: center;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.35s ease-out,
+    scale 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.85;
+  }
+
+  /* Minder beweging gewenst: alleen een korte fade, niet vergroten. */
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0.15s;
+
+    @starting-style {
+      scale: 1;
+    }
+  }
+}
+
+.onthulling p {
+  margin: 0;
+}
+
+.onthulling:focus-visible {
+  outline-offset: 4px;
+}
+
+.onthul-jaar {
+  font: 800 clamp(64px, 24vw, 112px) / 1 var(--kop);
+  color: var(--goud);
+  translate: 0 0;
+  transition: translate 0.5s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      translate: 0 24px;
+    }
+  }
+}
+
+.onthul-titel {
+  font: 800 22px/1.25 var(--kop);
+  text-wrap: balance;
+}
+
+.onthul-artiest {
+  font-size: 18px;
+  color: var(--gedempt);
+}
+
+.hoes {
+  inline-size: 120px;
+  block-size: 120px;
+  border-radius: 12px;
+  object-fit: cover;
+  margin-block-end: 8px;
+}

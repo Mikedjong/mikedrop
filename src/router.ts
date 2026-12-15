@@ -6,12 +6,17 @@ export type Route =
   | { naam: 'start' }
   | { naam: 'sets' }
   | { naam: 'set'; id: string }
-  | { naam: 'privacy' };
+  | { naam: 'privacy' }
+  | { naam: 'spelen' }
+  | { naam: 'spel' }
+  | { naam: 'instellingen' };
+
+const VASTE_ROUTES = ['sets', 'privacy', 'spelen', 'spel', 'instellingen'] as const;
 
 export function leesRoute(hash = location.hash): Route {
   const delen = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (delen[0] === 'sets') return { naam: 'sets' };
-  if (delen[0] === 'privacy') return { naam: 'privacy' };
+  const vast = VASTE_ROUTES.find((r) => r === delen[0]);
+  if (vast) return { naam: vast };
   if (delen[0] === 'set' && delen[1]) return { naam: 'set', id: decodeURIComponent(delen[1]) };
   return { naam: 'start' };
 }

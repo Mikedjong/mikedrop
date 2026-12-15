@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { bijWijziging, isIngelogd, startLogin, uitloggen } from '../spotify/auth';
 import { ga } from '../router';
 import Woordmerk from '../onderdelen/Woordmerk';
-import Afspeeltest from './Afspeeltest';
 
 export default function Start({ loginFout }: { loginFout: string | null }) {
   const [ingelogd, setIngelogd] = useState(isIngelogd);
@@ -44,28 +43,16 @@ export default function Start({ loginFout }: { loginFout: string | null }) {
       <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
       <div className="knoppen">
-        <button className="knop" disabled>
+        <button type="button" className="knop" onClick={() => ga('/spelen')}>
           Spelen
         </button>
-        <button className="knop secundair" onClick={() => ga('/sets')}>
+        <button type="button" className="knop secundair" onClick={() => ga('/sets')}>
           Kaartsets
         </button>
-        <button className="knop secundair" disabled>
+        <button type="button" className="knop secundair" onClick={() => ga('/instellingen')}>
           Instellingen
         </button>
-        <p className="klein-tekst" style={{ textAlign: 'center', margin: 0 }}>
-          Spelen komt in fase 3.
-        </p>
       </div>
-
-      {ingelogd && (
-        <details>
-          <summary className="klein-tekst" style={{ padding: '8px 0' }}>
-            Afspeeltest
-          </summary>
-          <Afspeeltest />
-        </details>
-      )}
 
       <button type="button" className="link-knop" style={{ alignSelf: 'center' }} onClick={() => ga('/privacy')}>
         Privacy en gegevens
