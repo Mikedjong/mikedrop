@@ -1205,3 +1205,59 @@ progress::-moz-progress-bar {
   max-inline-size: 5rem;
   text-align: center;
 }
+
+/* ---- Fase 4c: teams ---- */
+.team-roze { --teamkleur: var(--roze); }
+.team-cyaan { --teamkleur: var(--cyaan); }
+.team-goud { --teamkleur: var(--goud); }
+.team-groen { --teamkleur: var(--groen); }
+
+/* Vorm + kleur: ook zonder kleur te onderscheiden. Contrast ruim boven 3:1 op het donkere vlak. */
+.teamicoon {
+  flex: none;
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  color: var(--teamkleur, currentColor);
+  vertical-align: -0.15em;
+  margin-inline-end: 0.35em;
+}
+
+.spelerregel > .teamicoon {
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 0;
+}
+
+/* Bij teams: naam met daaronder de teamkeuze. */
+.spelerblok {
+  display: grid;
+  gap: 8px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--rand);
+}
+
+.chip.teamchip:has(input:checked) {
+  border-color: var(--teamkleur);
+  background: color-mix(in oklab, var(--teamkleur) 22%, var(--vlak));
+  color: var(--tekst);
+}
+
+.beurtkop .aanvoerder {
+  font-family: var(--tekstfont);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gedempt);
+}
+
+.ledenlijst {
+  margin: 0;
+  padding-inline-start: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.spelersbeheer section + section,
+.spelersbeheer section + .spelerregel {
+  margin-block-start: 16px;
+}

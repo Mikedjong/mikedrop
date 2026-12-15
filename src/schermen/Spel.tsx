@@ -8,6 +8,7 @@ import { afspeelstatus, hervat, pauzeer, speelNummer, spoelNaar } from '../spoti
 import { useApparaat } from '../spotify/useApparaat';
 import { kaartSleutel, maakStapel, naarKaartInfo, trekKaart, willekeurigStart, type SpelKaart } from '../spel/stapel';
 import {
+  aanvoerderVan,
   laatsteActieTekst,
   MAX_SPELERS,
   MIN_SPELERS,
@@ -20,6 +21,7 @@ import {
 } from '../spel/motor';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
+import { BeurtNaam, naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
 import { isEnter } from '../onderdelen/toetsen';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
@@ -46,6 +48,7 @@ export default function Spel() {
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<string | null>(null);
   const [nieuweNaam, setNieuweNaam] = useState('');
+  const [nieuwTeam, setNieuwTeam] = useState<string | null>(null);
   const [spoilertipGezien, setTipGezien] = useState(() => leesInstellingen().spoilertipGezien);
   const [instellingen] = useState(leesInstellingen);
   const [mikeDrop, setMikeDrop] = useState(false);
@@ -272,6 +275,29 @@ export default function Spel() {
     setNieuweNaam('');
   }
 
+  function voegLidToe() {
+    const naam = nieuweNaam.trim();
+    const nu = tRef.current;
+    const teamId = nieuwTeam ?? nu?.spelers[0]?.id;
+    if (!naam || !nu || !teamId) return;
+    if (nu.spelers.some((s) => s.leden?.some((l) => l.naam.toLowerCase() === naam.toLowerCase()))) {
+      setFout(`"${naam}" speelt al mee. Kies een andere naam.`);
+      return;
+    }
+    setFout(null);
+    doeActie({ type: 'voegLidToe', teamId, lid: { id: crypto.randomUUID().slice(0, 8), naam } });
+    setNieuweNaam('');
+  }
+
+  async function verwijderLid(teamId: string, lidId: string, naam: string, team: string) {
+    const ok = await bevestig({
+      titel: `${naam} verwijderen?`,
+      tekst: `${naam} gaat uit ${team}. De tijdlijn, munten en jokers van het team blijven. Met "Ongedaan maken" haal je ${naam} terug.`,
+      ja: 'Verwijderen',
+    });
+    if (ok) doeActie({ type: 'verwijderLid', teamId, lidId });
+  }
+
   async function verwijderSpeler(spelerId: string, naam: string) {
     const ok = await bevestig({
       titel: `${naam} verwijderen?`,
@@ -301,7 +327,7 @@ export default function Spel() {
       ? t.spelers.find((s) => s.id === t.uitslag!.kaartNaar)
       : undefined;
   const stelPlekken = new Map(
-    t.stelers.map((st) => [st.plek, `Mikester! ${t.spelers.find((s) => s.id === st.spelerId)?.naam ?? ''}`]),
+    t.stelers.map((st) => [st.plek, `Mikester! ${naamVan(t.spelers.find((s) => s.id === st.spelerId) ?? { naam: '' })}`]),
   );
 
   return (
@@ -366,8 +392,13 @@ export default function Spel() {
             🏆
           </p>
           <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
-            {winnaar.naam} wint!
+            <SpelerNaam s={winnaar} /> wint!
           </h1>
+          {winnaar.leden && (
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              {winnaar.leden.map((l) => l.naam).join(', ')}
+            </p>
+          )}
           <p style={{ margin: 0 }}>
             {t.winnaar!.manier === 'kaarten'
               ? `Gewonnen met kaarten · ${aantalKaarten(winnaar.tijdlijn.length)} in de tijdlijn`
@@ -377,7 +408,7 @@ export default function Spel() {
           <ol className="eindstand">
             {stand.map((s) => (
               <li key={s.id}>
-                {s.naam}: {aantalKaarten(s.tijdlijn.length)} · {s.munten === 1 ? '1 munt' : `${s.munten} munten`}
+                <SpelerNaam s={s} />: {aantalKaarten(s.tijdlijn.length)} · {s.munten === 1 ? '1 munt' : `${s.munten} munten`}
               </li>
             ))}
           </ol>
@@ -386,10 +417,10 @@ export default function Spel() {
               tijdlijn={winnaar.tijdlijn}
               kaart={t.kaart}
               uitslag={t.uitslag}
-              titel={`Tijdlijn van ${winnaar.naam}`}
+              titel={`Tijdlijn van ${naamVan(winnaar)}`}
             />
           ) : (
-            <TijdlijnTonen tijdlijn={winnaar.tijdlijn} titel={`Tijdlijn van ${winnaar.naam}`} />
+            <TijdlijnTonen tijdlijn={winnaar.tijdlijn} titel={`Tijdlijn van ${naamVan(winnaar)}`} />
           )}
           <button type="button" className="knop" onClick={() => ga('/spelen')}>
             Nieuw spel
@@ -402,7 +433,7 @@ export default function Spel() {
           </h1>
           <p style={{ margin: 0 }}>
             Niemand haalde {t.instellingen.doelKaarten} kaarten. De meeste kaarten:{' '}
-            <strong>{stand[0].naam}</strong> ({stand[0].tijdlijn.length}).
+            <strong>{naamVan(stand[0])}</strong> ({stand[0].tijdlijn.length}).
           </p>
           <button type="button" className="knop" onClick={() => ga('/spelen')}>
             Nieuw spel
@@ -412,7 +443,7 @@ export default function Spel() {
         <div className="speelmidden">
           <h1 className="beurtkop">
             <span className="klein-tekst">Aan de beurt</span>
-            {aanBeurt.naam}
+            <BeurtNaam s={aanBeurt} />
           </h1>
           <div className="kaartrug" aria-hidden="true">
             ?
@@ -420,13 +451,13 @@ export default function Spel() {
           <button type="button" className="knop groot" onClick={trekEerste} disabled={bezig || !apparaatId}>
             Trek een kaart
           </button>
-          <TijdlijnTonen tijdlijn={aanBeurt.tijdlijn} titel={`Tijdlijn van ${aanBeurt.naam}`} />
+          <TijdlijnTonen tijdlijn={aanBeurt.tijdlijn} titel={`Tijdlijn van ${naamVan(aanBeurt)}`} />
         </div>
       ) : (
         <>
           <h1 className="beurtkop">
             <span className="klein-tekst">Aan de beurt</span>
-            {aanBeurt.naam}
+            <BeurtNaam s={aanBeurt} />
           </h1>
 
           {t.fase === 'onthuld' && kaart && t.uitslag ? (
@@ -479,14 +510,14 @@ export default function Spel() {
                 tijdlijn={aanBeurt.tijdlijn}
                 kaart={kaart}
                 uitslag={t.uitslag}
-                titel={`Tijdlijn van ${aanBeurt.naam}`}
+                titel={`Tijdlijn van ${naamVan(aanBeurt)}`}
               />
               {steler && (
                 <TijdlijnUitslag
                   tijdlijn={steler.tijdlijn}
                   kaart={kaart}
                   uitslag={{ ...t.uitslag, goed: true }}
-                  titel={`Tijdlijn van ${steler.naam}`}
+                  titel={`Tijdlijn van ${naamVan(steler)}`}
                 />
               )}
             </>
@@ -520,7 +551,7 @@ export default function Spel() {
                   setPlek(p);
                   setFout(null);
                 }}
-                legend={`Waar legt ${aanBeurt.naam} de kaart?`}
+                legend={`Waar legt ${naamVan(aanBeurt)} de kaart?`}
               />
               <Stelen t={t} plek={plek} bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })} />
               <button type="button" className="knop groot onthulknop" onClick={onthul}>
@@ -540,7 +571,90 @@ export default function Spel() {
         </button>
       )}
 
-      {!winnaar && (
+      {!winnaar && t.modus === 'teams' && (
+        <details className="kaart spelersbeheer">
+          <summary>Spelers aanpassen</summary>
+          {t.spelers.map((team) => {
+            const legt = aanvoerderVan(team);
+            return (
+              <section key={team.id} className="knoppen" aria-labelledby={`${id}-team-${team.id}`}>
+                <h3 className="label" id={`${id}-team-${team.id}`} style={{ margin: 0 }}>
+                  <SpelerNaam s={team} />
+                </h3>
+                <ul className="ledenlijst" role="list">
+                  {team.leden?.map((l) => (
+                    <li key={l.id} className="spelerregel">
+                      <span>
+                        {l.naam}
+                        {legt?.id === l.id && (
+                          <span className="klein-tekst">
+                            {team.id === aanBeurt.id ? ' · legt nu' : ' · legt als volgende'}
+                          </span>
+                        )}
+                      </span>
+                      {team.leden!.length > 1 && (
+                        <button
+                          type="button"
+                          className="knop secundair klein"
+                          onClick={() => verwijderLid(team.id, l.id, l.naam, naamVan(team))}
+                        >
+                          Verwijderen
+                          <span className="visueel-verborgen"> {l.naam}</span>
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          <div className="spelerregel">
+            <label className="visueel-verborgen" htmlFor={`${id}-nieuw`}>
+              Naam nieuwe speler
+            </label>
+            <input
+              id={`${id}-nieuw`}
+              name="nieuweSpeler"
+              type="text"
+              value={nieuweNaam}
+              placeholder="Naam nieuwe speler"
+              maxLength={20}
+              autoComplete="off"
+              autoCapitalize="words"
+              enterKeyHint="done"
+              onChange={(e) => setNieuweNaam(e.target.value)}
+              onKeyDown={(e) => {
+                if (isEnter(e)) voegLidToe();
+              }}
+            />
+          </div>
+          <fieldset className="kale-groep chips">
+            <legend className="label">In welk team?</legend>
+            {t.spelers.map((team) => (
+              <label key={team.id} className={`chip teamchip team-${team.kleur}`}>
+                <input
+                  type="radio"
+                  className="visueel-verborgen"
+                  name="nieuwTeam"
+                  value={team.id}
+                  checked={(nieuwTeam ?? t.spelers[0].id) === team.id}
+                  onChange={() => setNieuwTeam(team.id)}
+                />
+                {team.kleur && <TeamIcoon kleur={team.kleur} />}
+                {team.naam}
+              </label>
+            ))}
+          </fieldset>
+          <button type="button" className="knop secundair klein" onClick={voegLidToe}>
+            Toevoegen
+          </button>
+          <p className="klein-tekst" style={{ margin: 0 }}>
+            Een nieuwe speler sluit achteraan aan in zijn team. De teams zelf blijven het hele spel hetzelfde.
+          </p>
+        </details>
+      )}
+
+      {!winnaar && t.modus !== 'teams' && (
         <details className="kaart spelersbeheer">
           <summary>Spelers aanpassen</summary>
           <ul className="knoppen kale-lijst" role="list">

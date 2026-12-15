@@ -17,6 +17,19 @@ export type KaartInfo = {
   artiest: string; // schone artiest
 };
 
+/** Een lid van een team (alleen bij teamspel). */
+export type Lid = { id: string; naam: string };
+
+/** Teamkleuren: de accentkleuren van Mikester. Elk heeft ook een eigen icoontje. */
+export type TeamKleur = 'roze' | 'cyaan' | 'goud' | 'groen';
+export const TEAMKLEUREN: TeamKleur[] = ['roze', 'cyaan', 'goud', 'groen'];
+
+export type Modus = 'individueel' | 'teams';
+
+/**
+ * Een speler, of bij teamspel een team: tijdlijn, munten en jokers zijn dan gedeeld.
+ * Alle spelregels werken op dit niveau.
+ */
 export type Speler = {
   id: string;
   naam: string;
@@ -24,6 +37,11 @@ export type Speler = {
   tijdlijn: KaartInfo[];
   munten: number;
   jokers: number;
+  /** Alleen bij teams: de leden, in de volgorde waarin ze aanvoerder zijn. */
+  leden?: Lid[];
+  /** Alleen bij teams: index in `leden` van wie de volgende (of huidige) beurt legt. */
+  aanvoerder?: number;
+  kleur?: TeamKleur;
 };
 
 export type SpelInstellingen = {
@@ -52,6 +70,9 @@ export const STANDAARD_SPELINSTELLINGEN: SpelInstellingen = {
 
 export const MIN_SPELERS = 2;
 export const MAX_SPELERS = 8;
+export const MIN_TEAMS = 2;
+export const MAX_TEAMS = 4;
+export const MAX_LEDEN = 8;
 
 export type Fase = 'trekken' | 'luisteren' | 'onthuld' | 'afgelopen';
 
@@ -75,6 +96,8 @@ export type Antwoord = 'goed' | 'fout' | 'mikedrop';
 export type Winnaar = { spelerId: string; manier: 'kaarten' | 'munten' };
 
 export type Toestand = {
+  /** Ontbreekt bij spellen van vóór fase 4c: dan individueel. */
+  modus?: Modus;
   instellingen: SpelInstellingen;
   setIds: string[];
   spelers: Speler[];
@@ -101,10 +124,24 @@ export type Toestand = {
   beurten: number;
 };
 
-export type NieuweSpeler = { id: string; naam: string; startkaart: KaartInfo };
+export type NieuweSpeler = {
+  id: string;
+  naam: string;
+  startkaart: KaartInfo;
+  /** Alleen bij teams. */
+  leden?: Lid[];
+  kleur?: TeamKleur;
+};
 
 export type Actie =
-  | { type: 'start'; setIds: string[]; instellingen: Partial<SpelInstellingen>; spelers: NieuweSpeler[] }
+  | {
+      type: 'start';
+      setIds: string[];
+      instellingen: Partial<SpelInstellingen>;
+      /** Bij teams: de teams (met hun leden). */
+      spelers: NieuweSpeler[];
+      modus?: Modus;
+    }
   /** Trek een kaart. Ook tijdens "luisteren": dan vervangt hij een kaart die niet afspeelde. */
   | { type: 'trek'; kaart: KaartInfo; startMs: number }
   | { type: 'joker'; hintId: string }
@@ -114,7 +151,15 @@ export type Actie =
   | { type: 'openRonde'; spelerId: string; goed: boolean }
   | { type: 'volgende' }
   | { type: 'voegSpelerToe'; speler: NieuweSpeler }
-  | { type: 'verwijderSpeler'; spelerId: string };
+  | { type: 'verwijderSpeler'; spelerId: string }
+  | { type: 'voegLidToe'; teamId: string; lid: Lid }
+  | { type: 'verwijderLid'; teamId: string; lidId: string };
+
+/** Wie bij teamspel de kaart legt en het antwoord geeft. Null bij individueel spel. */
+export function aanvoerderVan(s: Speler): Lid | null {
+  if (!s.leden?.length) return null;
+  return s.leden[(s.aanvoerder ?? 0) % s.leden.length];
+}
 
 /** Klopt het jaar op deze plek? Gelijk jaartal telt als goed. */
 export function plekKlopt(tijdlijn: KaartInfo[], plek: number, jaar: number): boolean {
@@ -135,7 +180,23 @@ function voegIn(tijdlijn: KaartInfo[], plek: number, k: KaartInfo): KaartInfo[] 
 }
 
 function nieuweSpeler(s: NieuweSpeler, instellingen: SpelInstellingen): Speler {
-  return { id: s.id, naam: s.naam, tijdlijn: [s.startkaart], munten: 0, jokers: instellingen.startJokers };
+  const speler: Speler = { id: s.id, naam: s.naam, tijdlijn: [s.startkaart], munten: 0, jokers: instellingen.startJokers };
+  if (!s.leden) return speler;
+  return { ...speler, leden: s.leden, aanvoerder: 0, kleur: s.kleur };
+}
+
+function geldigeTeams(teams: NieuweSpeler[]): boolean {
+  if (teams.length < MIN_TEAMS || teams.length > MAX_TEAMS) return false;
+  const ids = new Set<string>();
+  for (const team of teams) {
+    const leden = team.leden ?? [];
+    if (!team.naam.trim() || leden.length < 1 || leden.length > MAX_LEDEN) return false;
+    for (const l of leden) {
+      if (!l.naam.trim() || ids.has(l.id)) return false;
+      ids.add(l.id);
+    }
+  }
+  return true;
 }
 
 function doelVan(s: Speler, inst: SpelInstellingen): Winnaar['manier'] | null {
@@ -178,12 +239,14 @@ const LEGE_BEURT = {
 
 export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
   if (a.type === 'start') {
+    const teams = a.modus === 'teams';
     const namen = a.spelers.filter((s) => s.naam.trim());
-    if (namen.length < MIN_SPELERS || namen.length > MAX_SPELERS) return t;
+    if (teams ? !geldigeTeams(a.spelers) : namen.length < MIN_SPELERS || namen.length > MAX_SPELERS) return t;
     // Oudere spellen (fase 4a) kennen nog niet alle instellingen.
     const instellingen = { ...STANDAARD_SPELINSTELLINGEN, ...a.instellingen };
     return {
       ...LEGE_BEURT,
+      modus: teams ? 'teams' : 'individueel',
       instellingen,
       setIds: a.setIds,
       spelers: namen.map((s) => nieuweSpeler(s, instellingen)),
@@ -292,9 +355,14 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
         const manier = s && doelVan(s, t.instellingen);
         if (s && manier) return { ...t, fase: 'afgelopen', winnaar: { spelerId: s.id, manier } };
       }
+      // Bij teams schuift de aanvoerder van het team dat net aan de beurt was door.
+      const spelers = aanBeurt.leden
+        ? wijzigSpeler(t, aanBeurt.id, (s) => ({ ...s, aanvoerder: ((s.aanvoerder ?? 0) + 1) % s.leden!.length }))
+        : t.spelers;
       return {
         ...t,
         ...LEGE_BEURT,
+        spelers,
         beurt: (t.beurt + 1) % t.spelers.length,
         fase: 'trekken',
         beurten: t.beurten + 1,
@@ -302,6 +370,7 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
     }
 
     case 'voegSpelerToe': {
+      if (t.modus === 'teams') return t;
       if (!a.speler.naam.trim() || t.spelers.length >= MAX_SPELERS) return t;
       if (t.spelers.some((s) => s.id === a.speler.id)) return t;
       return {
@@ -312,6 +381,7 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
     }
 
     case 'verwijderSpeler': {
+      if (t.modus === 'teams') return t;
       const i = t.spelers.findIndex((s) => s.id === a.spelerId);
       if (i === -1 || t.spelers.length <= MIN_SPELERS) return t;
       const spelers = t.spelers.filter((_, j) => j !== i);
@@ -320,6 +390,27 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       if (i > t.beurt) return { ...t, spelers, stelers };
       // De speler aan de beurt gaat weg: zijn kaart vervalt, de volgende is aan de beurt.
       return { ...t, ...LEGE_BEURT, spelers, beurt: i % spelers.length, fase: 'trekken' };
+    }
+
+    case 'voegLidToe': {
+      const naam = a.lid.naam.trim();
+      if (t.modus !== 'teams' || !naam) return t;
+      if (t.spelers.some((s) => s.leden?.some((l) => l.id === a.lid.id))) return t;
+      const team = t.spelers.find((s) => s.id === a.teamId);
+      if (!team?.leden || team.leden.length >= MAX_LEDEN) return t;
+      return { ...t, spelers: wijzigSpeler(t, team.id, (s) => ({ ...s, leden: [...s.leden!, { id: a.lid.id, naam }] })) };
+    }
+
+    case 'verwijderLid': {
+      if (t.modus !== 'teams') return t;
+      const team = t.spelers.find((s) => s.id === a.teamId);
+      const i = team?.leden?.findIndex((l) => l.id === a.lidId) ?? -1;
+      if (!team?.leden || i === -1 || team.leden.length <= 1) return t;
+      const leden = team.leden.filter((_, j) => j !== i);
+      const oud = team.aanvoerder ?? 0;
+      // Wie na de verwijderde aanvoerder kwam, neemt het over.
+      const aanvoerder = (i < oud ? oud - 1 : oud) % leden.length;
+      return { ...t, spelers: wijzigSpeler(t, team.id, (s) => ({ ...s, leden, aanvoerder })) };
     }
   }
 }
@@ -374,6 +465,12 @@ export function laatsteActieTekst(acties: Actie[]): string | null {
       return `${a.speler.naam} toevoegen`;
     case 'verwijderSpeler':
       return `${naam(a.spelerId)} verwijderen`;
+    case 'voegLidToe':
+      return `${a.lid.naam} toevoegen`;
+    case 'verwijderLid': {
+      const team = speelAf(acties.slice(0, -1))?.spelers.find((s) => s.id === a.teamId);
+      return `${team?.leden?.find((l) => l.id === a.lidId)?.naam ?? 'speler'} verwijderen`;
+    }
     default:
       return null;
   }

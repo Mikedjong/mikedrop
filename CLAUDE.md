@@ -228,7 +228,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 
 ## Modern Web Guidance
 - Alle web-UI, CSS en client-side JavaScript bouwen volgens de skill **modern-web-guidance**: vóór het bouwen van een onderdeel zoeken en de gids ophalen, en de code daaraan toetsen.
-- Al toegepast: `dialog` (bevestigen via `src/onderdelen/Bevestig.tsx`, nooit `window.confirm`), `progress` (native `<progress>`), `ime-safe-enter-submit` (`src/onderdelen/toetsen.ts`), `forms` (echte radio's/checkboxen, labels, `name`, `autocomplete`, `enterkeyhint`), `form-factor-adaptation` (tikvlakken ≥ 44 px, focusrand), `security`, `privacy`, `motion` en `animate-element-entry-exit` (onthul-animatie met `@starting-style`, `prefers-reduced-motion`).
+- Al toegepast: `dialog` (bevestigen via `src/onderdelen/Bevestig.tsx`, nooit `window.confirm`), `progress` (native `<progress>`), `ime-safe-enter-submit` (`src/onderdelen/toetsen.ts`), `forms` (echte radio's/checkboxen, labels, `name`, `autocomplete`, `enterkeyhint`), `form-factor-adaptation` (tikvlakken ≥ 44 px, focusrand), `security`, `privacy`, `motion` en `animate-element-entry-exit` (onthul-animatie met `@starting-style`, `prefers-reduced-motion`), `responsive-table` (stand als echte `<table>`), `icons` (teamicoontjes als inline SVG met `currentColor`, `aria-hidden`, altijd met naam erbij: `src/onderdelen/Team.tsx`) en `js` (`findLast`, `toSorted` enz.).
 - Scherm aan tijdens het spel: `src/onderdelen/useSchermAan.ts` (Wake Lock, opnieuw aanvragen bij `visibilitychange`).
 - Browserdoel: Baseline Widely available, plus Chrome op Android en Safari op iOS (recent).
 

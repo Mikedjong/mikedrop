@@ -4,15 +4,32 @@ import type { KaartSet } from '../data/model';
 import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { isIngelogd } from '../spotify/auth';
 import { maakStapel, naarKaartInfo, trekKaarten } from '../spel/stapel';
-import { MAX_SPELERS, MIN_SPELERS, speelAf, type Actie, type SpelInstellingen, type Toestand } from '../spel/motor';
+import {
+  MAX_LEDEN,
+  MAX_SPELERS,
+  MAX_TEAMS,
+  MIN_SPELERS,
+  MIN_TEAMS,
+  speelAf,
+  TEAMKLEUREN,
+  type Actie,
+  type Modus,
+  type SpelInstellingen,
+  type TeamKleur,
+  type Toestand,
+} from '../spel/motor';
 import {
   bewaarSpelersnamen,
   bewaarSpelregels,
+  bewaarTeamVoorkeur,
   leesSpelersnamen,
   leesSpelregels,
+  leesTeamVoorkeur,
+  MAX_NAMEN,
   ruimOudSpelOp,
 } from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
+import { naamVan, schoneTeamnaam, TEAMSTIJL, TeamIcoon } from '../onderdelen/Team';
 import { enterBevestigt } from '../onderdelen/toetsen';
 import { ga } from '../router';
 import { setOmschrijving } from './Kaartsets';
@@ -53,17 +70,56 @@ function CategorieVink({
 
 const nieuweId = () => crypto.randomUUID().slice(0, 8);
 
+type Naam = { id: string; naam: string };
+type TeamOpzet = { id: string; naam: string; kleur: TeamKleur };
+/** Spelers-id → team-id. */
+type Indeling = Record<string, string>;
+
+const teamnaam = (tm: TeamOpzet) => schoneTeamnaam(tm.naam) || TEAMSTIJL[tm.kleur].naam;
+
+/** Het team met de minste spelers (voor een nieuwe speler). */
+function kleinsteTeam(teams: TeamOpzet[], indeling: Indeling, namen: Naam[]): string {
+  const aantal = (id: string) => namen.filter((n) => indeling[n.id] === id).length;
+  return teams.reduce((klein, tm) => (aantal(tm.id) < aantal(klein.id) ? tm : klein)).id;
+}
+
+/** Namen, teams en indeling van het vorige spel. */
+function beginOpzet() {
+  const oud = leesSpelersnamen();
+  const v = leesTeamVoorkeur();
+  const namen: Naam[] = (oud.length >= MIN_SPELERS ? oud : ['', '']).map((naam) => ({ id: nieuweId(), naam }));
+  const teams: TeamOpzet[] = (
+    v && v.teams.length >= MIN_TEAMS ? v.teams : TEAMKLEUREN.slice(0, 2).map((kleur) => ({ naam: '', kleur }))
+  ).map((tm) => ({ id: nieuweId(), ...tm }));
+  const indeling: Indeling = {};
+  namen.forEach((n, i) => {
+    const nr = v?.indeling[n.naam];
+    indeling[n.id] = teams[typeof nr === 'number' && teams[nr] ? nr : i % teams.length].id;
+  });
+  return { modus: v?.modus ?? ('individueel' as Modus), namen, teams, indeling };
+}
+
+/** Eerlijk willekeurig schudden (Fisher–Yates met crypto). */
+function geschud<T>(lijst: T[]): T[] {
+  const kopie = [...lijst];
+  for (let i = kopie.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [kopie[i], kopie[j]] = [kopie[j], kopie[i]];
+  }
+  return kopie;
+}
+
 export default function Spelen() {
   const bevestig = useBevestig();
   const formId = useId();
   const [sets, setSets] = useState<KaartSet[] | null>(null);
   const [lopend, setLopend] = useState<Toestand | null>(null);
   const [gekozen, setGekozen] = useState<Set<string>>(new Set());
-  const [namen, setNamen] = useState<{ id: string; naam: string }[]>(() => {
-    const oud = leesSpelersnamen();
-    const lijst = oud.length >= MIN_SPELERS ? oud : ['', ''];
-    return lijst.map((naam) => ({ id: nieuweId(), naam }));
-  });
+  const [begin] = useState(beginOpzet);
+  const [modus, setModus] = useState<Modus>(begin.modus);
+  const [namen, setNamen] = useState<Naam[]>(begin.namen);
+  const [teams, setTeams] = useState<TeamOpzet[]>(begin.teams);
+  const [indeling, setIndeling] = useState<Indeling>(begin.indeling);
   const [regels, setRegels] = useState(leesSpelregels);
   const [getallen, setGetallen] = useState(() => {
     const r = leesSpelregels();
@@ -112,10 +168,26 @@ export default function Spelen() {
     const spelers = namen.map((n) => ({ ...n, naam: n.naam.trim() })).filter((n) => n.naam);
     const sp = sets ? maakStapel(sets, setIds) : null;
 
+    const metTeams = modus === 'teams';
+
     if (!setIds.length) return toonFout('Kies eerst een of meer sets.');
     if (spelers.length < MIN_SPELERS) return toonFout(`Vul minstens ${MIN_SPELERS} namen in.`);
+    if (!metTeams && spelers.length > MAX_SPELERS) {
+      return toonFout(`Individueel kunnen maximaal ${MAX_SPELERS} spelers meedoen. Speel in teams of haal namen weg.`);
+    }
     const dubbel = spelers.find((s, i) => spelers.findIndex((t) => t.naam.toLowerCase() === s.naam.toLowerCase()) !== i);
     if (dubbel) return toonFout(`De naam "${dubbel.naam}" staat er twee keer in. Maak ze verschillend.`);
+    const teamNamen = teams.map(teamnaam);
+    const teamLeden = teams.map((tm) => spelers.filter((s) => indeling[s.id] === tm.id));
+    if (metTeams) {
+      const dubbelTeam = teamNamen.find((n, i) => teamNamen.findIndex((m) => m.toLowerCase() === n.toLowerCase()) !== i);
+      if (dubbelTeam) return toonFout(`Twee teams heten "${dubbelTeam}". Maak de teamnamen verschillend.`);
+      const leeg = teamLeden.findIndex((l) => l.length === 0);
+      if (leeg !== -1) return toonFout(`Team ${teamNamen[leeg]} heeft nog geen spelers. Deel iemand in of haal het team weg.`);
+      const vol = teamLeden.findIndex((l) => l.length > MAX_LEDEN);
+      if (vol !== -1) return toonFout(`Team ${teamNamen[vol]} heeft meer dan ${MAX_LEDEN} spelers.`);
+    }
+    const deelnemers = metTeams ? teams.length : spelers.length;
     const doelKaarten = Number(getallen.doelKaarten);
     const doelMunten = Number(getallen.doelMunten);
     const startJokers = Number(getallen.startJokers || 0);
@@ -126,9 +198,9 @@ export default function Spelen() {
       return toonFout('Kies een doel tussen 1 en 30 munten.');
     }
     if (!Number.isInteger(startJokers) || startJokers > 5) return toonFout('Kies 0 tot 5 startjokers.');
-    const startkaarten = sp && trekKaarten(sp.kaarten, [], spelers.length);
-    if (!startkaarten || sp.kaarten.length < spelers.length * 3) {
-      return toonFout('Er zitten te weinig nummers in deze sets voor zoveel spelers. Kies meer sets.');
+    const startkaarten = sp && trekKaarten(sp.kaarten, [], deelnemers);
+    if (!startkaarten || sp.kaarten.length < deelnemers * 3) {
+      return toonFout(`Er zitten te weinig nummers in deze sets voor zoveel ${metTeams ? 'teams' : 'spelers'}. Kies meer sets.`);
     }
 
     if (lopend && !lopend.winnaar) {
@@ -142,11 +214,25 @@ export default function Spelen() {
 
     const actie: Actie = {
       type: 'start',
+      modus,
       setIds,
       instellingen: { ...regels, doelKaarten, doelMunten, startJokers },
-      spelers: spelers.map((s, i) => ({ id: s.id, naam: s.naam, startkaart: naarKaartInfo(startkaarten[i]) })),
+      spelers: metTeams
+        ? teams.map((tm, i) => ({
+            id: tm.id,
+            naam: teamNamen[i],
+            kleur: tm.kleur,
+            leden: teamLeden[i].map((s) => ({ id: s.id, naam: s.naam })),
+            startkaart: naarKaartInfo(startkaarten[i]),
+          }))
+        : spelers.map((s, i) => ({ id: s.id, naam: s.naam, startkaart: naarKaartInfo(startkaarten[i]) })),
     };
     bewaarSpelersnamen(spelers.map((s) => s.naam));
+    bewaarTeamVoorkeur({
+      modus,
+      teams: teams.map((tm) => ({ naam: schoneTeamnaam(tm.naam), kleur: tm.kleur })),
+      indeling: Object.fromEntries(spelers.map((s) => [s.naam, teams.findIndex((tm) => tm.id === indeling[s.id])])),
+    });
     bewaarSpelregels({ ...regels, doelKaarten, doelMunten, startJokers });
     await bewaarSpelActies([actie]);
     ga('/spel');
@@ -166,9 +252,45 @@ export default function Spelen() {
     );
   }
 
+  function voegNaamToe() {
+    const id = nieuweId();
+    setNamen((lijst) => [...lijst, { id, naam: '' }]);
+    setIndeling((ind) => ({ ...ind, [id]: kleinsteTeam(teams, ind, namen) }));
+  }
+
+  function voegTeamToe() {
+    const kleur = TEAMKLEUREN.find((k) => !teams.some((tm) => tm.kleur === k));
+    if (kleur) setTeams((lijst) => [...lijst, { id: nieuweId(), naam: '', kleur }]);
+  }
+
+  function verwijderTeam(teamId: string) {
+    const over = teams.filter((tm) => tm.id !== teamId);
+    setTeams(over);
+    // De spelers van dit team gaan naar de kleinste overgebleven teams.
+    setIndeling((ind) => {
+      const nieuw = { ...ind };
+      for (const n of namen) if (nieuw[n.id] === teamId) nieuw[n.id] = kleinsteTeam(over, nieuw, namen);
+      return nieuw;
+    });
+  }
+
+  /** Iedereen met een naam willekeurig over de teams, zo gelijk mogelijk. */
+  function verdeel() {
+    setFout(null);
+    const nieuw: Indeling = {};
+    const metNaam = namen.filter((n) => n.naam.trim());
+    const volgorde = geschud(teams);
+    geschud(metNaam).forEach((n, i) => (nieuw[n.id] = volgorde[i % volgorde.length].id));
+    for (const n of namen) nieuw[n.id] ??= kleinsteTeam(teams, nieuw, namen);
+    setIndeling(nieuw);
+  }
+
   if (!sets) return <div className="laden">Laden…</div>;
 
   const ingevuld = namen.filter((n) => n.naam.trim()).length;
+  const metTeams = modus === 'teams';
+  const maxNamen = metTeams ? MAX_NAMEN : MAX_SPELERS;
+  const nr = (stap: number) => (metTeams || stap < 4 ? stap : stap - 1);
 
   return (
     <main className="scherm">
@@ -181,7 +303,7 @@ export default function Spelen() {
         <section className="kaart knoppen">
           <h2 style={{ margin: 0 }}>Spel bezig</h2>
           <p className="klein-tekst" style={{ margin: 0 }}>
-            {lopend.spelers.map((s) => `${s.naam} (${s.tijdlijn.length})`).join(' · ')}
+            {lopend.spelers.map((s) => `${naamVan(s)} (${s.tijdlijn.length})`).join(' · ')}
           </p>
           <button type="button" className="knop" onClick={() => ga('/spel')}>
             Verder spelen
@@ -259,71 +381,160 @@ export default function Spelen() {
 
           <fieldset className="kale-groep knoppen">
             <legend className="label">2. Hoe spelen jullie?</legend>
-            <label className="keuze">
-              <input type="radio" name="modus" value="individueel" defaultChecked />
-              <span>Individueel · ieder een eigen tijdlijn</span>
-            </label>
-            <label className="keuze">
-              <input type="radio" name="modus" value="teams" disabled />
-              <span>
-                Teams <span className="klein-tekst">· komt in fase 4c</span>
-              </span>
-            </label>
+            {(
+              [
+                ['individueel', 'Individueel', 'ieder een eigen tijdlijn, 2 tot 8 spelers'],
+                ['teams', 'Teams', `2 tot ${MAX_TEAMS} teams, elk team één tijdlijn; samen overleggen`],
+              ] as const
+            ).map(([waarde, naam, uitleg]) => (
+              <label key={waarde} className="keuze">
+                <input
+                  type="radio"
+                  name="modus"
+                  value={waarde}
+                  checked={modus === waarde}
+                  onChange={() => {
+                    setFout(null);
+                    setModus(waarde);
+                  }}
+                />
+                <span>
+                  {naam} <span className="klein-tekst">· {uitleg}</span>
+                </span>
+              </label>
+            ))}
           </fieldset>
+
+          {metTeams && (
+            <fieldset className="kale-groep knoppen">
+              <legend className="label">
+                3. Teams ({teams.length} van max. {MAX_TEAMS})
+              </legend>
+              <p className="klein-tekst" style={{ margin: 0 }}>
+                In deze volgorde zijn de teams aan de beurt. Binnen een team wisselt elke beurt wie de kaart legt.
+              </p>
+              {teams.map((tm, i) => (
+                <div key={tm.id} className="spelerregel">
+                  <TeamIcoon kleur={tm.kleur} />
+                  <label className="visueel-verborgen" htmlFor={`${formId}-${tm.id}`}>
+                    Naam team {i + 1} ({TEAMSTIJL[tm.kleur].naam}, {TEAMSTIJL[tm.kleur].vorm})
+                  </label>
+                  <input
+                    id={`${formId}-${tm.id}`}
+                    name="team"
+                    type="text"
+                    value={tm.naam}
+                    placeholder={`Team ${TEAMSTIJL[tm.kleur].naam}`}
+                    maxLength={16}
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    enterKeyHint="next"
+                    onChange={(e) => {
+                      setFout(null);
+                      setTeams((lijst) => lijst.map((x) => (x.id === tm.id ? { ...x, naam: e.target.value } : x)));
+                    }}
+                    onKeyDown={enterBevestigt}
+                  />
+                  {teams.length > MIN_TEAMS && (
+                    <button
+                      type="button"
+                      className="knop secundair klein ikoonknop"
+                      aria-label={`Team ${teamnaam(tm)} weghalen`}
+                      onClick={() => verwijderTeam(tm.id)}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  )}
+                </div>
+              ))}
+              {teams.length < MAX_TEAMS && (
+                <button type="button" className="knop secundair klein" onClick={voegTeamToe}>
+                  + Team
+                </button>
+              )}
+            </fieldset>
+          )}
 
           <fieldset className="kale-groep knoppen">
             <legend className="label">
-              3. Spelers ({ingevuld} van max. {MAX_SPELERS})
+              {metTeams ? '4. Spelers indelen' : '3. Spelers'} ({ingevuld} van max. {maxNamen})
             </legend>
             <p className="klein-tekst" style={{ margin: 0 }}>
-              In deze volgorde zijn jullie aan de beurt. Iedereen begint met één open kaart.
+              {metTeams
+                ? 'Tik bij elke speler zijn team aan, of verdeel willekeurig.'
+                : 'In deze volgorde zijn jullie aan de beurt. Iedereen begint met één open kaart.'}
             </p>
+            {metTeams && (
+              <button type="button" className="knop secundair klein" onClick={verdeel}>
+                Willekeurig verdelen
+              </button>
+            )}
             {namen.map((n, i) => (
-              <div key={n.id} className="spelerregel">
-                <label className="visueel-verborgen" htmlFor={`${formId}-${n.id}`}>
-                  Naam speler {i + 1}
-                </label>
-                <input
-                  id={`${formId}-${n.id}`}
-                  name="speler"
-                  type="text"
-                  value={n.naam}
-                  placeholder={`Speler ${i + 1}`}
-                  maxLength={20}
-                  autoComplete="off"
-                  autoCapitalize="words"
-                  enterKeyHint="next"
-                  onChange={(e) => {
-                    setFout(null);
-                    setNamen((lijst) => lijst.map((x) => (x.id === n.id ? { ...x, naam: e.target.value } : x)));
-                  }}
-                  onKeyDown={enterBevestigt}
-                />
-                {namen.length > MIN_SPELERS && (
-                  <button
-                    type="button"
-                    className="knop secundair klein ikoonknop"
-                    aria-label={`${n.naam || `Speler ${i + 1}`} weghalen`}
-                    onClick={() => setNamen((lijst) => lijst.filter((x) => x.id !== n.id))}
-                  >
-                    <span aria-hidden="true">✕</span>
-                  </button>
+              <div key={n.id} className={metTeams ? 'spelerblok' : undefined}>
+                <div className="spelerregel">
+                  <label className="visueel-verborgen" htmlFor={`${formId}-${n.id}`}>
+                    Naam speler {i + 1}
+                  </label>
+                  <input
+                    id={`${formId}-${n.id}`}
+                    name="speler"
+                    type="text"
+                    value={n.naam}
+                    placeholder={`Speler ${i + 1}`}
+                    maxLength={20}
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    enterKeyHint="next"
+                    onChange={(e) => {
+                      setFout(null);
+                      setNamen((lijst) => lijst.map((x) => (x.id === n.id ? { ...x, naam: e.target.value } : x)));
+                    }}
+                    onKeyDown={enterBevestigt}
+                  />
+                  {namen.length > MIN_SPELERS && (
+                    <button
+                      type="button"
+                      className="knop secundair klein ikoonknop"
+                      aria-label={`${n.naam || `Speler ${i + 1}`} weghalen`}
+                      onClick={() => setNamen((lijst) => lijst.filter((x) => x.id !== n.id))}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  )}
+                </div>
+                {metTeams && (
+                  <fieldset className="kale-groep chips">
+                    <legend className="visueel-verborgen">Team van {n.naam.trim() || `speler ${i + 1}`}</legend>
+                    {teams.map((tm) => (
+                      <label key={tm.id} className={`chip teamchip team-${tm.kleur}`}>
+                        <input
+                          type="radio"
+                          className="visueel-verborgen"
+                          name={`team-${n.id}`}
+                          value={tm.id}
+                          checked={indeling[n.id] === tm.id}
+                          onChange={() => {
+                            setFout(null);
+                            setIndeling((ind) => ({ ...ind, [n.id]: tm.id }));
+                          }}
+                        />
+                        <TeamIcoon kleur={tm.kleur} />
+                        {teamnaam(tm)}
+                      </label>
+                    ))}
+                  </fieldset>
                 )}
               </div>
             ))}
-            {namen.length < MAX_SPELERS && (
-              <button
-                type="button"
-                className="knop secundair klein"
-                onClick={() => setNamen((lijst) => [...lijst, { id: nieuweId(), naam: '' }])}
-              >
+            {namen.length < maxNamen && (
+              <button type="button" className="knop secundair klein" onClick={voegNaamToe}>
                 + Speler
               </button>
             )}
           </fieldset>
 
           <fieldset className="kale-groep knoppen">
-            <legend className="label">4. Spelregels</legend>
+            <legend className="label">{nr(5)}. Spelregels</legend>
             {(
               [
                 ['doelKaarten', 'Winnen met … kaarten in je tijdlijn'],

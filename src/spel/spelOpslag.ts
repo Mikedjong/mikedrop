@@ -1,6 +1,6 @@
 // Instellingen, spelregels en de laatst gebruikte spelersnamen, bewaard op het
 // toestel. Het lopende spel zelf staat in IndexedDB (zie data/opslag.ts).
-import { STANDAARD_SPELINSTELLINGEN, type SpelInstellingen } from './motor';
+import { STANDAARD_SPELINSTELLINGEN, TEAMKLEUREN, type Modus, type SpelInstellingen, type TeamKleur } from './motor';
 
 export type Instellingen = {
   willekeurigStart: boolean;
@@ -15,6 +15,9 @@ export type Instellingen = {
 const INSTELLINGEN = 'mikester.instellingen';
 const SPELERS = 'mikester.spelers';
 const SPELREGELS = 'mikester.spelregels';
+const TEAMS = 'mikester.teams';
+/** Bij teamspel kunnen er meer mensen meedoen dan bij individueel spel. */
+export const MAX_NAMEN = 16;
 
 const STANDAARD: Instellingen = { willekeurigStart: true, spoilertipGezien: false, hintsUit: [], hintOpties: {} };
 
@@ -40,11 +43,11 @@ export function wijzigInstellingen(wijziging: Partial<Instellingen>): Instelling
 /** Namen van het vorige spel, zodat je ze niet elke keer opnieuw hoeft te typen. */
 export function leesSpelersnamen(): string[] {
   const namen = lees<unknown>(SPELERS);
-  return Array.isArray(namen) ? namen.filter((n): n is string => typeof n === 'string').slice(0, 8) : [];
+  return Array.isArray(namen) ? namen.filter((n): n is string => typeof n === 'string').slice(0, MAX_NAMEN) : [];
 }
 
 export function bewaarSpelersnamen(namen: string[]): void {
-  localStorage.setItem(SPELERS, JSON.stringify(namen.slice(0, 8)));
+  localStorage.setItem(SPELERS, JSON.stringify(namen.slice(0, MAX_NAMEN)));
 }
 
 /** De spelregels van het vorige spel (doelen, open ronde, stelen …). */
@@ -54,6 +57,31 @@ export function leesSpelregels(): SpelInstellingen {
 
 export function bewaarSpelregels(regels: SpelInstellingen): void {
   localStorage.setItem(SPELREGELS, JSON.stringify(regels));
+}
+
+/** Modus en teamindeling van het vorige spel. */
+export type TeamVoorkeur = {
+  modus: Modus;
+  teams: { naam: string; kleur: TeamKleur }[];
+  /** Spelersnaam → index in `teams`. */
+  indeling: Record<string, number>;
+};
+
+export function leesTeamVoorkeur(): TeamVoorkeur | null {
+  const v = lees<Partial<TeamVoorkeur>>(TEAMS);
+  if (!v || !Array.isArray(v.teams)) return null;
+  const teams = v.teams
+    .filter((t) => t && typeof t.naam === 'string' && TEAMKLEUREN.includes(t.kleur))
+    .slice(0, TEAMKLEUREN.length);
+  return {
+    modus: v.modus === 'teams' ? 'teams' : 'individueel',
+    teams,
+    indeling: v.indeling && typeof v.indeling === 'object' ? v.indeling : {},
+  };
+}
+
+export function bewaarTeamVoorkeur(v: TeamVoorkeur): void {
+  localStorage.setItem(TEAMS, JSON.stringify(v));
 }
 
 /** Het spel van fase 3 (zonder spelers) bestaat niet meer. */

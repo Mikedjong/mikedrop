@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aanvoerderVan,
   juistePlek,
   laatsteActieTekst,
   ongedaan,
@@ -341,5 +342,110 @@ describe('ongedaan maken', () => {
   it('kan een gewonnen spel terugdraaien', () => {
     const acties: Actie[] = [start(2), { type: 'trek', kaart: kaart(1990), startMs: 0 }, { type: 'onthul', plek: 1 }];
     expect(speelAf(ongedaan(acties))!.winnaar).toBeNull();
+  });
+});
+
+describe('teams', () => {
+  const teamStart = (extra: Partial<Extract<Actie, { type: 'start' }>> = {}): Actie => ({
+    type: 'start',
+    modus: 'teams',
+    setIds: ['s'],
+    instellingen: { ...STANDAARD_SPELINSTELLINGEN, doelKaarten: 3, startJokers: 1 },
+    spelers: [
+      {
+        id: 'k',
+        naam: 'Keet',
+        kleur: 'roze',
+        startkaart: kaart(1980),
+        leden: [
+          { id: 'l', naam: 'Lisa' },
+          { id: 'm', naam: 'Mo' },
+        ],
+      },
+      { id: 'p', naam: 'Pret', kleur: 'cyaan', startkaart: kaart(2000), leden: [{ id: 'n', naam: 'Noor' }] },
+    ],
+    ...extra,
+  });
+  const beurt = (jaar: number, plek: number): Actie[] => [
+    { type: 'trek', kaart: kaart(jaar), startMs: 0 },
+    { type: 'onthul', plek },
+    { type: 'volgende' },
+  ];
+
+  it('elk team heeft één gedeelde tijdlijn, munten en jokers', () => {
+    const t = speelAf([teamStart()])!;
+    expect(t.modus).toBe('teams');
+    expect(t.spelers.map((s) => [s.naam, s.tijdlijn.length, s.munten, s.jokers])).toEqual([
+      ['Keet', 1, 0, 1],
+      ['Pret', 1, 0, 1],
+    ]);
+    expect(aanvoerderVan(t.spelers[0])?.naam).toBe('Lisa');
+    expect(aanvoerderVan(speelAf([start()])!.spelers[0])).toBeNull();
+  });
+
+  it('de aanvoerder rouleert binnen het team', () => {
+    const t = speelAf([teamStart(), ...beurt(1990, 1), ...beurt(1970, 0), ...beurt(1960, 2)])!;
+    // Keet was twee keer aan de beurt (Lisa, dan Mo), Pret één keer (Noor). De laatste plek is fout, dus nog geen winnaar.
+    expect(t.beurt).toBe(1);
+    expect(aanvoerderVan(t.spelers[0])?.naam).toBe('Lisa');
+    expect(aanvoerderVan(t.spelers[1])?.naam).toBe('Noor');
+    const na1 = speelAf([teamStart(), ...beurt(1990, 1)])!;
+    expect(aanvoerderVan(na1.spelers[0])?.naam).toBe('Mo');
+  });
+
+  it('munten, open ronde en stelen gaan per team; winnen ook', () => {
+    let t = speelAf([
+      teamStart(),
+      { type: 'trek', kaart: kaart(1990), startMs: 0 },
+      { type: 'onthul', plek: 1 },
+      { type: 'antwoord', uitkomst: 'fout' },
+      { type: 'openRonde', spelerId: 'p', goed: true },
+    ])!;
+    expect(t.spelers[1].munten).toBe(1);
+    t = speelAf([
+      teamStart(),
+      { type: 'trek', kaart: kaart(1990), startMs: 0 },
+      { type: 'onthul', plek: 1 },
+      { type: 'antwoord', uitkomst: 'goed' },
+      { type: 'volgende' },
+      { type: 'trek', kaart: kaart(1950), startMs: 0 },
+      { type: 'steel', spelerId: 'k', plek: 0 },
+      { type: 'onthul', plek: 1 },
+    ])!;
+    expect(t.uitslag?.kaartNaar).toBe('k');
+    expect(t.spelers[0].tijdlijn.map((k) => k.jaar)).toEqual([1950, 1980, 1990]);
+    t = pasToe(t, { type: 'volgende' })!;
+    expect(t.winnaar).toEqual({ spelerId: 'k', manier: 'kaarten' });
+  });
+
+  it('weigert een ongeldige teamindeling', () => {
+    const [keet, pret] = (teamStart() as Extract<Actie, { type: 'start' }>).spelers;
+    expect(speelAf([teamStart({ spelers: [keet] })])).toBeNull();
+    expect(speelAf([teamStart({ spelers: [keet, { ...pret, leden: [] }] })])).toBeNull();
+    expect(speelAf([teamStart({ spelers: [keet, { ...pret, leden: [{ id: 'l', naam: 'Dubbel' }] }] })])).toBeNull();
+    const vijf = Array.from({ length: 5 }, (_, i) => ({ ...pret, id: `t${i}`, leden: [{ id: `x${i}`, naam: 'X' }] }));
+    expect(speelAf([teamStart({ spelers: vijf })])).toBeNull();
+  });
+
+  it('leden toevoegen en verwijderen; teams zelf blijven', () => {
+    let t = speelAf([teamStart()])!;
+    t = pasToe(t, { type: 'voegLidToe', teamId: 'p', lid: { id: 'o', naam: 'Omar' } })!;
+    expect(t.spelers[1].leden?.map((l) => l.naam)).toEqual(['Noor', 'Omar']);
+    expect(pasToe(t, { type: 'voegLidToe', teamId: 'p', lid: { id: 'l', naam: 'Lisa 2' } })).toBe(t);
+    // Laatste lid blijft, teams toevoegen/verwijderen kan niet.
+    t = pasToe(t, { type: 'verwijderLid', teamId: 'p', lidId: 'n' })!;
+    expect(pasToe(t, { type: 'verwijderLid', teamId: 'p', lidId: 'o' })).toBe(t);
+    expect(pasToe(t, { type: 'verwijderSpeler', spelerId: 'p' })).toBe(t);
+    expect(pasToe(t, { type: 'voegSpelerToe', speler: { id: 'z', naam: 'Z', startkaart: kaart(1999) } })).toBe(t);
+  });
+
+  it('wie na de verwijderde aanvoerder komt, neemt het over', () => {
+    let t = speelAf([teamStart(), ...beurt(1990, 1)])!; // Keet: Mo is nu aanvoerder
+    t = pasToe(t, { type: 'verwijderLid', teamId: 'k', lidId: 'l' })!;
+    expect(aanvoerderVan(t.spelers[0])?.naam).toBe('Mo');
+    t = pasToe(t, { type: 'verwijderLid', teamId: 'k', lidId: 'm' })!; // laatste lid: mag niet
+    expect(t.spelers[0].leden).toHaveLength(1);
+    const acties: Actie[] = [teamStart(), { type: 'verwijderLid', teamId: 'k', lidId: 'm' }];
+    expect(laatsteActieTekst(acties)).toBe('Mo verwijderen');
   });
 });

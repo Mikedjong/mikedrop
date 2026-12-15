@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import type { Antwoord, KaartInfo, Toestand } from '../spel/motor';
 import { HINTS, zoekHint } from '../spel/hints';
 import type { Instellingen } from '../spel/spelOpslag';
+import { naamVan, SpelerNaam } from '../onderdelen/Team';
 import { TijdlijnKiezen } from './Tijdlijn';
 
 const meervoud = (n: number, een: string, veel: string) => `${n} ${n === 1 ? een : veel}`;
@@ -30,7 +31,7 @@ export function Stand({ t }: { t: Toestand }) {
           return (
             <tr key={s.id} className={aanBeurt ? 'aan-beurt' : undefined}>
               <th scope="row">
-                {s.naam}
+                <SpelerNaam s={s} />
                 {aanBeurt && <span className="visueel-verborgen"> (aan de beurt)</span>}
               </th>
               <td className="getal-kaarten">{s.tijdlijn.length}</td>
@@ -97,7 +98,7 @@ export function JokerKiezen({
   return (
     <details className="kaart paneel joker" ref={ref}>
       <summary>
-        Joker inzetten <span className="klein-tekst">· {speler.naam} heeft er {speler.jokers}</span>
+        Joker inzetten <span className="klein-tekst">· {naamVan(speler)} heeft er {speler.jokers}</span>
       </summary>
       <div className="knoppen">
         <p className="klein-tekst" style={{ margin: 0 }}>
@@ -146,12 +147,12 @@ export function Stelen({
   if (!t.instellingen.stelen) return null;
 
   const aanBeurt = t.spelers[t.beurt];
-  const naam = (sid: string) => t.spelers.find((s) => s.id === sid)?.naam ?? '';
+  const naam = (sid: string) => naamVan(t.spelers.find((s) => s.id === sid) ?? { naam: '' });
   const kandidaten = t.spelers.filter(
     (s) => s.id !== aanBeurt.id && s.munten > 0 && !t.stelers.some((st) => st.spelerId === s.id),
   );
   const bezet = new Map<number, string>();
-  if (plek !== null) bezet.set(plek, `${aanBeurt.naam} legt hier`);
+  if (plek !== null) bezet.set(plek, `${naamVan(aanBeurt)} legt hier`);
   for (const st of t.stelers) bezet.set(st.plek, `Mikester! ${naam(st.spelerId)}`);
 
   function bevestig() {
@@ -182,12 +183,12 @@ export function Stelen({
           <summary>Mikester! (stelen)</summary>
           {plek === null ? (
             <p className="klein-tekst" style={{ margin: 0 }}>
-              Laat {aanBeurt.naam} eerst een plek kiezen. Daarna kan een ander met een munt een andere plek aanwijzen.
+              Laat {naamVan(aanBeurt)} eerst een plek kiezen. Daarna kan een ander met een munt een andere plek aanwijzen.
             </p>
           ) : (
             <div className="knoppen">
               <p className="klein-tekst" style={{ margin: 0 }}>
-                Ligt {aanBeurt.naam} fout en de steler goed, dan krijgt de steler de kaart. Ligt de steler fout, dan
+                Ligt {naamVan(aanBeurt)} fout en de steler goed, dan krijgt de steler de kaart. Ligt de steler fout, dan
                 is zijn munt weg.
               </p>
               <fieldset className="kale-groep chips">
@@ -206,7 +207,7 @@ export function Stelen({
                       className="visueel-verborgen"
                     />
                     <span>
-                      {s.naam} <span className="klein-tekst">· {meervoud(s.munten, 'munt', 'munten')}</span>
+                      <SpelerNaam s={s} /> <span className="klein-tekst">· {meervoud(s.munten, 'munt', 'munten')}</span>
                     </span>
                   </label>
                 ))}
@@ -219,7 +220,7 @@ export function Stelen({
                   setStelPlek(p);
                   setFout(null);
                 }}
-                legend={`Welke plek in de tijdlijn van ${aanBeurt.naam}?`}
+                legend={`Welke plek in de tijdlijn van ${naamVan(aanBeurt)}?`}
               />
               <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
               <button type="button" className="knop mikesterknop" onClick={bevestig}>
@@ -237,7 +238,7 @@ export function Stelen({
 export function StelUitslag({ t }: { t: Toestand }) {
   const u = t.uitslag;
   if (!u?.stelers.length) return null;
-  const naam = (sid: string) => t.spelers.find((s) => s.id === sid)?.naam ?? '';
+  const naam = (sid: string) => naamVan(t.spelers.find((s) => s.id === sid) ?? { naam: '' });
   return (
     <ul className="steluitslag kale-lijst" role="list">
       {u.stelers.map((st) => (
@@ -273,13 +274,13 @@ export function Munten({
   const [rader, setRader] = useState<string | null>(null);
   const [fout, setFout] = useState<string | null>(null);
   const aanBeurt = t.spelers[t.beurt];
-  const naam = (sid: string) => t.spelers.find((s) => s.id === sid)?.naam ?? '';
+  const naam = (sid: string) => naamVan(t.spelers.find((s) => s.id === sid) ?? { naam: '' });
 
   if (!t.antwoord) {
     return (
       <section className="kaart knoppen" aria-labelledby={`${id}-vraag`}>
         <h2 id={`${id}-vraag`} className="paneelkop">
-          Wist {aanBeurt.naam} artiest én titel?
+          Wist {naamVan(aanBeurt)} artiest én titel?
         </h2>
         <div className="rij">
           <button type="button" className="knop" onClick={() => bijAntwoord('goed')}>
@@ -346,7 +347,9 @@ export function Munten({
                       }}
                       className="visueel-verborgen"
                     />
-                    <span>{s.naam}</span>
+                    <span>
+                      <SpelerNaam s={s} />
+                    </span>
                   </label>
                 ))}
               </fieldset>
