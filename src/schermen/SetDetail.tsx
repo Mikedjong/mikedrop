@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { alleSets, bewaarSet, haalSet, verwijderSet } from '../data/opslag';
 import { STANDAARD_CATEGORIEEN, type Kaart, type KaartSet } from '../data/model';
-import { zoekJaar } from '../data/musicbrainz';
+import { AfgebrokenFout, DrukFout, zoekJaar } from '../data/musicbrainz';
 import { haalPlaylist, voegTracksToe } from '../data/playlist';
 import { exporteer, kanDelen } from '../data/uitwisselen';
 import { isIngelogd } from '../spotify/auth';
@@ -35,8 +35,8 @@ export default function SetDetail({ id }: { id: string }) {
   const [fout, setFout] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('alle');
   const [zoekTekst, setZoekTekst] = useState('');
-  const [opzoeken, setOpzoeken] = useState<{ gedaan: number; totaal: number } | null>(null);
-  const stop = useRef(false);
+  const [opzoeken, setOpzoeken] = useState<{ gedaan: number; totaal: number; wacht: number } | null>(null);
+  const stop = useRef<AbortController | null>(null);
   const [bijwerken, setBijwerken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,9 +47,7 @@ export default function SetDetail({ id }: { id: string }) {
     alleSets().then((sets) =>
       setCategorieen([...new Set([...STANDAARD_CATEGORIEEN, ...sets.map((s) => s.categorie)])]),
     );
-    return () => {
-      stop.current = true;
-    };
+    return () => stop.current?.abort();
   }, [id]);
 
   const wijzig = useCallback((fn: (s: KaartSet) => KaartSet) => {
@@ -74,12 +72,21 @@ export default function SetDetail({ id }: { id: string }) {
   const zoekJaren = useCallback(
     async (kaarten: Kaart[]) => {
       if (!kaarten.length) return;
-      stop.current = false;
+      const ctrl = new AbortController();
+      stop.current = ctrl;
+      const signaal = ctrl.signal;
       setFout(null);
-      setOpzoeken({ gedaan: 0, totaal: kaarten.length });
-      for (let i = 0; i < kaarten.length && !stop.current; i++) {
+      const totaal = kaarten.length;
+      setOpzoeken({ gedaan: 0, totaal, wacht: 0 });
+      let drukInEenRij = 0;
+      for (let i = 0; i < totaal && !signaal.aborted; i++) {
         try {
-          const jaar = (await zoekJaar(kaarten[i])) ?? 0;
+          const jaar =
+            (await zoekJaar(kaarten[i], {
+              signaal,
+              bijWachten: (s) => setOpzoeken({ gedaan: i, totaal, wacht: s }),
+            })) ?? 0;
+          drukInEenRij = 0;
           const voorstel = { jaar, bron: 'musicbrainz' as const, opgezocht: new Date().toISOString() };
           wijzigKaart(kaarten[i].id, (k) => ({
             ...k,
@@ -88,11 +95,27 @@ export default function SetDetail({ id }: { id: string }) {
             jaarGecontroleerd: k.jaarGecontroleerd || (jaar > 0 && jaar === k.jaar),
           }));
         } catch (e) {
+          if (e instanceof AfgebrokenFout) break;
+          // Bij een lange reeks blijven we het rustig proberen, met een minuut pauze.
+          if (e instanceof DrukFout && totaal > 1 && ++drukInEenRij < 3) {
+            setOpzoeken({ gedaan: i, totaal, wacht: 60 });
+            try {
+              await new Promise<void>((ok, fout) => {
+                const t = setTimeout(ok, 60_000);
+                signaal.addEventListener('abort', () => (clearTimeout(t), fout(new AfgebrokenFout())), { once: true });
+              });
+            } catch {
+              break;
+            }
+            i--; // dezelfde kaart opnieuw
+            continue;
+          }
           setFout((e as Error).message);
           break;
         }
-        setOpzoeken({ gedaan: i + 1, totaal: kaarten.length });
+        setOpzoeken({ gedaan: i + 1, totaal, wacht: 0 });
       }
+      if (stop.current === ctrl) stop.current = null;
       setOpzoeken(null);
     },
     [wijzigKaart],
@@ -240,7 +263,11 @@ export default function SetDetail({ id }: { id: string }) {
               Opzoeken bij MusicBrainz: {opzoeken.gedaan} van {opzoeken.totaal}
             </label>
             <progress id="opzoek-voortgang" max={opzoeken.totaal} value={opzoeken.gedaan} />
-            <button type="button" className="knop secundair klein" onClick={() => (stop.current = true)}>
+            <p className="klein-tekst" role="status" style={{ margin: 0 }}>
+              {opzoeken.wacht >= 5 &&
+                `MusicBrainz is even druk. Ik wacht ${opzoeken.wacht} seconden en probeer het dan opnieuw.`}
+            </p>
+            <button type="button" className="knop secundair klein" onClick={() => stop.current?.abort()}>
               Stoppen
             </button>
           </div>

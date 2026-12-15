@@ -122,7 +122,7 @@ function KaartRij({ kaart, wijzig, verwijder, zoekJaar, zoektAl }: Props) {
       {(kaart.verdacht && !kaart.jaarGecontroleerd) || v ? (
         <div className="kaartrij-badges">
           {kaart.verdacht && !kaart.jaarGecontroleerd && <span className="badge goud">Controleer jaar</span>}
-          {v && v.jaar === 0 && <span className="badge">Niet gevonden op MusicBrainz</span>}
+          {v && v.jaar === 0 && <span className="badge">MusicBrainz: geen eerder jaar gevonden</span>}
           {v && v.jaar > 0 && v.jaar === kaart.jaar && (
             <span className="badge groen">MusicBrainz: zelfde jaar</span>
           )}
