@@ -1,13 +1,14 @@
 # Mikester – privacy en beveiliging
 
-Stand: 15 december 2026 (na fase 6). Getoetst aan de Modern Web Guidance-richtlijnen
-`security`, `privacy`, `forms` en `dialog`, en aan de Spotify-documentatie.
+Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtlijnen
+`security`, `privacy`, `forms` en `dialog`, en aan de documentatie van Spotify en Firebase.
 
 ## Uitgangspunten
 
 - **Zo min mogelijk gegevens.** De app bewaart alleen wat nodig is om te spelen: de kaartgegevens
   (track-ID, artiest, titel, jaar, album, ISRC, link naar de hoes) van playlists die je zelf plakt.
-- **Geen eigen server, geen accounts, geen analytics of tracking.** Alles staat op het toestel.
+- **Geen eigen server, geen accounts, geen analytics of tracking.** Alles staat op het toestel, behalve
+  een online spel bij "Meespelen op eigen telefoon" (Firebase, max. 24 uur, zie hieronder).
 - **Geen gegevens van anderen.** Gasten (fase 7) vullen alleen een naam in.
 - **Duidelijk en omkeerbaar.** In de app staat wat er waar bewaard wordt, met een knop om alles te wissen.
 
@@ -29,7 +30,10 @@ Stand: 15 december 2026 (na fase 6). Getoetst aan de Modern Web Guidance-richtli
 | Camerabeeld bij het scannen | Alleen in het geheugen, zolang het scanscherm open is | Niemand: wordt nergens bewaard of verstuurd |
 | Gemaakte PDF met kaarten | Map Downloads (of waar je hem deelt) | Wie het bestand krijgt |
 | Geëxporteerde set (JSON) | Waar jij hem neerzet of naartoe stuurt | Wie het bestand krijgt |
-| Spelnaam, spelersnamen, scores (fase 7) | Firebase (Google), max. 24 uur | Wie de spelcode heeft |
+| Online spel (fase 7): spelersnamen, tijdlijnen met al onthulde nummers, munten, jokers, beurt; namen van de gasten; buzzer-, Mikester!- en jokerverzoeken | Firebase Realtime Database (Google), regio Europa, max. 24 uur | Wie de spelcode heeft |
+| Anonieme Firebase-gebruikers-ID (willekeurig, geen naam of e-mail) | `localStorage` (`mikester.firebase.sessie`) en Firebase Authentication | De app; in Firebase alleen de eigenaar van het project |
+| Spelcode van je online spel, en welke verzoeken je al behandelde | `localStorage` (`mikester.online.host`, `mikester.online.oud`) | Alleen de app op dit toestel |
+| Spelcode van het spel waar je als gast aan meedoet | `localStorage` (`mikester.mee`) | Alleen de app op dit toestel |
 
 ## Naar welke diensten gaat iets
 
@@ -38,7 +42,7 @@ Stand: 15 december 2026 (na fase 6). Getoetst aan de Modern Web Guidance-richtli
 | Spotify (accounts + Web API) | Login, afspeelopdrachten, de ene geplakte playlist | Bij inloggen, importeren, spelen |
 | MusicBrainz | Artiest, titel en ISRC van een kaart (en je IP-adres) | Alleen als je op "Jaar opzoeken" tikt |
 | GitHub Pages | Het ophalen van de app zelf (je IP-adres) | Bij openen/bijwerken van de app |
-| Firebase (fase 7) | Spelcode, namen, scores, buzzer | Alleen bij "Meespelen op eigen telefoon" |
+| Firebase (Google): Authentication + Realtime Database | Anonieme login; de spelstand zonder spoilers, namen, buzzer en verzoeken (en je IP-adres) | Alleen als de host "Spel online zetten" kiest, en bij gasten die meedoen |
 
 Niet: Google Fonts (lettertypes zitten in de app), analytics, advertenties, CDN's.
 De Content Security Policy blokkeert verbindingen naar alle andere adressen.
@@ -53,7 +57,8 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 
 **In de browser**
 - Content Security Policy (meta-tag): scripts alleen van de eigen site, verbindingen alleen naar
-  Spotify en MusicBrainz, `object-src 'none'`, `base-uri 'none'`.
+  Spotify, MusicBrainz en (als het is ingesteld) de Firebase-login en precies de eigen database,
+  `object-src 'none'`, `base-uri 'none'`.
 - Trusted Types afgedwongen: code kan geen tekst als HTML of script in de pagina zetten.
 - Geen `innerHTML`, `eval` of vergelijkbare gevaarlijke functies in de code (gecontroleerd).
 - `Referrer-Policy: no-referrer`: andere sites zien niet waar een verzoek vandaan komt.
@@ -82,6 +87,35 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - De app vraagt de browser om blijvende opslag (`navigator.storage.persist()`), zodat kaartsets niet
   automatisch worden opgeruimd. Het Privacy-scherm toont of dat gelukt is.
 - Geen browsersnuffelen: of de app geïnstalleerd is, bepaalt hij met `display-mode: standalone`.
+
+**Meespelen op eigen telefoon (fase 7)**
+- Geen Firebase-bibliotheek: de app praat via de REST-API (fetch) en Server-Sent Events (EventSource)
+  met Firebase. Dat houdt de app klein, en er komt geen code van Google in de app (de Firebase-
+  bibliotheek kan bij een slechte verbinding scripts van Google laden; dat zou de CSP breken).
+- Anonieme login: elk toestel krijgt een willekeurige ID. Geen naam, e-mail of wachtwoord.
+- Spelcode van 12 tekens uit 31 (ongeveer 59 bits), met `crypto.getRandomValues`: niet te raden.
+  De code staat achter de `#` in de link, zodat hij niet naar GitHub Pages gaat.
+- Beveiligingsregels (`database.rules.json`, getest met `npm run test:regels`):
+  - lezen alleen met de spelcode (de lijst met spellen is niet op te vragen);
+  - alleen de host maakt het spel aan, wijzigt de spelstand en verwijdert het spel;
+  - een gast schrijft alleen zijn eigen aanmelding (naam max. 30 tekens) en zijn eigen verzoek
+    (alleen buzz, steel of joker); onbekende velden worden geweigerd;
+  - de tijd van een buzzer zet de server, zodat niemand kan voordringen;
+  - spellen ouder dan 24 uur zijn niet meer te lezen of te wijzigen, en mogen door iedereen met de
+    code verwijderd worden.
+- Spoilers: de host stuurt een openbare versie van de spelstand (`src/online/protocol.ts`). Vóór het
+  onthullen staan daar geen titel, artiest, jaar, kaartcode of track-ID in, ook niet verborgen. Alleen
+  een met een joker gekozen hint gaat mee, zoals op het scherm van de host. Getest met unittests en in
+  de browser.
+- Wat gasten schrijven, wordt door de host gecontroleerd voordat het iets doet; de host keurt elk
+  verzoek zelf goed of af.
+- Opruimen: "Online stoppen" en het starten van een nieuw spel verwijderen het online spel. Lukt dat
+  niet (geen internet), dan probeert de app het bij het volgende online spel opnieuw. De regels
+  weigeren spellen ouder dan 24 uur sowieso.
+- De ID-token van Firebase staat in de URL van de verbinding (`?auth=`), zoals Firebase dat voor REST
+  voorschrijft. Het verkeer is versleuteld (https), de token verloopt na een uur en geeft alleen
+  toegang tot spellen waarvan je de code hebt.
+- De API-sleutel van Firebase is geen geheim; Firebase beperkt hem automatisch tot de Firebase-diensten.
 
 **Code en hosting**
 - Geen geheimen in de repository; `.env` staat in `.gitignore`.
@@ -116,15 +150,9 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - **GitHub:** zet Dependabot-meldingen aan (repository → Settings → Code security → Dependabot alerts),
   dan krijg je een mail bij een lek in een gebruikte bibliotheek.
 
-## Nog te doen in latere fasen
+## Wat jij zelf kunt doen in Firebase
 
-- **Fase 7 (Firebase):**
-  - Anonieme login; beveiligingsregels: alleen wie de spelcode kent kan meedoen, alleen de host
-    wijzigt de spelstatus, gasten schrijven alleen hun eigen buzzer/acties.
-  - Spelcode lang en willekeurig genoeg (niet te raden); geen persoonlijke gegevens behalve een
-    zelfgekozen naam.
-  - Titel, artiest, jaar en track-ID pas versturen ná het onthullen.
-  - Opruimen na 24 uur door de host-app + regels die oude spellen weigeren (Spark heeft geen
-    Cloud Functions).
-  - CSP `connect-src` uitbreiden met alleen de Firebase-adressen die nodig zijn.
-  - Firebase-config (apiKey e.d.) is openbaar van aard; de beveiliging zit in de regels.
+- **Oude anonieme gebruikers opruimen:** Firebase-console → Authentication → Gebruikers. Ze bevatten
+  geen persoonsgegevens; verwijderen mag, maar hoeft niet.
+- **Alles stoppen:** verwijder in de Firebase-console de Realtime Database of het hele project. De rest
+  van Mikester blijft gewoon werken.

@@ -1315,3 +1315,84 @@ progress::-moz-progress-bar {
 .kopieer-tip[data-status='mislukt'] {
   color: var(--goud);
 }
+
+/* ---------- Meespelen op eigen telefoon (fase 7) ---------- */
+.qr-plek {
+  display: flex;
+  justify-content: center;
+}
+
+.qrcode {
+  display: block;
+  inline-size: min(240px, 70vw);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.spelcode {
+  margin: 0;
+  text-align: center;
+  font: 800 26px var(--kop);
+  letter-spacing: 0.06em;
+  color: var(--cyaan);
+  font-variant-numeric: tabular-nums;
+}
+
+.verzoeken {
+  border-color: var(--cyaan);
+}
+
+.verzoek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.verzoek > .rij {
+  flex: 1 1 200px;
+}
+
+.buzzerlijst {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.naamknop {
+  justify-content: space-between;
+  text-align: start;
+}
+
+.gast-uitleg {
+  margin: 0;
+  text-align: center;
+  color: var(--gedempt);
+}
+
+.code-invoer {
+  font: 700 20px var(--kop);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.knop.buzzer {
+  min-height: 120px;
+  font: 800 26px var(--kop);
+  background: var(--goud);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .knop.buzzer:not(:disabled) {
+    animation: buzzer-puls 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes buzzer-puls {
+  50% {
+    scale: 1.03;
+  }
+}

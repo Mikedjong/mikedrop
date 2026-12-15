@@ -28,6 +28,9 @@ import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { HintsTonen, JokerKiezen, Munten, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
+import { OnlinePaneel, Verzoeken } from './OnlineHost';
+import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
+import { gastSpelerId, type Gast } from '../online/protocol';
 
 const MAX_NIEUWE_POGINGEN = 3;
 
@@ -52,6 +55,7 @@ export default function Spel() {
   const [nieuwTeam, setNieuwTeam] = useState<string | null>(null);
   const [instellingen] = useState(leesInstellingen);
   const [mikeDrop, setMikeDrop] = useState(false);
+  const online = useOnlineHost(t, instellingen);
   const onthullingRef = useRef<HTMLElement>(null);
 
   function zetActies(nieuw: Actie[]) {
@@ -308,6 +312,43 @@ export default function Spel() {
     }
   }
 
+  /** Een verzoek van een gast uitvoeren (na goedkeuring van de host). */
+  function doeVerzoek(v: OpenVerzoek, goed: boolean): string | null {
+    const gelukt =
+      v.soort === 'buzz'
+        ? doeActie({ type: 'openRonde', spelerId: v.spelerId, goed })
+        : v.soort === 'steel'
+          ? doeActie({ type: 'steel', spelerId: v.spelerId, plek: v.plek ?? -1 })
+          : doeActie({ type: 'joker', hintId: v.hint ?? '' });
+    return gelukt ? null : 'Dat kan nu niet meer (de beurt is al verder).';
+  }
+
+  /** Een gast die er nog niet bij stond, toevoegen als speler (of als teamlid). */
+  function voegGastToe(g: Gast): string | null {
+    const nu = tRef.current;
+    if (!nu || !stapel) return null;
+    const id = gastSpelerId(g.uid);
+    const naam = g.naam.trim();
+    if (nu.modus === 'teams') {
+      if (nu.spelers.some((s) => s.leden?.some((l) => l.naam.toLowerCase() === naam.toLowerCase()))) {
+        return `"${naam}" speelt al mee. Vraag ${naam} om zijn naam in de lijst te kiezen.`;
+      }
+      const gekozen = nu.spelers.find((s) => s.id === g.team);
+      const kleinste = [...nu.spelers].sort((a, b) => (a.leden?.length ?? 0) - (b.leden?.length ?? 0))[0];
+      const team = gekozen ?? kleinste;
+      return doeActie({ type: 'voegLidToe', teamId: team.id, lid: { id, naam } }) ? null : `${naam} kon niet worden toegevoegd (team vol?).`;
+    }
+    if (nu.spelers.some((s) => s.naam.toLowerCase() === naam.toLowerCase())) {
+      return `"${naam}" speelt al mee. Vraag ${naam} om zijn naam in de lijst te kiezen.`;
+    }
+    if (nu.spelers.length >= MAX_SPELERS) return `Er doen al ${MAX_SPELERS} spelers mee.`;
+    const k = trekKaart(stapel, nu.gespeeld);
+    if (!k) return 'Er zijn geen kaarten meer over voor een nieuwe speler.';
+    return doeActie({ type: 'voegSpelerToe', speler: { id, naam, startkaart: naarKaartInfo(k) } })
+      ? null
+      : `${naam} kon niet worden toegevoegd.`;
+  }
+
   if (!t || !acties || !stapel) return <div className="laden">Laden…</div>;
 
   const aanBeurt = t.spelers[t.beurt];
@@ -354,6 +395,7 @@ export default function Spel() {
       )}
 
       <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
+      {!winnaar && <Verzoeken t={t} online={online} hostPlek={plek} doe={doeVerzoek} />}
       <div role="status" className="mikedrop-plek">
         {mikeDrop && (
           <p className="mikedrop" onClick={() => setMikeDrop(false)}>
@@ -546,6 +588,8 @@ export default function Spel() {
           ↶ Ongedaan maken: {ongedaanTekst}
         </button>
       )}
+
+      <OnlinePaneel t={t} online={online} bijToevoegen={voegGastToe} />
 
       {!winnaar && t.modus === 'teams' && (
         <details className="kaart spelersbeheer">

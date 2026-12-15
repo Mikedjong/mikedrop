@@ -12,6 +12,7 @@ import Scannen from './schermen/Scannen';
 import PdfMaken from './schermen/PdfMaken';
 import InlogOverzetten from './schermen/InlogOverzetten';
 import Installeren from './schermen/Installeren';
+import Meespelen from './schermen/Meespelen';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -50,6 +51,8 @@ export default function App() {
       return <Scannen />;
     case 'installeren':
       return <Installeren />;
+    case 'mee':
+      return <Meespelen code={route.code} />;
     case 'pdf':
       return <PdfMaken key={route.id} id={route.id} />;
     default:

@@ -209,6 +209,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
   - Er worden alleen spelnamen en scores opgeslagen, niets van Spotify.
   - Opruimen na 24 uur: het Spark-abonnement heeft geen Cloud Functions. Daarom verwijdert de host-app zijn spel bij het afsluiten en oude spellen bij het starten, en weigeren de beveiligingsregels spellen ouder dan 24 uur.
 - Werkt de verbinding niet, dan moet het spel gewoon doorgaan op de telefoon van de host (zoals in fase 4).
+- **Gebouwd in fase 7:** geen Firebase-bibliotheek, maar de REST-API met fetch + EventSource (`src/online/`): klein en past binnen de CSP. Openbare spelstand zonder spoilers: `publiekeStaat` in `src/online/protocol.ts` (getest). Host-paneel en verzoeken: `src/schermen/OnlineHost.tsx`; gastscherm `#/mee/<code>`: `src/schermen/Meespelen.tsx`. Regels: `database.rules.json` (testen tegen de echte database: `npm run test:regels`). Uitleg voor het Firebase-project: `docs/firebase-instellen.md`. Config via `VITE_FIREBASE_API_KEY` en `VITE_FIREBASE_DATABASE_URL` (`.env` en `deploy.yml`); leeg = functie uit.
 
 ## Ontwerp
 - Mobiel-eerst, staand formaat, grote tikvlakken (min. 48 px). Bruikbaar met één hand.
@@ -245,6 +246,10 @@ Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen:
 5. QR-scanner + PDF-export (met printcorrectie en testpagina).
 6. Afronden: testen op iPhone, uitleg om de app op het startscherm te zetten.
 7. Meespelen op eigen telefoon (zie de sectie hierboven).
+
+**Open punten:**
+- **Firebase-project nog niet aangemaakt** (fase 7, 15 december 2026). Mike volgt `docs/firebase-instellen.md` en stuurt apiKey + databaseURL; die komen in `.env` en `deploy.yml`. Daarna `npm run test:regels` (met zijn toestemming: maakt anonieme testgebruikers) en testen met echte telefoons (host + gast, ook iPhone als gast).
+- **iPhone-test van fase 6 nog niet gedaan** (geen iPhone bij de hand, 15 december 2026). Nog controleren: installeren via Safari, inloggen (gaat het direct, of via "Bijna ingelogd" → Inloggen afronden?), afspelen met de Spotify-app, scannen, set importeren, PDF delen/afdrukken. Vraag hier na afloop van een fase naar.
 
 Algemeen:
 - Leg kort uit wat je doet. Ik ben geen ervaren programmeur, dus geef bij handmatige stappen (Spotify-dashboard, GitHub, Firebase) precieze instructies.

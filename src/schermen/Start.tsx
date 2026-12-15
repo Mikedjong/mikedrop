@@ -4,6 +4,7 @@ import { isGeinstalleerd } from '../onderdelen/installatie';
 import { isEnter } from '../onderdelen/toetsen';
 import { ga } from '../router';
 import Woordmerk from '../onderdelen/Woordmerk';
+import { onlineBeschikbaar } from '../online/config';
 
 export default function Start({ loginFout }: { loginFout: string | null }) {
   const [ingelogd, setIngelogd] = useState(isIngelogd);
@@ -130,6 +131,11 @@ export default function Start({ loginFout }: { loginFout: string | null }) {
         <button type="button" className="knop secundair" onClick={() => ga('/instellingen')}>
           Instellingen
         </button>
+        {onlineBeschikbaar() && (
+          <button type="button" className="knop secundair" onClick={() => ga('/mee')}>
+            Meedoen met een spel
+          </button>
+        )}
       </div>
 
       {!geinstalleerd && (

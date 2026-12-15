@@ -1,37 +1,43 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Content Security Policy: alleen bij de build, want de ontwikkelserver
-// gebruikt inline scripts. Later komen MusicBrainz en Firebase erbij.
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self'",
-  "img-src 'self' data: https://i.scdn.co",
-  "connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://musicbrainz.org",
-  "manifest-src 'self'",
-  "worker-src 'self'",
-  "base-uri 'none'",
-  "object-src 'none'",
-  "form-action 'none'",
-  // Trusted Types: geen tekst als HTML/script in de pagina; alleen onze eigen
-  // policy voor het registreren van de service worker (src/serviceWorker.ts).
-  "require-trusted-types-for 'script'",
-  'trusted-types mikester-sw',
-].join('; ');
+// gebruikt inline scripts. Firebase (meespelen op eigen telefoon) alleen als het
+// is ingesteld: de anonieme login en precies de eigen database.
+function maakCsp(firebaseDb: string) {
+  const firebase = /^https:\/\/[a-z0-9.-]+$/i.test(firebaseDb)
+    ? ` https://identitytoolkit.googleapis.com https://securetoken.googleapis.com ${firebaseDb}`
+    : '';
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data: https://i.scdn.co",
+    `connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://musicbrainz.org${firebase}`,
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'none'",
+    // Trusted Types: geen tekst als HTML/script in de pagina; alleen onze eigen
+    // policy voor het registreren van de service worker (src/serviceWorker.ts).
+    "require-trusted-types-for 'script'",
+    'trusted-types mikester-sw',
+  ].join('; ');
+}
 
-function cspPlugin(): Plugin {
+function cspPlugin(csp: string): Plugin {
   return {
     name: 'mikester-csp',
     apply: 'build',
     transformIndexHtml(html) {
       return html.replace(
         '<head>',
-        `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`,
+        `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`,
       );
     },
   };
@@ -56,7 +62,7 @@ function pagesRoutesPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({ command, isPreview }) => ({
+export default defineConfig(({ command, isPreview, mode }) => ({
   // Op GitHub Pages draait de app onder /mikester/, lokaal gewoon onder /.
   // Lokaal ontwikkelen op /, de gebouwde versie (en ite preview) op /mikester/.
   base: command === 'build' || isPreview ? '/mikester/' : '/',
@@ -72,7 +78,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   plugins: [
     react(),
-    cspPlugin(),
+    cspPlugin(maakCsp((loadEnv(mode, process.cwd(), 'VITE_').VITE_FIREBASE_DATABASE_URL ?? '').trim().replace(/\/+$/, ''))),
     pagesRoutesPlugin(),
     VitePWA({
       registerType: 'autoUpdate',

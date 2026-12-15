@@ -32,6 +32,7 @@ import { useBevestig } from '../onderdelen/Bevestig';
 import { naamVan, schoneTeamnaam, TEAMSTIJL, TeamIcoon } from '../onderdelen/Team';
 import { enterBevestigt } from '../onderdelen/toetsen';
 import { ga } from '../router';
+import { stopOnline } from '../online/useOnlineHost';
 import { setOmschrijving } from './Kaartsets';
 
 /** Checkbox voor een hele categorie: aan, uit of "deels" (indeterminate). */
@@ -235,6 +236,8 @@ export default function Spelen() {
     });
     bewaarSpelregels({ ...regels, doelKaarten, doelMunten, startJokers });
     await bewaarSpelActies([actie]);
+    // Een eventueel online vorig spel weghalen: de gasten horen bij dat spel.
+    void stopOnline();
     ga('/spel');
   }
 

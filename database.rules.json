@@ -1,0 +1,73 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "spellen": {
+      "$code": {
+        ".read": "auth != null && data.child('aangemaakt').val() > now - 86400000",
+        ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{12}$/) && ((!data.exists() && newData.child('host').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('host').val() === auth.uid || data.child('aangemaakt').val() < now - 86400000)))",
+        ".validate": "newData.hasChildren(['host', 'aangemaakt'])",
+        "host": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+        },
+        "aangemaakt": {
+          ".validate": "(!data.exists() && newData.val() === now) || newData.val() === data.val()"
+        },
+        "staat": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid && data.parent().child('aangemaakt').val() > now - 86400000"
+        },
+        "gasten": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('spellen').child($code).child('aangemaakt').val() > now - 86400000",
+            ".validate": "newData.hasChildren(['naam', 'sinds'])",
+            "naam": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+            },
+            "claim": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "team": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "sinds": {
+              ".validate": "newData.val() === now"
+            },
+            "$anders": {
+              ".validate": false
+            }
+          }
+        },
+        "verzoeken": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('spellen').child($code).child('gasten').child($uid).exists() && root.child('spellen').child($code).child('aangemaakt').val() > now - 86400000",
+            ".validate": "newData.hasChildren(['id', 'soort', 'beurt', 'tijd'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "soort": {
+              ".validate": "newData.isString() && newData.val().matches(/^(buzz|steel|joker)$/)"
+            },
+            "beurt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "plek": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+            },
+            "hint": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "tijd": {
+              ".validate": "newData.val() === now"
+            },
+            "$anders": {
+              ".validate": false
+            }
+          }
+        },
+        "$anders": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

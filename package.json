@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "test:regels": "node scripts/test-regels.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
