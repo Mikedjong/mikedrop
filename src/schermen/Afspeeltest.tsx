@@ -157,6 +157,12 @@ export default function Afspeeltest() {
             />
             Start op een willekeurig punt (30–60 s)
           </label>
+          {startMs > 0 && (
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              Laatste startpunt: {Math.floor(startMs / 60_000)}:
+              {String(Math.floor((startMs % 60_000) / 1000)).padStart(2, '0')}
+            </p>
+          )}
 
           <button className="knop" onClick={afspelen} disabled={bezig || !apparaatId}>
             ▶ Afspelen

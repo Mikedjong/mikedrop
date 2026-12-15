@@ -36,11 +36,26 @@ export function standaardApparaat(lijst: Apparaat[]): Apparaat | null {
 
 const q = (deviceId: string) => `device_id=${encodeURIComponent(deviceId)}`;
 
+const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function speelNummer(trackId: string, deviceId: string, startMs = 0) {
   await spotify(`/me/player/play?${q(deviceId)}`, {
     method: 'PUT',
     body: JSON.stringify({ uris: [`spotify:track:${trackId}`], position_ms: Math.round(startMs) }),
   });
+  if (startMs <= 0) return;
+
+  // De Spotify-app op de telefoon negeert position_ms vaak en begint dan bij 0.
+  // Daarom wachten we tot het nummer echt speelt en spoelen we daarna zelf door.
+  for (let poging = 0; poging < 8; poging++) {
+    await wacht(400);
+    const status = await afspeelstatus();
+    if (status?.item?.id !== trackId) continue;
+    if ((status.progress_ms ?? 0) < startMs - 3_000) await spoelNaar(startMs, deviceId);
+    return;
+  }
+  // Nog geen status? Dan toch proberen door te spoelen.
+  await spoelNaar(startMs, deviceId);
 }
 
 export async function pauzeer(deviceId: string) {
@@ -57,7 +72,11 @@ export async function spoelNaar(positieMs: number, deviceId: string) {
   });
 }
 
-export type Afspeelstatus = { is_playing: boolean; progress_ms: number | null };
+export type Afspeelstatus = {
+  is_playing: boolean;
+  progress_ms: number | null;
+  item?: { id?: string } | null;
+};
 
 export async function afspeelstatus(): Promise<Afspeelstatus | null> {
   return spotify<Afspeelstatus>('/me/player');

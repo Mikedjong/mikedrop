@@ -59,7 +59,9 @@ export default function ApiControle() {
   const [nummerLink, setNummerLink] = useState('https://open.spotify.com/track/4u7EnebtmKWzUH433cf5Qv');
   const [playlistLink, setPlaylistLink] = useState('');
   const [nummer, setNummer] = useState<Regel[] | null>(null);
-  const [playlist, setPlaylist] = useState<{ samenvatting: string; regels: Regel[] } | null>(null);
+  const [playlist, setPlaylist] = useState<{ samenvatting: string; nummers: Regel[][] } | null>(
+    null,
+  );
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
 
@@ -86,13 +88,15 @@ export default function ApiControle() {
     if (!id) return setFout('Dat is geen geldige Spotify-link van een playlist.');
     setBezig(true);
     try {
-      const data = await spotify<PlaylistItems>(`/playlists/${id}/items?limit=5`);
-      const eerste = data?.items?.map((i) => i.item ?? i.track).find((t) => t && !t.is_local);
+      const data = await spotify<PlaylistItems>(`/playlists/${id}/items?limit=10`);
+      const nummers = (data?.items ?? [])
+        .map((i) => i.item ?? i.track)
+        .filter((t): t is Track => !!t && !t.is_local);
       setPlaylist({
-        samenvatting: `${data?.total ?? 0} nummers in de playlist. Veldnaam per item: "${
+        samenvatting: `${data?.total ?? 0} nummers in de playlist (hieronder max. 10). Veldnaam per item: "${
           data?.items?.[0] ? (data.items[0].item ? 'item' : 'track') : '—'
         }".`,
-        regels: eerste ? controleer(eerste) : [],
+        nummers: nummers.map(controleer),
       });
     } catch (e) {
       const f = e as Error & { status?: number };
@@ -142,7 +146,12 @@ export default function ApiControle() {
             <p className="klein-tekst" style={{ margin: 0 }}>
               {playlist.samenvatting}
             </p>
-            <Resultaat regels={playlist.regels} />
+            {playlist.nummers.map((regels, i) => (
+              <div key={i} style={{ borderTop: '1px solid var(--rand)', paddingTop: 8 }}>
+                <strong className="klein-tekst">Nummer {i + 1}</strong>
+                <Resultaat regels={regels} />
+              </div>
+            ))}
           </>
         )}
       </div>
