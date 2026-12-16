@@ -29,6 +29,7 @@ import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen } from './Tijdlijn';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
 import { Confetti, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
+import { speel } from '../onderdelen/geluid';
 
 const LAATSTE = 'mikester.mee';
 
@@ -422,6 +423,12 @@ function Gastscherm({
   }, [staat.beurtNr, staat.fase]);
 
   const verseWinst = useVersWaar(!!staat.winnaar, true);
+  // Winnaar: tromgeroffel bij "En de winnaar is…", fanfare bij de naam.
+  useEffect(() => {
+    if (!verseWinst) return;
+    speel('tromgeroffel', 0.2);
+    speel('fanfare', 1.65);
+  }, [verseWinst]);
 
   if (!ik || !aanBeurt) return null;
 
@@ -474,6 +481,7 @@ function Gastscherm({
           munten: s.munten,
           kleur: spelerKleur(staat.spelers, s.id),
         }))}
+        geluidVoor={spelerId}
       />
 
       {winnaar ? (
@@ -578,7 +586,10 @@ function Gastscherm({
             <button
               type="button"
               className="knop groot buzzer"
-              onClick={() => vraag('buzz')}
+              onClick={() => {
+                speel('buzzer');
+                void vraag('buzz');
+              }}
               disabled={!!wacht && wacht.soort === 'buzz'}
             >
               Ik weet het!

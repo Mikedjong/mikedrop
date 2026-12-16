@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { kleurVar, SPELERKLEUREN, type Neon } from './kleuren';
+import { speel } from './geluid';
 
 /** Wil de gebruiker beweging? (Instelling "minder beweging" van de telefoon.) */
 export function beweging(): boolean {
@@ -144,7 +145,7 @@ export function useVersWaar(waarde: boolean, geladen: boolean): boolean {
 }
 
 type MuntSpeler = { id: string; naam: string; munten: number; kleur: Neon };
-type MuntMoment = { sleutel: number; naam: string; kleur: Neon; verschil: number };
+type MuntMoment = { sleutel: number; id: string; naam: string; kleur: Neon; verschil: number };
 
 /** Een gouden munt met een M erop. */
 export function MuntIcoon() {
@@ -166,7 +167,7 @@ let muntTeller = 0;
  * de munten van een speler veranderen. Alleen versiering: de stand en de
  * tekst onder het antwoord zeggen het ook.
  */
-export function MuntEffect({ spelers }: { spelers: MuntSpeler[] }) {
+export function MuntEffect({ spelers, geluidVoor }: { spelers: MuntSpeler[]; /** Alleen geluid bij deze speler (gast). */ geluidVoor?: string }) {
   const vorige = useRef<Map<string, number> | null>(null);
   const [momenten, setMomenten] = useState<MuntMoment[]>([]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -178,9 +179,12 @@ export function MuntEffect({ spelers }: { spelers: MuntSpeler[] }) {
     if (!oud) return;
     const nieuw = spelers
       .filter((s) => oud.has(s.id) && oud.get(s.id) !== s.munten)
-      .map((s) => ({ sleutel: ++muntTeller, naam: s.naam, kleur: s.kleur, verschil: s.munten - (oud.get(s.id) ?? 0) }));
+      .map((s) => ({ sleutel: ++muntTeller, id: s.id, naam: s.naam, kleur: s.kleur, verschil: s.munten - (oud.get(s.id) ?? 0) }));
     if (!nieuw.length) return;
     if (nieuw.some((m) => m.verschil > 0)) trillen(35);
+    const hoorbaar = geluidVoor ? nieuw.filter((m) => m.id === geluidVoor) : nieuw;
+    if (hoorbaar.some((m) => m.verschil > 0)) speel('munt');
+    else if (hoorbaar.length) speel('muntWeg');
     setMomenten((m) => [...m, ...nieuw]);
     const weg = new Set(nieuw.map((m) => m.sleutel));
     timers.current.push(setTimeout(() => setMomenten((m) => m.filter((x) => !weg.has(x.sleutel))), 2200));

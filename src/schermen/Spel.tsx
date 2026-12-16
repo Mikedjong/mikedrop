@@ -19,7 +19,7 @@ import {
   type Antwoord,
   type Toestand,
 } from '../spel/motor';
-import { leesInstellingen } from '../spel/spelOpslag';
+import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
 import { SpoilerTip } from '../onderdelen/SpoilerTip';
 import { useBevestig } from '../onderdelen/Bevestig';
 import { BeurtNaam, naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
@@ -33,6 +33,7 @@ import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
 import { gastSpelerId, type Gast } from '../online/protocol';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
 import { Confetti, Equalizer, metOvergang, MuntEffect, RollendJaar, trillen, useVersWaar } from '../onderdelen/Effecten';
+import { speel } from '../onderdelen/geluid';
 
 const MAX_NIEUWE_POGINGEN = 3;
 
@@ -55,7 +56,7 @@ export default function Spel() {
   const [melding, setMelding] = useState<string | null>(null);
   const [nieuweNaam, setNieuweNaam] = useState('');
   const [nieuwTeam, setNieuwTeam] = useState<string | null>(null);
-  const [instellingen] = useState(leesInstellingen);
+  const [instellingen, setInstellingen] = useState(leesInstellingen);
   const [mikeDrop, setMikeDrop] = useState(false);
   const online = useOnlineHost(t, instellingen);
   const onthullingRef = useRef<HTMLElement>(null);
@@ -85,6 +86,10 @@ export default function Spel() {
     pauzeer(apparaatRef.current).catch(() => {});
     setSpeelt(false);
   }, [winnaarInBeeld]);
+  // Doel gehaald: een akkoord na het "Goed!"-geluid.
+  useEffect(() => {
+    if (verseWinst) speel('doel', 0.8);
+  }, [verseWinst]);
   // Trillen zodra de naam van de winnaar verschijnt (na de opbouw).
   useEffect(() => {
     if (!naarWinnaar) return;
@@ -108,6 +113,9 @@ export default function Spel() {
     const voor = tRef.current;
     if (pasToe(voor, a) === voor) return false;
     zetActies([...nu, a]);
+    if (a.type === 'trek') speel('trek');
+    else if (a.type === 'joker') speel('joker');
+    else if (a.type === 'steel') speel('stelen');
     return true;
   }
 
@@ -230,6 +238,8 @@ export default function Spel() {
       if (!doeActie({ type: 'onthul', plek })) return;
       const u = tRef.current?.uitslag;
       if (u) trillen(u.goed ? 60 : [40, 60, 40]);
+      speel('omdraai');
+      if (u) speel(u.goed ? 'goed' : 'fout', 0.25);
     });
   }
 
@@ -287,6 +297,7 @@ export default function Spel() {
     if (!doeActie({ type: 'antwoord', uitkomst })) return;
     if (uitkomst === 'mikedrop') {
       trillen([80, 40, 80, 40, 200]);
+      speel('mikedrop');
       setMikeDrop(true);
       setTimeout(() => setMikeDrop(false), 2800);
     }
@@ -300,6 +311,9 @@ export default function Spel() {
 
   function bekijkWinnaar() {
     stopMuziek();
+    // Tromgeroffel bij "En de winnaar is…", fanfare zodra de naam verschijnt.
+    speel('tromgeroffel', 0.2);
+    speel('fanfare', 1.65);
     metOvergang(() => setNaarWinnaar(true));
     window.scrollTo(0, 0);
   }
@@ -709,6 +723,7 @@ export default function Spel() {
                 plek={plek}
                 bezet={stelPlekken}
                 bijKiezen={(p) => {
+                  speel('tik');
                   setPlek(p);
                   setFout(null);
                 }}
@@ -884,6 +899,18 @@ export default function Spel() {
         </details>
       )}
 
+        <label className="keuze">
+          <input
+            type="checkbox"
+            name="geluid"
+            checked={instellingen.geluidAan}
+            onChange={(e) => {
+              setInstellingen(wijzigInstellingen({ geluidAan: e.target.checked }));
+              if (e.target.checked) speel('munt');
+            }}
+          />
+          <span>Geluidseffecten</span>
+        </label>
         <div className="speelvoet klein-tekst">
           {apparaat ? <span>Speelt op: {apparaat.name}</span> : lijst === null ? <span>Spotify zoeken…</span> : null}
           <button type="button" className="link-knop" onClick={() => ga('/instellingen')}>

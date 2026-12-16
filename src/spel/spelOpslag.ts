@@ -10,6 +10,10 @@ export type Instellingen = {
   hintsUit: string[];
   /** Extra opties per hint, bijv. { puntjesTitel: { eersteLetter: true } }. */
   hintOpties: Record<string, Record<string, boolean>>;
+  /** Geluidseffecten (door de app zelf gemaakt). */
+  geluidAan: boolean;
+  /** 0 tot 1. */
+  geluidVolume: number;
 };
 
 const INSTELLINGEN = 'mikester.instellingen';
@@ -19,7 +23,14 @@ const TEAMS = 'mikester.teams';
 /** Bij teamspel kunnen er meer mensen meedoen dan bij individueel spel. */
 export const MAX_NAMEN = 16;
 
-const STANDAARD: Instellingen = { willekeurigStart: true, spoilertipGezien: false, hintsUit: [], hintOpties: {} };
+const STANDAARD: Instellingen = {
+  willekeurigStart: true,
+  spoilertipGezien: false,
+  hintsUit: [],
+  hintOpties: {},
+  geluidAan: true,
+  geluidVolume: 0.7,
+};
 
 function lees<T>(sleutel: string): T | null {
   try {

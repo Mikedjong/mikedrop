@@ -2470,3 +2470,94 @@ html:active-view-transition-type(backward)::view-transition-new(root) {
   min-inline-size: 0;
 }
 
+
+/* Volumeschuif (slider-gids): eigen spoor en knop, vulling via --slider-progress uit React. */
+.volumeregel {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.volumeregel output {
+  min-inline-size: 4ch;
+  font: 800 15px var(--kop);
+  text-align: end;
+  white-space: nowrap;
+}
+
+input[type='range'].volume {
+  --slider-track-size: 0.5rem;
+  --slider-thumb-size: 1.6rem;
+  --slider-track-color: var(--rand);
+  --slider-fill-color: var(--violet);
+  --slider-direction: to right;
+
+  &:dir(rtl) {
+    --slider-direction: to left;
+  }
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].volume::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress, 50%),
+    var(--slider-track-color) var(--slider-progress, 50%)
+  );
+}
+
+input[type='range'].volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--slider-fill-color);
+  box-shadow: 0 0 12px var(--slider-fill-color);
+}
+
+input[type='range'].volume::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: 999px;
+  background: var(--slider-track-color);
+}
+
+input[type='range'].volume::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-fill-color);
+}
+
+input[type='range'].volume::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--slider-fill-color);
+}
+
+input[type='range'].volume:focus-visible {
+  outline: 2px solid var(--tekst);
+  outline-offset: 4px;
+}
+
+/* Geluid aan/uit in het spelmenu. */
+.spelmenu .keuze {
+  padding-inline: 4px;
+}

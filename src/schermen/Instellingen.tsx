@@ -1,5 +1,6 @@
 // Instellingen: waar de muziek speelt en hoe nummers starten.
-import { useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
+import { speel } from '../onderdelen/geluid';
 import { isIngelogd } from '../spotify/auth';
 import { useApparaat } from '../spotify/useApparaat';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
@@ -20,6 +21,7 @@ export default function Instellingen() {
   const ingelogd = isIngelogd();
   const { lijst, apparaatId, kies, zoek, fout } = useApparaat();
   const [instellingen, setInstellingen] = useState(leesInstellingen);
+  const id = useId();
 
   function wijzig(w: Parameters<typeof wijzigInstellingen>[0]) {
     setInstellingen(wijzigInstellingen(w));
@@ -109,6 +111,58 @@ export default function Instellingen() {
             <span className="klein-tekst"> · herinnering dat Spotify de titel in je meldingenbalk toont</span>
           </span>
         </label>
+      </section>
+
+      <section className="kaart knoppen">
+        <h2 style={{ margin: 0 }}>Geluid</h2>
+        <label className="keuze">
+          <input
+            type="checkbox"
+            name="geluid"
+            checked={instellingen.geluidAan}
+            onChange={(e) => {
+              wijzig({ geluidAan: e.target.checked });
+              if (e.target.checked) speel('munt');
+            }}
+          />
+          <span>
+            Geluidseffecten
+            <span className="klein-tekst"> · bij kaarten, munten, jokers, Mike Drop en de winnaar</span>
+          </span>
+        </label>
+        {instellingen.geluidAan && (
+          <>
+            <div className="volumeregel">
+              <label htmlFor={`${id}-volume`}>Volume</label>
+              <input
+                id={`${id}-volume`}
+                className="volume"
+                type="range"
+                name="volume"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(instellingen.geluidVolume * 100)}
+                aria-valuetext={`${Math.round(instellingen.geluidVolume * 100)} procent`}
+                style={{ '--slider-progress': `${Math.round(instellingen.geluidVolume * 100)}%` } as CSSProperties}
+                onChange={(e) => wijzig({ geluidVolume: Number(e.target.value) / 100 })}
+                onPointerUp={() => speel('tik')}
+                onKeyUp={() => speel('tik')}
+              />
+              <output htmlFor={`${id}-volume`} aria-hidden="true">
+                {Math.round(instellingen.geluidVolume * 100)}%
+              </output>
+            </div>
+            <button type="button" className="knop secundair" onClick={() => speel('fanfare')}>
+              ♪ Geluid testen
+            </button>
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              Laat Spotify iets afspelen en tik op Geluid testen: de muziek moet gewoon doorspelen. Het geluid volgt het
+              volume van je telefoon{' '}
+              {/iPhone|iPad/.test(navigator.userAgent) ? 'en is stil als je iPhone op stil staat.' : '(mediavolume).'}
+            </p>
+          </>
+        )}
       </section>
 
       <section className="kaart knoppen">
