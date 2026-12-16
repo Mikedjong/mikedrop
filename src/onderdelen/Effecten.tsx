@@ -1,9 +1,9 @@
 // Kleine effecten voor de feestsfeer: equalizer, confetti, een rollend jaartal,
 // trillen en overgangen (View Transitions). Alles valt netjes terug: zonder
 // ondersteuning of met "minder beweging" blijft het scherm gewoon stil.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
-import { kleurVar, SPELERKLEUREN } from './kleuren';
+import { kleurVar, SPELERKLEUREN, type Neon } from './kleuren';
 
 /** Wil de gebruiker beweging? (Instelling "minder beweging" van de telefoon.) */
 export function beweging(): boolean {
@@ -26,11 +26,12 @@ export function metOvergang(update: () => void, type?: string) {
   }
   const doe = () => flushSync(update);
   try {
-    if (type && typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype) {
-      document.startViewTransition({ update: doe, types: [type] });
-    } else {
-      document.startViewTransition(doe);
-    }
+    const overgang =
+      type && typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype
+        ? document.startViewTransition({ update: doe, types: [type] })
+        : document.startViewTransition(doe);
+    // Snel achter elkaar tikken slaat de vorige overgang over: dat is geen fout.
+    overgang.ready.catch(() => {});
   } catch {
     update();
   }
@@ -57,18 +58,18 @@ export function Equalizer({ aan, kleuren }: { aan: boolean; kleuren: (typeof SPE
 }
 
 /** Confetti in alle neonkleuren. Valt één keer naar beneden; niets bij "minder beweging". */
-export function Confetti({ aantal = 48 }: { aantal?: number }) {
+export function Confetti({ aantal = 48, na = 0 }: { aantal?: number; /** Seconden wachten. */ na?: number }) {
   const stukken = useMemo(
     () =>
       Array.from({ length: aantal }, (_, i) => ({
         x: Math.random() * 100,
-        vertraging: Math.random() * 0.7,
+        vertraging: na + Math.random() * 0.7,
         duur: 1.8 + Math.random() * 1.6,
         draai: Math.round(Math.random() * 900 - 450),
         breed: 6 + Math.round(Math.random() * 6),
         kleur: SPELERKLEUREN[i % SPELERKLEUREN.length],
       })),
-    [aantal],
+    [aantal, na],
   );
   return (
     <div className="confetti" aria-hidden="true">
@@ -121,6 +122,90 @@ export function RollendJaar({ jaar }: { jaar: number }) {
       <span aria-hidden="true">{getoond}</span>
       <span className="visueel-verborgen">{jaar}</span>
     </>
+  );
+}
+
+/**
+ * Wordt `waarde` waar terwijl dit scherm open is (dus niet al bij het laden)?
+ * Voor de opbouw naar de winst: alleen bij een verse winst, niet na herladen.
+ */
+export function useVersWaar(waarde: boolean, geladen: boolean): boolean {
+  // Tijdens het renderen bijhouden (niet in een effect), anders flitst
+  // het eindscherm één beeld lang voordat de opbouw begint.
+  const basis = geladen ? waarde : null;
+  const [vorige, setVorige] = useState<boolean | null>(null);
+  const [vers, setVers] = useState(false);
+  if (basis !== vorige) {
+    setVorige(basis);
+    if (vorige === false && basis === true) setVers(true);
+    else if (!basis) setVers(false);
+  }
+  return vers;
+}
+
+type MuntSpeler = { id: string; naam: string; munten: number; kleur: Neon };
+type MuntMoment = { sleutel: number; naam: string; kleur: Neon; verschil: number };
+
+/** Een gouden munt met een M erop. */
+export function MuntIcoon() {
+  return (
+    <svg className="munt-icoon" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="20" cy="20" r="18" className="munt-rand" />
+      <circle cx="20" cy="20" r="13.5" className="munt-ring" />
+      <text x="20" y="26.5" textAnchor="middle" className="munt-letter">
+        M
+      </text>
+    </svg>
+  );
+}
+
+let muntTeller = 0;
+
+/**
+ * Laat een munt opspringen (munt verdiend) of wegvallen (munt kwijt) zodra
+ * de munten van een speler veranderen. Alleen versiering: de stand en de
+ * tekst onder het antwoord zeggen het ook.
+ */
+export function MuntEffect({ spelers }: { spelers: MuntSpeler[] }) {
+  const vorige = useRef<Map<string, number> | null>(null);
+  const [momenten, setMomenten] = useState<MuntMoment[]>([]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const sleutel = spelers.map((s) => `${s.id}:${s.munten}`).join(',');
+
+  useEffect(() => {
+    const oud = vorige.current;
+    vorige.current = new Map(spelers.map((s) => [s.id, s.munten]));
+    if (!oud) return;
+    const nieuw = spelers
+      .filter((s) => oud.has(s.id) && oud.get(s.id) !== s.munten)
+      .map((s) => ({ sleutel: ++muntTeller, naam: s.naam, kleur: s.kleur, verschil: s.munten - (oud.get(s.id) ?? 0) }));
+    if (!nieuw.length) return;
+    if (nieuw.some((m) => m.verschil > 0)) trillen(35);
+    setMomenten((m) => [...m, ...nieuw]);
+    const weg = new Set(nieuw.map((m) => m.sleutel));
+    timers.current.push(setTimeout(() => setMomenten((m) => m.filter((x) => !weg.has(x.sleutel))), 2200));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleutel]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  if (!momenten.length) return null;
+  return (
+    <div className="munt-effecten" aria-hidden="true">
+      {momenten.map((m, i) => (
+        <div
+          key={m.sleutel}
+          className={`munt-effect ${m.verschil > 0 ? 'erbij' : 'eraf'}`}
+          style={{ '--k': kleurVar(m.kleur), '--n': i } as CSSProperties}
+        >
+          <MuntIcoon />
+          <span className="munt-tekst">
+            {m.verschil > 0 ? '+' : '−'}
+            {Math.abs(m.verschil)} {Math.abs(m.verschil) === 1 ? 'munt' : 'munten'} · {m.naam}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

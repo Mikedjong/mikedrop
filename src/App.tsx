@@ -42,7 +42,7 @@ export default function App() {
     case 'privacy':
       return <Privacy />;
     case 'spelen':
-      return <Spelen />;
+      return <Spelen stap={route.stap} />;
     case 'spel':
       return <Spel />;
     case 'instellingen':

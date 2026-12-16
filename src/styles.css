@@ -1846,3 +1846,627 @@ html:active-view-transition-type(backward)::view-transition-new(root) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* ---------- Ronde 2: munten, winst, spelmenu, instellen in stappen ---------- */
+
+/* Munt verdiend of kwijt: de munt springt op en vliegt naar de stand, of valt weg. */
+.munt-effecten {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.munt-effect {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  translate: 0 calc(var(--n) * 70px - 8vh);
+  animation: munt-fade 2.1s ease-out both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &.erbij {
+      animation: munt-erbij 2.1s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+    }
+
+    &.eraf {
+      animation: munt-eraf 1.9s ease-in both;
+    }
+
+    &.erbij .munt-icoon {
+      animation: munt-draai 0.9s ease-out 2;
+    }
+  }
+}
+
+.munt-icoon {
+  inline-size: 96px;
+  block-size: 96px;
+  filter: drop-shadow(0 0 22px rgb(255 201 79 / 0.7));
+}
+
+.munt-rand {
+  fill: var(--goud);
+}
+
+.munt-ring {
+  fill: none;
+  stroke: rgb(13 11 26 / 0.35);
+  stroke-width: 2;
+}
+
+.munt-letter {
+  font: 800 17px var(--kop);
+  fill: rgb(13 11 26 / 0.7);
+}
+
+.eraf .munt-icoon {
+  filter: grayscale(0.7) brightness(0.8);
+}
+
+.munt-tekst {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--vlak);
+  border: 2px solid var(--k);
+  font: 800 16px var(--kop);
+  color: var(--tekst);
+  white-space: nowrap;
+}
+
+.eraf .munt-tekst {
+  border-color: var(--rood);
+}
+
+@keyframes munt-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes munt-erbij {
+  0% {
+    opacity: 0;
+    scale: 0.2;
+  }
+  18% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  28%,
+  65% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.35;
+    translate: 0 -42vh;
+  }
+}
+
+@keyframes munt-eraf {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  15%,
+  45% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 40vh;
+    rotate: 40deg;
+  }
+}
+
+@keyframes munt-draai {
+  to {
+    rotate: y 360deg;
+  }
+}
+
+/* Het doel is gehaald: eerst het antwoord, dan op een tik de winnaar. */
+.winst-aankondiging {
+  align-items: center;
+  text-align: center;
+  border: 2px solid var(--goud);
+  box-shadow: 0 0 40px rgb(255 201 79 / 0.25);
+
+  & .winnaar-beker {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: beker-wiebel 1.6s ease-in-out infinite;
+    }
+  }
+}
+
+.winst-titel {
+  margin: 0;
+  font: 800 24px/1.25 var(--kop);
+  text-wrap: balance;
+}
+
+@keyframes beker-wiebel {
+  0%,
+  100% {
+    rotate: -6deg;
+  }
+  50% {
+    rotate: 6deg;
+  }
+}
+
+/* Winnaarsscherm met opbouw: "En de winnaar is…", dan beker, naam, en de rest. */
+.winnaar-intro {
+  margin: 0;
+  font: 800 20px var(--kop);
+  color: var(--gedempt);
+}
+
+.winnaar.opbouw > * {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: opbouw-in 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+    animation-delay: 2.2s;
+  }
+}
+
+.winnaar.opbouw {
+  @media (prefers-reduced-motion: no-preference) {
+    & > .winnaar-intro {
+      animation:
+        opbouw-in 0.5s ease-out both,
+        intro-puls 0.5s 0.5s ease-in-out 2 alternate;
+    }
+
+    & > .winnaar-beker {
+      animation: beker-val 0.7s 1.1s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+    }
+
+    & > .paginatitel {
+      animation: naam-pop 0.7s 1.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    }
+
+    & > .confetti {
+      animation: none;
+    }
+
+    & > .eindstand,
+    & > h2 {
+      animation-delay: 2.6s;
+    }
+
+    & > .tijdlijn,
+    & > section,
+    & > div:has(.tijdlijnlijst) {
+      animation-delay: 2.9s;
+    }
+
+    & .tijdlijnlijst.stagger > li {
+      --stagger-tijd: 0.22s;
+      animation-delay: calc(3s + var(--sibling-index, 1) * var(--stagger-tijd));
+    }
+
+    & > .knop {
+      animation-delay: 3.6s;
+    }
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .winnaar.opbouw .tijdlijnlijst.stagger > li {
+    @media (prefers-reduced-motion: no-preference) {
+      animation-delay: calc(3s + sibling-index() * var(--stagger-tijd));
+    }
+  }
+}
+
+@keyframes opbouw-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@keyframes intro-puls {
+  to {
+    scale: 1.08;
+    color: var(--tekst);
+  }
+}
+
+@keyframes beker-val {
+  from {
+    opacity: 0;
+    translate: 0 -120px;
+    scale: 1.6;
+  }
+}
+
+@keyframes naam-pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+/* Spelmenu: knop rechtsboven, venster met de bijzaken. */
+.menuknop {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--rand);
+  border-radius: 999px;
+  background: var(--vlak);
+  color: var(--tekst);
+  font: 600 15px var(--tekstfont);
+  cursor: pointer;
+}
+
+.menuknop svg {
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.online-stip {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 8px;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 8px var(--lime);
+}
+
+.spelmenu {
+  inline-size: min(480px, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 48px);
+  padding: 18px;
+  border: 1px solid var(--rand);
+  border-radius: 22px;
+  background: var(--achtergrond);
+  color: var(--tekst);
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    translate: 0 24px;
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+
+      @media (prefers-reduced-motion: no-preference) {
+        translate: 0 24px;
+      }
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(13 11 26 / 0);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.25s;
+    transition-behavior: allow-discrete;
+  }
+
+  &[open]::backdrop {
+    background-color: rgb(13 11 26 / 0.8);
+
+    @starting-style {
+      background-color: rgb(13 11 26 / 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0.1s;
+  }
+}
+
+.spelmenu-kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spelmenu-kop h1 {
+  margin: 0;
+}
+
+.spelmenu .speelvoet {
+  margin-block-start: 0;
+}
+
+.ongedaanknop {
+  align-self: center;
+}
+
+/* ---- Spel instellen in stappen ---- */
+.modustegels {
+  display: grid;
+  gap: 12px;
+}
+
+.modustegel {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
+  min-block-size: 96px;
+  padding: 18px;
+  border: 2px solid color-mix(in oklab, var(--k) 55%, var(--rand));
+  border-radius: 20px;
+  background: var(--vlak);
+  color: var(--tekst);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.modustegel svg {
+  grid-row: span 2;
+  inline-size: 34px;
+  block-size: 34px;
+  fill: none;
+  stroke: var(--k);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.modustegel strong {
+  font: 800 19px var(--kop);
+  color: var(--k);
+}
+
+.modustegel:active {
+  scale: 0.98;
+}
+
+.modustegel:has(input:checked) {
+  border-color: var(--k);
+  background: color-mix(in oklab, var(--k) 16%, var(--vlak));
+  box-shadow: 0 0 26px color-mix(in oklab, var(--k) 35%, transparent);
+}
+
+.modustegel:has(input:focus-visible) {
+  outline: 3px solid var(--tekst);
+  outline-offset: 3px;
+}
+
+.verderkaart {
+  border: 2px solid var(--oranje);
+}
+
+.verderkaart .paneelkop {
+  margin: 0;
+}
+
+.stappenbalk {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stappenbalk li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--gedempt);
+  font-size: 13px;
+  text-align: center;
+}
+
+.stapnr {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--rand);
+  font: 800 14px var(--kop);
+}
+
+.stappenbalk li.klaar .stapnr {
+  border-color: var(--k);
+  color: var(--k);
+}
+
+.stappenbalk li[aria-current='step'] {
+  color: var(--tekst);
+  font-weight: 700;
+}
+
+.stappenbalk li[aria-current='step'] .stapnr {
+  border-color: var(--k);
+  background: var(--k);
+  color: var(--achtergrond);
+  box-shadow: 0 0 16px var(--k);
+}
+
+.stapkop {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font: 800 30px/1.15 var(--kop);
+  color: var(--stapkleur);
+  text-shadow: 0 0 24px color-mix(in oklab, var(--stapkleur) 50%, transparent);
+
+  &:focus {
+    outline: none;
+  }
+
+  & .klein-tekst {
+    font: 600 13px var(--tekstfont);
+    color: var(--gedempt);
+    text-shadow: none;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.stapuitleg {
+  margin: 6px 0 0;
+  color: var(--gedempt);
+  line-height: 1.5;
+}
+
+.opzet .setgroep {
+  margin: 0;
+  border: 1px solid var(--rand);
+  border-inline-start: 4px solid var(--stapkleur);
+}
+
+.telpil {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--stapkleur);
+  background: color-mix(in oklab, var(--stapkleur) 12%, transparent);
+  font-weight: 700;
+}
+
+.telpil svg {
+  inline-size: 18px;
+  block-size: 18px;
+  fill: none;
+  stroke: var(--stapkleur);
+  stroke-width: 2;
+}
+
+.spelerregel > .spelerstip {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--k);
+  box-shadow: 0 0 10px var(--k);
+}
+
+.teamregel {
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--teamkleur);
+  background: color-mix(in oklab, var(--teamkleur) 10%, var(--vlak));
+}
+
+.getalkaart {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'label stapper'
+    'na stapper';
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0;
+  border-inline-start: 4px solid var(--k);
+}
+
+.getalkaart label {
+  grid-area: label;
+  font-weight: 700;
+}
+
+.getal-na {
+  grid-area: na;
+  color: var(--k);
+  font-weight: 700;
+}
+
+.stapper {
+  grid-area: stapper;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stapper button {
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--k);
+  background: transparent;
+  color: var(--k);
+  font: 800 24px/1 var(--kop);
+  cursor: pointer;
+}
+
+.stapper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stapper button:not(:disabled):active {
+  background: color-mix(in oklab, var(--k) 25%, transparent);
+}
+
+.stapper input {
+  inline-size: 3ch;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--tekst);
+  font: 800 30px var(--kop);
+  font-size: max(30px, 1em);
+  text-align: center;
+}
+
+.stapvoet {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-inline: -4px;
+  padding: 12px 4px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--achtergrond) 30%);
+  text-align: center;
+}
+.speelkop > .klein-tekst {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+

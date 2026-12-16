@@ -12,19 +12,23 @@ export type Route =
   | { naam: 'set'; id: string }
   | { naam: 'pdf'; id: string }
   | { naam: 'privacy' }
-  | { naam: 'spelen' }
+  | { naam: 'spelen'; stap: number }
   | { naam: 'spel' }
   | { naam: 'instellingen' }
   | { naam: 'scan' }
   | { naam: 'installeren' }
   | { naam: 'mee'; code?: string };
 
-const VASTE_ROUTES = ['sets', 'privacy', 'spelen', 'spel', 'instellingen', 'scan', 'installeren'] as const;
+const VASTE_ROUTES = ['sets', 'privacy', 'spel', 'instellingen', 'scan', 'installeren'] as const;
 
 export function leesRoute(hash = location.hash): Route {
   const delen = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const vast = VASTE_ROUTES.find((r) => r === delen[0]);
   if (vast) return { naam: vast };
+  if (delen[0] === 'spelen') {
+    const stap = Number(delen[1]);
+    return { naam: 'spelen', stap: Number.isInteger(stap) && stap >= 0 && stap <= 4 ? stap : 0 };
+  }
   if (delen[0] === 'set' && delen[1]) return { naam: 'set', id: decodeURIComponent(delen[1]) };
   if (delen[0] === 'pdf' && delen[1]) return { naam: 'pdf', id: decodeURIComponent(delen[1]) };
   if (delen[0] === 'mee') return { naam: 'mee', code: delen[1] ? decodeURIComponent(delen[1]) : undefined };
@@ -48,9 +52,9 @@ export function useRoute(): Route {
   return route;
 }
 
-export function ga(pad: string, vervang = false) {
+export function ga(pad: string, vervang = false, richting?: 'forward' | 'backward') {
   const hash = pad === '/' ? '' : `#${pad}`;
-  volgendeRichting = pad === '/' ? 'backward' : 'forward';
+  volgendeRichting = richting ?? (pad === '/' ? 'backward' : 'forward');
   if (vervang) {
     history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
     window.dispatchEvent(new HashChangeEvent('hashchange'));

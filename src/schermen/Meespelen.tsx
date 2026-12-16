@@ -28,7 +28,7 @@ import Woordmerk from '../onderdelen/Woordmerk';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen } from './Tijdlijn';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
-import { Confetti, RollendJaar, Tel } from '../onderdelen/Effecten';
+import { Confetti, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
 
 const LAATSTE = 'mikester.mee';
 
@@ -421,6 +421,8 @@ function Gastscherm({
     setFout(null);
   }, [staat.beurtNr, staat.fase]);
 
+  const verseWinst = useVersWaar(!!staat.winnaar, true);
+
   if (!ik || !aanBeurt) return null;
 
   const wacht =
@@ -465,10 +467,23 @@ function Gastscherm({
       </p>
 
       <Stand staat={staat} />
+      <MuntEffect
+        spelers={staat.spelers.map((s) => ({
+          id: s.id,
+          naam: naamVan(s),
+          munten: s.munten,
+          kleur: spelerKleur(staat.spelers, s.id),
+        }))}
+      />
 
       {winnaar ? (
-        <section className="kaart knoppen winnaar" aria-labelledby={`${id}-winnaar`}>
-          <Confetti aantal={64} />
+        <section className={`kaart knoppen winnaar${verseWinst ? ' opbouw' : ''}`} aria-labelledby={`${id}-winnaar`}>
+          <Confetti aantal={64} na={verseWinst ? 1.6 : 0} />
+          {verseWinst && (
+            <p className="winnaar-intro" aria-hidden="true">
+              En de winnaar is…
+            </p>
+          )}
           <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
             <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />

@@ -1,5 +1,5 @@
 // Spelen: kies een modus, de sets waaruit getrokken wordt, en de spelers.
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { KaartSet } from '../data/model';
 import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { isIngelogd } from '../spotify/auth';
@@ -34,6 +34,7 @@ import { enterBevestigt } from '../onderdelen/toetsen';
 import { ga } from '../router';
 import { stopOnline } from '../online/useOnlineHost';
 import { setOmschrijving } from './Kaartsets';
+import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
 
 /** Checkbox voor een hele categorie: aan, uit of "deels" (indeterminate). */
 function CategorieVink({
@@ -110,9 +111,32 @@ function geschud<T>(lijst: T[]): T[] {
   return kopie;
 }
 
-export default function Spelen() {
+/** De vier stappen van "Zonder kaarten", elk met een eigen kleur. */
+const STAPPEN: { titel: string; uitleg: string; kleur: Neon }[] = [
+  { titel: 'Nummers', uitleg: 'Uit welke sets komen de nummers? Tik een hele categorie aan of losse sets.', kleur: 'violet' },
+  { titel: 'Spelvorm', uitleg: 'Speelt ieder voor zich, of in teams?', kleur: 'blauw' },
+  { titel: 'Spelers', uitleg: '', kleur: 'cyaan' },
+  { titel: 'Regels', uitleg: 'Wanneer win je, en wat mag er tijdens het spel?', kleur: 'goud' },
+];
+
+/** Grenzen van de getallen bij de regels. */
+const GRENS = { doelKaarten: [3, 30], doelMunten: [1, 30], startJokers: [0, 5] } as const;
+type Getal = keyof typeof GRENS;
+
+/** Hoeveel stappen er in deze sessie vooruit zijn gezet: dan kan "Terug" gewoon history.back(). */
+let stappenGezet = 0;
+
+const SetIcoon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <rect x="3" y="5" width="13" height="16" rx="2" />
+    <path d="M8 3h11a2 2 0 0 1 2 2v13" />
+  </svg>
+);
+
+export default function Spelen({ stap }: { stap: number }) {
   const bevestig = useBevestig();
   const formId = useId();
+  const kopRef = useRef<HTMLHeadingElement>(null);
   const [sets, setSets] = useState<KaartSet[] | null>(null);
   const [lopend, setLopend] = useState<Toestand | null>(null);
   const [gekozen, setGekozen] = useState<Set<string>>(new Set());
@@ -140,6 +164,12 @@ export default function Spelen() {
     });
   }, []);
 
+  // Nieuwe stap: focus naar de kop, zodat schermlezers horen waar je bent (forms: multi-page).
+  useEffect(() => {
+    if (stap === 0) stappenGezet = 0;
+    else kopRef.current?.focus({ preventScroll: true });
+  }, [stap]);
+
   const perCategorie = useMemo(() => {
     const groepen = new Map<string, KaartSet[]>();
     for (const s of sets ?? []) groepen.set(s.categorie, [...(groepen.get(s.categorie) ?? []), s]);
@@ -165,43 +195,83 @@ export default function Spelen() {
     requestAnimationFrame(() => foutRef.current?.scrollIntoView({ block: 'center' }));
   }
 
-  async function start(setIds: string[]) {
-    const spelers = namen.map((n) => ({ ...n, naam: n.naam.trim() })).filter((n) => n.naam);
+  const pad = (n: number) => (n === 0 ? '/spelen' : `/spelen/${n}`);
+
+  function naarStap(n: number) {
+    setFout(null);
+    stappenGezet++;
+    ga(pad(n));
+  }
+
+  function terug() {
+    setFout(null);
+    if (stappenGezet > 0) {
+      stappenGezet--;
+      history.back();
+    } else {
+      // Rechtstreeks geopend (bijv. na herladen): geen eerdere stap in de geschiedenis.
+      ga(pad(stap - 1), true, 'backward');
+    }
+  }
+
+  const metTeams = modus === 'teams';
+  const spelersMetNaam = () => namen.map((n) => ({ ...n, naam: n.naam.trim() })).filter((n) => n.naam);
+  const teamNamen = teams.map(teamnaam);
+
+  /** Controleert één stap. Geeft de foutmelding, of null als alles klopt. */
+  function controleer(n: number): string | null {
+    if (n === 1) return gekozen.size ? null : 'Kies eerst een of meer sets.';
+    if (n === 3) {
+      const spelers = spelersMetNaam();
+      if (spelers.length < MIN_SPELERS) return `Vul minstens ${MIN_SPELERS} namen in.`;
+      if (!metTeams && spelers.length > MAX_SPELERS) {
+        return `Individueel kunnen maximaal ${MAX_SPELERS} spelers meedoen. Speel in teams of haal namen weg.`;
+      }
+      const dubbel = spelers.find((s, i) => spelers.findIndex((t) => t.naam.toLowerCase() === s.naam.toLowerCase()) !== i);
+      if (dubbel) return `De naam "${dubbel.naam}" staat er twee keer in. Maak ze verschillend.`;
+      if (metTeams) {
+        const dubbelTeam = teamNamen.find((nm, i) => teamNamen.findIndex((m) => m.toLowerCase() === nm.toLowerCase()) !== i);
+        if (dubbelTeam) return `Twee teams heten "${dubbelTeam}". Maak de teamnamen verschillend.`;
+        const leden = teams.map((tm) => spelers.filter((s) => indeling[s.id] === tm.id));
+        const leeg = leden.findIndex((l) => l.length === 0);
+        if (leeg !== -1) return `Team ${teamNamen[leeg]} heeft nog geen spelers. Deel iemand in of haal het team weg.`;
+        const vol = leden.findIndex((l) => l.length > MAX_LEDEN);
+        if (vol !== -1) return `Team ${teamNamen[vol]} heeft meer dan ${MAX_LEDEN} spelers.`;
+      }
+    }
+    if (n === 4) {
+      const k = Number(getallen.doelKaarten);
+      const m = Number(getallen.doelMunten);
+      const j = Number(getallen.startJokers || 0);
+      if (!Number.isInteger(k) || k < 3 || k > 30) return 'Kies een doel tussen 3 en 30 kaarten.';
+      if (!Number.isInteger(m) || m < 1 || m > 30) return 'Kies een doel tussen 1 en 30 munten.';
+      if (!Number.isInteger(j) || j > 5) return 'Kies 0 tot 5 startjokers.';
+    }
+    return null;
+  }
+
+  async function start() {
+    // Eerst de eerdere stappen: klopt daar iets niet, dan terug naar die stap.
+    for (const n of [1, 3, 4]) {
+      const f = controleer(n);
+      if (!f) continue;
+      if (n !== stap) ga(pad(n), true, 'backward');
+      toonFout(f);
+      return;
+    }
+    const setIds = [...gekozen];
+    const spelers = spelersMetNaam();
     const sp = sets ? maakStapel(sets, setIds) : null;
-
-    const metTeams = modus === 'teams';
-
-    if (!setIds.length) return toonFout('Kies eerst een of meer sets.');
-    if (spelers.length < MIN_SPELERS) return toonFout(`Vul minstens ${MIN_SPELERS} namen in.`);
-    if (!metTeams && spelers.length > MAX_SPELERS) {
-      return toonFout(`Individueel kunnen maximaal ${MAX_SPELERS} spelers meedoen. Speel in teams of haal namen weg.`);
-    }
-    const dubbel = spelers.find((s, i) => spelers.findIndex((t) => t.naam.toLowerCase() === s.naam.toLowerCase()) !== i);
-    if (dubbel) return toonFout(`De naam "${dubbel.naam}" staat er twee keer in. Maak ze verschillend.`);
-    const teamNamen = teams.map(teamnaam);
     const teamLeden = teams.map((tm) => spelers.filter((s) => indeling[s.id] === tm.id));
-    if (metTeams) {
-      const dubbelTeam = teamNamen.find((n, i) => teamNamen.findIndex((m) => m.toLowerCase() === n.toLowerCase()) !== i);
-      if (dubbelTeam) return toonFout(`Twee teams heten "${dubbelTeam}". Maak de teamnamen verschillend.`);
-      const leeg = teamLeden.findIndex((l) => l.length === 0);
-      if (leeg !== -1) return toonFout(`Team ${teamNamen[leeg]} heeft nog geen spelers. Deel iemand in of haal het team weg.`);
-      const vol = teamLeden.findIndex((l) => l.length > MAX_LEDEN);
-      if (vol !== -1) return toonFout(`Team ${teamNamen[vol]} heeft meer dan ${MAX_LEDEN} spelers.`);
-    }
     const deelnemers = metTeams ? teams.length : spelers.length;
     const doelKaarten = Number(getallen.doelKaarten);
     const doelMunten = Number(getallen.doelMunten);
     const startJokers = Number(getallen.startJokers || 0);
-    if (!Number.isInteger(doelKaarten) || doelKaarten < 3 || doelKaarten > 30) {
-      return toonFout('Kies een doel tussen 3 en 30 kaarten.');
-    }
-    if (!Number.isInteger(doelMunten) || doelMunten < 1 || doelMunten > 30) {
-      return toonFout('Kies een doel tussen 1 en 30 munten.');
-    }
-    if (!Number.isInteger(startJokers) || startJokers > 5) return toonFout('Kies 0 tot 5 startjokers.');
     const startkaarten = sp && trekKaarten(sp.kaarten, [], deelnemers);
     if (!startkaarten || sp.kaarten.length < deelnemers * 3) {
-      return toonFout(`Er zitten te weinig nummers in deze sets voor zoveel ${metTeams ? 'teams' : 'spelers'}. Kies meer sets.`);
+      return toonFout(
+        `Er zitten te weinig nummers in deze sets voor zoveel ${metTeams ? 'teams' : 'spelers'}. Ga terug naar Nummers en kies meer sets.`,
+      );
     }
 
     if (lopend && !lopend.winnaar) {
@@ -238,7 +308,15 @@ export default function Spelen() {
     await bewaarSpelActies([actie]);
     // Een eventueel online vorig spel weghalen: de gasten horen bij dat spel.
     void stopOnline();
+    stappenGezet = 0;
     ga('/spel');
+  }
+
+  function volgende() {
+    const f = controleer(stap);
+    if (f) return toonFout(f);
+    if (stap < 4) naarStap(stap + 1);
+    else void start();
   }
 
   if (!isIngelogd()) {
@@ -288,71 +366,140 @@ export default function Spelen() {
     setIndeling(nieuw);
   }
 
+  /** −/+ bij een getal, binnen de grenzen. */
+  function pas(sleutel: Getal, stapje: number) {
+    setFout(null);
+    const [min, max] = GRENS[sleutel];
+    setGetallen((g) => {
+      const nu = Number(g[sleutel] || 0);
+      return { ...g, [sleutel]: String(Math.min(max, Math.max(min, nu + stapje))) };
+    });
+  }
+
   if (!sets) return <div className="laden">Laden…</div>;
 
+  // ---------- Stap 0: kies hoe je speelt ----------
+  if (stap === 0) {
+    return (
+      <main className="scherm">
+        <button type="button" className="terug" onClick={() => ga('/')}>
+          ← Start
+        </button>
+        <h1 className="paginatitel">Spelen</h1>
+
+        {lopend && !lopend.winnaar && (
+          <section className="kaart knoppen verderkaart">
+            <h2 className="paneelkop">Spel bezig</h2>
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              {lopend.spelers.map((s) => `${naamVan(s)} (${s.tijdlijn.length})`).join(' · ')}
+            </p>
+            <button type="button" className="knop groot" onClick={() => ga('/spel')}>
+              Verder spelen
+            </button>
+          </section>
+        )}
+
+        <nav className="modustegels" aria-label="Hoe spelen jullie?">
+          <button
+            type="button"
+            className="modustegel"
+            style={{ '--k': kleurVar('oranje') } as CSSProperties}
+            onClick={() => (sets.length ? naarStap(1) : ga('/sets'))}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+            <strong>{lopend && !lopend.winnaar ? 'Nieuw spel zonder kaarten' : 'Zonder kaarten'}</strong>
+            <span className="klein-tekst">De app trekt de nummers en houdt tijdlijnen, munten en jokers bij.</span>
+          </button>
+          <button
+            type="button"
+            className="modustegel"
+            style={{ '--k': kleurVar('cyaan') } as CSSProperties}
+            onClick={() => ga('/scan')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 7h3l2-3h6l2 3h3v12H4z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+            <strong>Met kaarten (QR)</strong>
+            <span className="klein-tekst">Scan geprinte kaarten. De stand houden jullie zelf bij.</span>
+          </button>
+        </nav>
+
+        {sets.length === 0 && (
+          <div className="melding info">
+            Je hebt nog geen kaartsets. Zonder kaarten spelen kan pas als je een set hebt gemaakt.
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  // ---------- Stap 1 tot 4: zonder kaarten ----------
+  const S = STAPPEN[stap - 1];
   const ingevuld = namen.filter((n) => n.naam.trim()).length;
-  const metTeams = modus === 'teams';
   const maxNamen = metTeams ? MAX_NAMEN : MAX_SPELERS;
-  const nr = (stap: number) => (metTeams || stap < 4 ? stap : stap - 1);
+  const uitleg =
+    stap === 3
+      ? metTeams
+        ? 'Geef de teams een naam en deel de spelers in. De teams zijn om de beurt; binnen een team wisselt wie de kaart legt.'
+        : 'In deze volgorde zijn jullie aan de beurt. Iedereen begint met één open kaart.'
+      : S.uitleg;
 
   return (
-    <main className="scherm">
-      <button type="button" className="terug" onClick={() => ga('/')}>
-        ← Start
+    <main className="scherm opzet" style={{ '--stapkleur': kleurVar(S.kleur) } as CSSProperties}>
+      <button type="button" className="terug" onClick={terug}>
+        ← {stap === 1 ? 'Spelen' : STAPPEN[stap - 2].titel}
       </button>
-      <h1 className="paginatitel">Spelen</h1>
 
-      {lopend && !lopend.winnaar && (
-        <section className="kaart knoppen">
-          <h2 style={{ margin: 0 }}>Spel bezig</h2>
-          <p className="klein-tekst" style={{ margin: 0 }}>
-            {lopend.spelers.map((s) => `${naamVan(s)} (${s.tijdlijn.length})`).join(' · ')}
-          </p>
-          <button type="button" className="knop" onClick={() => ga('/spel')}>
-            Verder spelen
-          </button>
-        </section>
-      )}
+      <nav aria-label="Voortgang">
+        <ol className="stappenbalk">
+          {STAPPEN.map((s, i) => (
+            <li
+              key={s.titel}
+              className={i + 1 < stap ? 'klaar' : undefined}
+              aria-current={i + 1 === stap ? 'step' : undefined}
+              style={{ '--k': kleurVar(s.kleur) } as CSSProperties}
+            >
+              <span className="stapnr" aria-hidden="true">
+                {i + 1 < stap ? '✓' : i + 1}
+              </span>
+              <span className="stapnaam">
+                {s.titel}
+                {i + 1 < stap && <span className="visueel-verborgen"> (klaar)</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
-      <section className="kaart knoppen">
-        <h2 style={{ margin: 0 }}>Met kaarten (QR)</h2>
-        <p className="klein-tekst" style={{ margin: 0 }}>
-          Scan de QR-code op een geprinte kaart en het nummer begint. De stand houden jullie bij met de kaarten
-          zelf.
-        </p>
-        <button type="button" className="knop" onClick={() => ga('/scan')}>
-          Kaarten scannen
-        </button>
-      </section>
-
-      {sets.length === 0 ? (
-        <div className="melding info">
-          Je hebt nog geen kaartsets.{' '}
-          <button type="button" className="link-knop" onClick={() => ga('/sets')}>
-            Maak eerst een set
-          </button>
+      <form
+        className="knoppen opzetformulier"
+        aria-labelledby={`${formId}-kop`}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          volgende();
+        }}
+      >
+        <div>
+          <h1 ref={kopRef} tabIndex={-1} id={`${formId}-kop`} className="stapkop">
+            <span className="klein-tekst">Stap {stap} van 4</span>
+            {S.titel}
+          </h1>
+          <p className="stapuitleg">{uitleg}</p>
         </div>
-      ) : (
-        <form
-          className="kaart knoppen"
-          aria-labelledby={`${formId}-kop`}
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            start([...gekozen]);
-          }}
-        >
-          <h2 id={`${formId}-kop`} style={{ margin: 0 }}>
-            Zonder kaarten
-          </h2>
 
-          <fieldset className="kale-groep knoppen">
-            <legend className="label">1. Welke nummers?</legend>
+        {stap === 1 && (
+          <>
             <button type="button" className="knop secundair klein" onClick={() => zet(sets.map((s) => s.id), true)}>
               Alles mixen
             </button>
             {perCategorie.map(([categorie, inCategorie]) => (
-              <fieldset key={categorie} className="kale-groep setgroep">
+              <fieldset key={categorie} className="kaart setgroep">
                 <legend className="visueel-verborgen">{categorie}</legend>
                 <CategorieVink
                   naam={categorie}
@@ -377,26 +524,30 @@ export default function Spelen() {
                 ))}
               </fieldset>
             ))}
-            <p className="klein-tekst" role="status" style={{ margin: 0 }}>
+            <p className="telpil" role="status">
+              <SetIcoon />
               {stapel && gekozen.size > 0
                 ? `${stapel.kaarten.length} nummers${stapel.dubbel ? ` · ${stapel.dubbel} dubbel overgeslagen` : ''}${
                     stapel.zonderJaar ? ` · ${stapel.zonderJaar} zonder jaartal overgeslagen` : ''
                   }`
-                : 'Nog geen sets gekozen.'}
+                : 'Nog geen sets gekozen'}
             </p>
-          </fieldset>
+          </>
+        )}
 
-          <fieldset className="kale-groep knoppen">
-            <legend className="label">2. Hoe spelen jullie?</legend>
+        {stap === 2 && (
+          <fieldset className="kale-groep modustegels">
+            <legend className="visueel-verborgen">Spelvorm</legend>
             {(
               [
-                ['individueel', 'Individueel', 'ieder een eigen tijdlijn, 2 tot 8 spelers'],
-                ['teams', 'Teams', `2 tot ${MAX_TEAMS} teams, elk team één tijdlijn; samen overleggen`],
+                ['individueel', 'Individueel', `Ieder een eigen tijdlijn, ${MIN_SPELERS} tot ${MAX_SPELERS} spelers.`, 'roze'],
+                ['teams', 'Teams', `${MIN_TEAMS} tot ${MAX_TEAMS} teams, elk één tijdlijn. Samen overleggen.`, 'cyaan'],
               ] as const
-            ).map(([waarde, naam, uitleg]) => (
-              <label key={waarde} className="keuze">
+            ).map(([waarde, naam, tekst, kleur]) => (
+              <label key={waarde} className="modustegel" style={{ '--k': kleurVar(kleur) } as CSSProperties}>
                 <input
                   type="radio"
+                  className="visueel-verborgen"
                   name="modus"
                   value={waarde}
                   checked={modus === waarde}
@@ -405,72 +556,77 @@ export default function Spelen() {
                     setModus(waarde);
                   }}
                 />
-                <span>
-                  {naam} <span className="klein-tekst">· {uitleg}</span>
-                </span>
+                {waarde === 'individueel' ? (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="8" cy="9" r="3" />
+                    <circle cx="16" cy="9" r="3" />
+                    <path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0" />
+                  </svg>
+                )}
+                <strong>{naam}</strong>
+                <span className="klein-tekst">{tekst}</span>
               </label>
             ))}
           </fieldset>
+        )}
 
-          {metTeams && (
-            <fieldset className="kale-groep knoppen">
-              <legend className="label">
-                3. Teams ({teams.length} van max. {MAX_TEAMS})
-              </legend>
-              <p className="klein-tekst" style={{ margin: 0 }}>
-                In deze volgorde zijn de teams aan de beurt. Binnen een team wisselt elke beurt wie de kaart legt.
-              </p>
-              {teams.map((tm, i) => (
-                <div key={tm.id} className="spelerregel">
-                  <TeamIcoon kleur={tm.kleur} />
-                  <label className="visueel-verborgen" htmlFor={`${formId}-${tm.id}`}>
-                    Naam team {i + 1} ({TEAMSTIJL[tm.kleur].naam}, {TEAMSTIJL[tm.kleur].vorm})
-                  </label>
-                  <input
-                    id={`${formId}-${tm.id}`}
-                    name="team"
-                    type="text"
-                    value={tm.naam}
-                    placeholder={`Team ${TEAMSTIJL[tm.kleur].naam}`}
-                    maxLength={16}
-                    autoComplete="off"
-                    autoCapitalize="words"
-                    enterKeyHint="next"
-                    onChange={(e) => {
-                      setFout(null);
-                      setTeams((lijst) => lijst.map((x) => (x.id === tm.id ? { ...x, naam: e.target.value } : x)));
-                    }}
-                    onKeyDown={enterBevestigt}
-                  />
-                  {teams.length > MIN_TEAMS && (
-                    <button
-                      type="button"
-                      className="knop secundair klein ikoonknop"
-                      aria-label={`Team ${teamnaam(tm)} weghalen`}
-                      onClick={() => verwijderTeam(tm.id)}
-                    >
-                      <span aria-hidden="true">✕</span>
-                    </button>
-                  )}
-                </div>
-              ))}
-              {teams.length < MAX_TEAMS && (
-                <button type="button" className="knop secundair klein" onClick={voegTeamToe}>
-                  + Team
-                </button>
-              )}
-            </fieldset>
-          )}
-
+        {stap === 3 && metTeams && (
           <fieldset className="kale-groep knoppen">
             <legend className="label">
-              {metTeams ? '4. Spelers indelen' : '3. Spelers'} ({ingevuld} van max. {maxNamen})
+              Teams ({teams.length} van max. {MAX_TEAMS})
             </legend>
-            <p className="klein-tekst" style={{ margin: 0 }}>
-              {metTeams
-                ? 'Tik bij elke speler zijn team aan, of verdeel willekeurig.'
-                : 'In deze volgorde zijn jullie aan de beurt. Iedereen begint met één open kaart.'}
-            </p>
+            {teams.map((tm, i) => (
+              <div key={tm.id} className={`spelerregel teamregel team-${tm.kleur}`}>
+                <TeamIcoon kleur={tm.kleur} />
+                <label className="visueel-verborgen" htmlFor={`${formId}-${tm.id}`}>
+                  Naam team {i + 1} ({TEAMSTIJL[tm.kleur].naam}, {TEAMSTIJL[tm.kleur].vorm})
+                </label>
+                <input
+                  id={`${formId}-${tm.id}`}
+                  name="team"
+                  type="text"
+                  value={tm.naam}
+                  placeholder={`Team ${TEAMSTIJL[tm.kleur].naam}`}
+                  maxLength={16}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  onChange={(e) => {
+                    setFout(null);
+                    setTeams((lijst) => lijst.map((x) => (x.id === tm.id ? { ...x, naam: e.target.value } : x)));
+                  }}
+                  onKeyDown={enterBevestigt}
+                />
+                {teams.length > MIN_TEAMS && (
+                  <button
+                    type="button"
+                    className="knop secundair klein ikoonknop"
+                    aria-label={`Team ${teamnaam(tm)} weghalen`}
+                    onClick={() => verwijderTeam(tm.id)}
+                  >
+                    <span aria-hidden="true">✕</span>
+                  </button>
+                )}
+              </div>
+            ))}
+            {teams.length < MAX_TEAMS && (
+              <button type="button" className="knop secundair klein" onClick={voegTeamToe}>
+                + Team
+              </button>
+            )}
+          </fieldset>
+        )}
+
+        {stap === 3 && (
+          <fieldset className="kale-groep knoppen">
+            <legend className="label">
+              {metTeams ? 'Spelers indelen' : 'Spelers'} ({ingevuld} van max. {maxNamen})
+            </legend>
             {metTeams && (
               <button type="button" className="knop secundair klein" onClick={verdeel}>
                 Willekeurig verdelen
@@ -479,6 +635,13 @@ export default function Spelen() {
             {namen.map((n, i) => (
               <div key={n.id} className={metTeams ? 'spelerblok' : undefined}>
                 <div className="spelerregel">
+                  {!metTeams && (
+                    <span
+                      className="spelerstip"
+                      aria-hidden="true"
+                      style={{ '--k': kleurVar(SPELERKLEUREN[i % SPELERKLEUREN.length]) } as CSSProperties}
+                    />
+                  )}
                   <label className="visueel-verborgen" htmlFor={`${formId}-${n.id}`}>
                     Naam speler {i + 1}
                   </label>
@@ -539,66 +702,101 @@ export default function Spelen() {
               </button>
             )}
           </fieldset>
+        )}
 
-          <fieldset className="kale-groep knoppen">
-            <legend className="label">{nr(5)}. Spelregels</legend>
+        {stap === 4 && (
+          <>
             {(
               [
-                ['doelKaarten', 'Winnen met … kaarten in je tijdlijn'],
-                ['doelMunten', 'Of winnen met … munten'],
-                ['startJokers', 'Jokers per speler bij de start'],
+                ['doelKaarten', 'Winnen met', 'kaarten in je tijdlijn', 'roze'],
+                ['doelMunten', 'Of winnen met', 'munten', 'goud'],
+                ['startJokers', 'Iedereen begint met', metTeams ? 'jokers per team' : 'jokers', 'cyaan'],
               ] as const
-            ).map(([sleutel, tekst]) => (
-              <div key={sleutel} className="getalregel">
-                <label htmlFor={`${formId}-${sleutel}`}>{tekst}</label>
-                <input
-                  id={`${formId}-${sleutel}`}
-                  name={sleutel}
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={2}
-                  autoComplete="off"
-                  value={getallen[sleutel]}
-                  onChange={(e) => {
-                    setFout(null);
-                    setGetallen((g) => ({ ...g, [sleutel]: e.target.value.replace(/\D/g, '') }));
-                  }}
-                  enterKeyHint="done"
-                />
+            ).map(([sleutel, voor, na, kleur]) => (
+              <div key={sleutel} className="kaart getalkaart" style={{ '--k': kleurVar(kleur) } as CSSProperties}>
+                <label htmlFor={`${formId}-${sleutel}`}>
+                  {voor} <span className="visueel-verborgen">… {na}</span>
+                </label>
+                <div className="stapper">
+                  <button
+                    type="button"
+                    onClick={() => pas(sleutel, -1)}
+                    aria-label={`${voor} ${na}: één minder`}
+                    disabled={Number(getallen[sleutel] || 0) <= GRENS[sleutel][0]}
+                  >
+                    −
+                  </button>
+                  <input
+                    id={`${formId}-${sleutel}`}
+                    name={sleutel}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={2}
+                    autoComplete="off"
+                    value={getallen[sleutel]}
+                    onChange={(e) => {
+                      setFout(null);
+                      setGetallen((g) => ({ ...g, [sleutel]: e.target.value.replace(/\D/g, '') }));
+                    }}
+                    enterKeyHint="done"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => pas(sleutel, 1)}
+                    aria-label={`${voor} ${na}: één meer`}
+                    disabled={Number(getallen[sleutel] || 0) >= GRENS[sleutel][1]}
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="getal-na" aria-hidden="true">
+                  {na}
+                </span>
               </div>
             ))}
-            {(
-              [
-                ['openRonde', 'Open ronde', 'weet de speler artiest en titel niet, dan mogen de anderen raden'],
-                ['stelen', 'Mikester! (stelen)', 'met een munt een plek in de tijdlijn van een ander aanwijzen'],
-                ['mikeDrop', 'Mike Drop', 'exact jaar + artiest + titel geeft een joker'],
-                ['meerdereJokers', 'Meerdere jokers per beurt', 'anders maximaal één hint per beurt'],
-              ] as const satisfies readonly (readonly [keyof SpelInstellingen, string, string])[]
-            ).map(([sleutel, naam, uitleg]) => (
-              <label key={sleutel} className="keuze">
-                <input
-                  type="checkbox"
-                  name={sleutel}
-                  checked={regels[sleutel]}
-                  onChange={(e) => setRegels((r) => ({ ...r, [sleutel]: e.target.checked }))}
-                />
-                <span>
-                  {naam}
-                  <span className="klein-tekst"> · {uitleg}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+            <fieldset className="kaart kale-groep">
+              <legend className="label">Wat mag er?</legend>
+              {(
+                [
+                  ['openRonde', 'Open ronde', 'weet de speler artiest en titel niet, dan mogen de anderen raden'],
+                  ['stelen', 'Mikester! (stelen)', 'met een munt een plek in de tijdlijn van een ander aanwijzen'],
+                  ['mikeDrop', 'Mike Drop', 'exact jaar + artiest + titel geeft een joker'],
+                  ['meerdereJokers', 'Meerdere jokers per beurt', 'anders maximaal één hint per beurt'],
+                ] as const satisfies readonly (readonly [keyof SpelInstellingen, string, string])[]
+              ).map(([sleutel, naam, tekst]) => (
+                <label key={sleutel} className="keuze">
+                  <input
+                    type="checkbox"
+                    name={sleutel}
+                    checked={regels[sleutel]}
+                    onChange={(e) => setRegels((r) => ({ ...r, [sleutel]: e.target.checked }))}
+                  />
+                  <span>
+                    {naam}
+                    <span className="klein-tekst"> · {tekst}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
 
-          <div role="alert" ref={foutRef}>
-            {fout && <div className="melding fout">{fout}</div>}
-          </div>
-          <button type="submit" className="knop">
-            Start spel
+        <div role="alert" ref={foutRef}>
+          {fout && <div className="melding fout">{fout}</div>}
+        </div>
+
+        <div className="stapvoet">
+          {stap === 4 && (
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              {stapel?.kaarten.length ?? 0} nummers · {metTeams ? `${teams.length} teams` : `${ingevuld} spelers`}
+            </p>
+          )}
+          <button type="submit" className="knop groot">
+            {stap < 4 ? `Volgende: ${STAPPEN[stap].titel}` : 'Start spel'}
           </button>
-        </form>
-      )}
+        </div>
+      </form>
     </main>
   );
 }
