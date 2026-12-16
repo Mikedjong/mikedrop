@@ -32,8 +32,8 @@ jobs:
           VITE_SPOTIFY_CLIENT_ID: dcf161332471452397f405bf8aa17108
           # Firebase (meespelen op eigen telefoon). Ook geen geheimen: de beveiliging zit in
           # database.rules.json. Leeg = meespelen op eigen telefoon staat uit. Zie docs/firebase-instellen.md.
-          VITE_FIREBASE_API_KEY: ''
-          VITE_FIREBASE_DATABASE_URL: ''
+          VITE_FIREBASE_API_KEY: AIzaSyDx6NeHg--CEP00uGZ2ETVppQJSHXHfLNE
+          VITE_FIREBASE_DATABASE_URL: https://mike-drop-912e6-default-rtdb.europe-west1.firebasedatabase.app
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
