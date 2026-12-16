@@ -1,7 +1,20 @@
 // De tijdlijn van een speler: open kaarten op jaartal. Bij het spelen staan er
 // keuzerondjes tussen de kaarten om de plek te kiezen.
-import { Fragment, useId } from 'react';
+import { Fragment, useId, type CSSProperties } from 'react';
 import type { KaartInfo, Uitslag } from '../spel/motor';
+import { decenniumKleur, kleurVar } from '../onderdelen/kleuren';
+import { overgangNaam } from '../onderdelen/Effecten';
+
+/** Kaarten krijgen de kleur van hun decennium (pas na het onthullen in beeld). */
+const kaartStijl = (k: KaartInfo, overgang?: boolean, index?: number): CSSProperties =>
+  ({
+    '--jaarkleur': kleurVar(decenniumKleur(k.jaar)),
+    ...(overgang ? { viewTransitionName: overgangNaam(k.sleutel) } : {}),
+    ...(index !== undefined && !SIBLING_INDEX ? { '--sibling-index': index + 1 } : {}),
+  }) as CSSProperties;
+
+/** Kan de browser zelf tellen (sibling-index)? Anders zet de app de index. */
+const SIBLING_INDEX = typeof CSS !== 'undefined' && CSS.supports('animation-delay: calc(sibling-index() * 0.1s)');
 
 function KaartInhoud({ k, label }: { k: KaartInfo; label?: string }) {
   return (
@@ -32,6 +45,7 @@ export function TijdlijnKiezen({
   bijKiezen,
   legend,
   bezet,
+  overgang,
 }: {
   tijdlijn: KaartInfo[];
   plek: number | null;
@@ -39,6 +53,8 @@ export function TijdlijnKiezen({
   legend: string;
   /** Plekken die al gekozen zijn (door de speler of een steler), met wie. */
   bezet?: Map<number, string>;
+  /** Kaarten laten meebewegen bij het onthullen (alleen de tijdlijn van wie aan de beurt is). */
+  overgang?: boolean;
 }) {
   const naam = useId();
   return (
@@ -67,7 +83,7 @@ export function TijdlijnKiezen({
               )}
             </label>
             {p < tijdlijn.length && (
-              <div className="tijdlijnkaart">
+              <div className="tijdlijnkaart" style={kaartStijl(tijdlijn[p], overgang)}>
                 <KaartInhoud k={tijdlijn[p]} />
               </div>
             )}
@@ -84,11 +100,15 @@ export function TijdlijnUitslag({
   kaart,
   uitslag,
   titel,
+  overgang,
+  stagger,
 }: {
   tijdlijn: KaartInfo[];
   kaart: KaartInfo;
   uitslag: Uitslag;
   titel: string;
+  overgang?: boolean;
+  stagger?: boolean;
 }) {
   const items = uitslag.goed
     ? tijdlijn.map((k) => ({ k, soort: k.sleutel === kaart.sleutel ? ('nieuw' as const) : null }))
@@ -97,20 +117,25 @@ export function TijdlijnUitslag({
         { k: kaart, soort: 'mis' as const },
         ...tijdlijn.slice(uitslag.juistePlek).map((k) => ({ k, soort: null })),
       ];
-  return <TijdlijnLijst titel={titel} items={items} />;
+  return <TijdlijnLijst titel={titel} items={items} overgang={overgang} stagger={stagger} />;
 }
 
 /** Alleen kijken. */
-export function TijdlijnTonen({ tijdlijn, titel }: { tijdlijn: KaartInfo[]; titel: string }) {
-  return <TijdlijnLijst titel={titel} items={tijdlijn.map((k) => ({ k, soort: null }))} />;
+export function TijdlijnTonen({ tijdlijn, titel, stagger }: { tijdlijn: KaartInfo[]; titel: string; stagger?: boolean }) {
+  return <TijdlijnLijst titel={titel} items={tijdlijn.map((k) => ({ k, soort: null }))} stagger={stagger} />;
 }
 
 function TijdlijnLijst({
   titel,
   items,
+  overgang,
+  stagger,
 }: {
   titel: string;
   items: { k: KaartInfo; soort: 'nieuw' | 'mis' | null }[];
+  overgang?: boolean;
+  /** Kaart voor kaart laten verschijnen (winnaar). */
+  stagger?: boolean;
 }) {
   const kopId = useId();
   return (
@@ -119,9 +144,13 @@ function TijdlijnLijst({
         {titel}
       </h2>
       {/* role="list": Safari laat de lijst-betekenis vallen bij list-style: none. */}
-      <ol className="tijdlijnlijst" role="list" aria-labelledby={kopId}>
-        {items.map(({ k, soort }) => (
-          <li key={k.sleutel + (soort ?? '')} className={`tijdlijnkaart ${soort ?? ''}`}>
+      <ol className={`tijdlijnlijst${stagger ? ' stagger' : ''}`} role="list" aria-labelledby={kopId}>
+        {items.map(({ k, soort }, i) => (
+          <li
+            key={k.sleutel + (soort ?? '')}
+            className={`tijdlijnkaart ${soort ?? ''}`}
+            style={kaartStijl(k, overgang, stagger ? i : undefined)}
+          >
             <KaartInhoud k={k} label={soort === 'nieuw' ? 'nieuw' : soort === 'mis' ? 'hoorde hier' : undefined} />
           </li>
         ))}

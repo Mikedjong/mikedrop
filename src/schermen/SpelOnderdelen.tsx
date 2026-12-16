@@ -1,10 +1,12 @@
 // Onderdelen van het speelscherm voor munten, jokers, stelen en de open ronde.
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type CSSProperties } from 'react';
 import type { Antwoord, KaartInfo, Toestand } from '../spel/motor';
 import { HINTS, zoekHint } from '../spel/hints';
 import type { Instellingen } from '../spel/spelOpslag';
 import { naamVan, SpelerNaam } from '../onderdelen/Team';
 import { TijdlijnKiezen } from './Tijdlijn';
+import { kleurVar, spelerKleur } from '../onderdelen/kleuren';
+import { Tel } from '../onderdelen/Effecten';
 
 const meervoud = (n: number, een: string, veel: string) => `${n} ${n === 1 ? een : veel}`;
 
@@ -29,14 +31,26 @@ export function Stand({ t }: { t: Toestand }) {
         {t.spelers.map((s, i) => {
           const aanBeurt = i === t.beurt && !t.winnaar;
           return (
-            <tr key={s.id} className={aanBeurt ? 'aan-beurt' : undefined}>
+            <tr
+              key={s.id}
+              className={aanBeurt ? 'aan-beurt' : undefined}
+              style={{ '--rijkleur': kleurVar(spelerKleur(t.spelers, s.id)) } as CSSProperties}
+            >
               <th scope="row">
                 <SpelerNaam s={s} />
                 {aanBeurt && <span className="visueel-verborgen"> (aan de beurt)</span>}
               </th>
-              <td className="getal-kaarten">{s.tijdlijn.length}</td>
-              <td className="getal-munten">{s.munten}</td>
-              {metJokers && <td className="getal-jokers">{s.jokers}</td>}
+              <td className="getal-kaarten">
+                <Tel n={s.tijdlijn.length} />
+              </td>
+              <td className="getal-munten">
+                <Tel n={s.munten} />
+              </td>
+              {metJokers && (
+                <td className="getal-jokers">
+                  <Tel n={s.jokers} />
+                </td>
+              )}
             </tr>
           );
         })}
@@ -283,7 +297,7 @@ export function Munten({
           Wist {naamVan(aanBeurt)} artiest én titel?
         </h2>
         <div className="rij">
-          <button type="button" className="knop" onClick={() => bijAntwoord('goed')}>
+          <button type="button" className="knop goedknop" onClick={() => bijAntwoord('goed')}>
             Ja, +1 munt
           </button>
           <button type="button" className="knop secundair" onClick={() => bijAntwoord('fout')}>
@@ -355,7 +369,7 @@ export function Munten({
               </fieldset>
               <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
               <div className="rij">
-                <button type="button" className="knop" onClick={() => kies(true)}>
+                <button type="button" className="knop goedknop" onClick={() => kies(true)}>
                   Goed
                 </button>
                 <button type="button" className="knop secundair" onClick={() => kies(false)}>

@@ -1,7 +1,7 @@
 // Het speelscherm (zonder kaarten), met spelers en tijdlijnen.
 // Vóór het onthullen staat er niets over het nummer in de pagina: geen titel,
 // artiest, jaar of hoes, ook niet verborgen.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { alleSets, bewaarSpelActies, leesSpelActies } from '../data/opslag';
 import { SpotifyFout } from '../spotify/api';
 import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
@@ -31,6 +31,8 @@ import { HintsTonen, JokerKiezen, Munten, Stand, Stelen, StelUitslag } from './S
 import { OnlinePaneel, Verzoeken } from './OnlineHost';
 import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
 import { gastSpelerId, type Gast } from '../online/protocol';
+import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
+import { Confetti, Equalizer, metOvergang, RollendJaar, trillen } from '../onderdelen/Effecten';
 
 const MAX_NIEUWE_POGINGEN = 3;
 
@@ -191,7 +193,12 @@ export default function Spel() {
     }
     setFout(null);
     setMelding(null);
-    doeActie({ type: 'onthul', plek });
+    // De kaarten in de tijdlijn schuiven op hun plek (View Transition, als de browser het kent).
+    metOvergang(() => {
+      if (!doeActie({ type: 'onthul', plek })) return;
+      const u = tRef.current?.uitslag;
+      if (u) trillen(u.goed ? 60 : [40, 60, 40]);
+    });
   }
 
   const pauzeHervat = () =>
@@ -247,6 +254,7 @@ export default function Spel() {
   function antwoord(uitkomst: Antwoord) {
     if (!doeActie({ type: 'antwoord', uitkomst })) return;
     if (uitkomst === 'mikedrop') {
+      trillen([80, 40, 80, 40, 200]);
       setMikeDrop(true);
       setTimeout(() => setMikeDrop(false), 2800);
     }
@@ -368,7 +376,7 @@ export default function Spel() {
   );
 
   return (
-    <main className="scherm speelscherm">
+    <main className="scherm speelscherm" style={{ '--spelerkleur': kleurVar(spelerKleur(t.spelers, (winnaar || aanBeurt).id)) } as CSSProperties}>
       <div className="speelkop">
         <button type="button" className="terug" onClick={stoppen}>
           ← Stoppen
@@ -398,17 +406,26 @@ export default function Spel() {
       {!winnaar && <Verzoeken t={t} online={online} hostPlek={plek} doe={doeVerzoek} />}
       <div role="status" className="mikedrop-plek">
         {mikeDrop && (
-          <p className="mikedrop" onClick={() => setMikeDrop(false)}>
-            MIKE DROP!
-          </p>
+          <>
+            <Confetti />
+            <p className="mikedrop" onClick={() => setMikeDrop(false)}>
+              <svg className="mikedrop-microfoon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              MIKE DROP!
+            </p>
+          </>
         )}
       </div>
 
       {winnaar ? (
         <section className="kaart knoppen winnaar" aria-labelledby={`${id}-winnaar`}>
-          <p className="winnaar-beker" aria-hidden="true">
-            🏆
-          </p>
+          <Confetti aantal={64} />
+          <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+            <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+          </svg>
           <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
             <SpelerNaam s={winnaar} /> wint!
           </h1>
@@ -436,11 +453,12 @@ export default function Spel() {
               kaart={t.kaart}
               uitslag={t.uitslag}
               titel={`Tijdlijn van ${naamVan(winnaar)}`}
+              stagger
             />
           ) : (
-            <TijdlijnTonen tijdlijn={winnaar.tijdlijn} titel={`Tijdlijn van ${naamVan(winnaar)}`} />
+            <TijdlijnTonen tijdlijn={winnaar.tijdlijn} titel={`Tijdlijn van ${naamVan(winnaar)}`} stagger />
           )}
-          <button type="button" className="knop" onClick={() => ga('/spelen')}>
+          <button type="button" className="knop groot" onClick={() => ga('/spelen')}>
             Nieuw spel
           </button>
         </section>
@@ -459,11 +477,11 @@ export default function Spel() {
         </section>
       ) : t.fase === 'trekken' ? (
         <div className="speelmidden">
-          <h1 className="beurtkop">
+          <h1 className="beurtkop" key={aanBeurt.id}>
             <span className="klein-tekst">Aan de beurt</span>
             <BeurtNaam s={aanBeurt} />
           </h1>
-          <div className="kaartrug" aria-hidden="true">
+          <div className="kaartrug" key={t.gespeeld.length} aria-hidden="true">
             ?
           </div>
           <button type="button" className="knop groot" onClick={trekEerste} disabled={bezig || !apparaatId}>
@@ -473,15 +491,17 @@ export default function Spel() {
         </div>
       ) : (
         <>
-          <h1 className="beurtkop">
+          <h1 className="beurtkop" key={aanBeurt.id}>
             <span className="klein-tekst">Aan de beurt</span>
             <BeurtNaam s={aanBeurt} />
           </h1>
 
           {t.fase === 'onthuld' && kaart && t.uitslag ? (
             <>
+              <div className="onthul-podium">
               <section
                 className="onthulling"
+                style={{ '--jaarkleur': kleurVar(decenniumKleur(kaart.jaar)) } as CSSProperties}
                 ref={onthullingRef}
                 tabIndex={-1}
                 aria-labelledby={`${id}-uitslag ${id}-jaar ${id}-titel ${id}-artiest`}
@@ -494,7 +514,7 @@ export default function Spel() {
                   <img className="hoes" src={huidig.kaart.hoesUrl} alt="" width={120} height={120} decoding="async" />
                 )}
                 <p className="onthul-jaar" id={`${id}-jaar`}>
-                  {kaart.jaar}
+                  <RollendJaar jaar={kaart.jaar} />
                 </p>
                 <p className="onthul-titel" id={`${id}-titel`}>
                   {kaart.titel}
@@ -508,6 +528,7 @@ export default function Spel() {
                   </p>
                 )}
               </section>
+              </div>
               <Munten
                 t={t}
                 bijAntwoord={antwoord}
@@ -529,6 +550,7 @@ export default function Spel() {
                 kaart={kaart}
                 uitslag={t.uitslag}
                 titel={`Tijdlijn van ${naamVan(aanBeurt)}`}
+                overgang
               />
               {steler && (
                 <TijdlijnUitslag
@@ -541,7 +563,8 @@ export default function Spel() {
             </>
           ) : (
             <>
-              <div className="speelmidden">
+              <div className="speelmidden speelzone">
+                <Equalizer aan={speelt} kleuren={['violet', 'blauw', 'cyaan', 'lime', 'goud']} />
                 <button
                   type="button"
                   className="speelknop"
@@ -549,8 +572,18 @@ export default function Spel() {
                   disabled={bezig}
                   aria-label={speelt ? 'Pauze' : 'Afspelen'}
                 >
-                  <span aria-hidden="true">{speelt ? '❚❚' : '▶'}</span>
+                  {speelt ? (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <rect x="6" y="5" width="4" height="14" rx="1" />
+                      <rect x="14" y="5" width="4" height="14" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  )}
                 </button>
+                <Equalizer aan={speelt} kleuren={['oranje', 'roze', 'violet', 'cyaan', 'blauw']} />
               </div>
               <div className="rij bedieningsrij">
                 <button type="button" className="knop secundair klein" onClick={plusTien} disabled={bezig}>
@@ -570,6 +603,7 @@ export default function Spel() {
                   setFout(null);
                 }}
                 legend={`Waar legt ${naamVan(aanBeurt)} de kaart?`}
+                overgang
               />
               <Stelen t={t} plek={plek} bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })} />
               <button type="button" className="knop groot onthulknop" onClick={onthul}>

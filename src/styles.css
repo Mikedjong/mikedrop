@@ -9,12 +9,19 @@
   --goud: #ffc94f;
   --groen: #3ddc97;
   --rood: #ff6b6b;
+  --violet: #a673ff;
+  --oranje: #ff8a3d;
+  --blauw: #5b8cff;
+  --lime: #c5f94a;
+
+  /* Kleur van wie aan de beurt is (speelscherm); standaard violet. */
+  --spelerkleur: var(--violet);
 
   --kop: 'Unbounded', system-ui, sans-serif;
   --tekstfont: 'Inter', system-ui, sans-serif;
 
   color-scheme: dark;
-  accent-color: var(--roze);
+  accent-color: var(--blauw);
   scrollbar-color: var(--rand) var(--achtergrond);
   font-family: var(--tekstfont);
   color: var(--tekst);
@@ -36,7 +43,8 @@ body,
 body {
   min-height: 100dvh;
   background:
-    radial-gradient(ellipse at 50% -10%, rgba(255, 79, 176, 0.18), transparent 60%),
+    radial-gradient(ellipse at 15% -10%, rgb(166 115 255 / 0.18), transparent 55%),
+    radial-gradient(ellipse at 95% 0%, rgb(79 227 240 / 0.1), transparent 45%),
     var(--achtergrond);
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
@@ -96,7 +104,7 @@ h2 {
   border-radius: 16px;
   font: 600 17px var(--tekstfont);
   color: var(--achtergrond);
-  background: var(--roze);
+  background: var(--blauw);
   cursor: pointer;
   text-decoration: none;
   transition:
@@ -116,7 +124,12 @@ h2 {
 .knop.secundair {
   background: transparent;
   color: var(--tekst);
-  border: 1px solid var(--rand);
+  border: 2px solid color-mix(in oklab, var(--blauw) 55%, var(--rand));
+}
+
+/* Goed (groen): kaart in de tijdlijn, munt verdiend. */
+.knop.goedknop {
+  background: var(--groen);
 }
 
 .knop.klein {
@@ -363,8 +376,8 @@ details > summary {
 }
 
 .chip:has(input:checked) {
-  background: var(--roze);
-  border-color: var(--roze);
+  background: var(--blauw);
+  border-color: var(--blauw);
   color: var(--achtergrond);
 }
 
@@ -588,13 +601,13 @@ progress::-webkit-progress-bar {
 }
 
 progress::-webkit-progress-value {
-  background: var(--roze);
+  background: var(--blauw);
   border-radius: var(--progress-bar-radius);
   transition: inline-size 0.3s;
 }
 
 progress::-moz-progress-bar {
-  background: var(--roze);
+  background: var(--blauw);
   border-radius: var(--progress-bar-radius);
   transition: inline-size 0.3s;
 }
@@ -658,37 +671,60 @@ progress::-moz-progress-bar {
   inline-size: min(60vw, 220px);
   aspect-ratio: 1;
   border-radius: 24px;
-  border: 2px solid var(--rand);
+  border: 2px solid color-mix(in oklab, var(--spelerkleur) 60%, var(--rand));
   background:
-    radial-gradient(circle at 30% 20%, rgb(255 79 176 / 0.35), transparent 60%),
+    radial-gradient(circle at 30% 20%, color-mix(in oklab, var(--spelerkleur) 40%, transparent), transparent 60%),
     var(--vlak);
   font: 800 96px/1 var(--kop);
-  color: var(--roze);
+  color: var(--spelerkleur);
+  box-shadow: 0 0 40px color-mix(in oklab, var(--spelerkleur) 30%, transparent);
+
+  /* Nieuwe kaart: komt van onder het scherm aanschuiven, alsof hij wordt uitgedeeld. */
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      translate 0.55s cubic-bezier(0.2, 1.2, 0.4, 1),
+      rotate 0.55s cubic-bezier(0.2, 1.2, 0.4, 1),
+      opacity 0.3s ease-out;
+
+    @starting-style {
+      translate: 0 60vh;
+      rotate: -14deg;
+      opacity: 0;
+    }
+  }
 }
 
+/* Beslissen (oranje): Spelen, Trek een kaart, Onthul, Volgende. */
 .knop.groot {
+  background: var(--oranje);
+  box-shadow: 0 0 28px rgb(255 138 61 / 0.35);
   min-block-size: 72px;
   font: 800 22px var(--kop);
   letter-spacing: 0.02em;
 }
 
-.knop.onthulknop {
-  background: var(--goud);
-}
 
 /* De grote play/pauze-knop. */
 .speelknop {
   display: grid;
   place-items: center;
-  inline-size: min(56vw, 200px);
+  flex: none;
+  inline-size: min(44vw, 180px);
   aspect-ratio: 1;
   border: none;
   border-radius: 50%;
-  background: var(--roze);
+  background: var(--violet);
   color: var(--achtergrond);
-  font-size: 64px;
   cursor: pointer;
-  box-shadow: 0 0 48px rgb(255 79 176 / 0.45);
+  box-shadow:
+    0 0 56px color-mix(in oklab, var(--spelerkleur) 60%, transparent),
+    inset 0 -6px 0 rgb(0 0 0 / 0.15);
+}
+
+.speelknop svg {
+  inline-size: 38%;
+  block-size: 38%;
+  fill: currentColor;
 }
 
 .speelknop:disabled {
@@ -711,30 +747,39 @@ progress::-moz-progress-bar {
   gap: 6px;
   padding: 24px 18px;
   border-radius: 24px;
-  border: 1px solid var(--rand);
+  border: 3px solid var(--jaarkleur, var(--goud));
   background:
-    radial-gradient(circle at 50% 0%, rgb(255 201 79 / 0.25), transparent 70%),
+    radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--jaarkleur, var(--goud)) 30%, transparent), transparent 70%),
     var(--vlak);
+  box-shadow: 0 0 48px color-mix(in oklab, var(--jaarkleur, var(--goud)) 35%, transparent);
   text-align: center;
   opacity: 1;
-  scale: 1;
-  transition:
-    opacity 0.35s ease-out,
-    scale 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  transition: opacity 0.35s ease-out;
 
   @starting-style {
     opacity: 0;
-    scale: 0.85;
   }
 
-  /* Minder beweging gewenst: alleen een korte fade, niet vergroten. */
-  @media (prefers-reduced-motion: reduce) {
-    transition-duration: 0.15s;
+  /* De kaart draait om (van opzij naar voren). Bij minder beweging alleen een korte fade. */
+  @media (prefers-reduced-motion: no-preference) {
+    rotate: y 0deg;
+    transition:
+      opacity 0.25s ease-out,
+      rotate 0.7s cubic-bezier(0.2, 1.3, 0.4, 1);
 
     @starting-style {
-      scale: 1;
+      rotate: y 100deg;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0.15s;
+  }
+}
+
+/* Perspectief voor het omdraaien van de kaart. */
+.onthul-podium {
+  perspective: 1000px;
 }
 
 .onthulling p {
@@ -747,7 +792,9 @@ progress::-moz-progress-bar {
 
 .onthul-jaar {
   font: 800 clamp(64px, 24vw, 112px) / 1 var(--kop);
-  color: var(--goud);
+  font-variant-numeric: tabular-nums;
+  color: var(--jaarkleur, var(--goud));
+  text-shadow: 0 0 32px color-mix(in oklab, var(--jaarkleur, var(--goud)) 55%, transparent);
   translate: 0 0;
   transition: translate 0.5s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1);
 
@@ -827,12 +874,16 @@ progress::-moz-progress-bar {
   text-align: start;
 }
 
+.stand tbody th {
+  color: var(--rijkleur, var(--tekst));
+}
+
 .stand tr.aan-beurt > * {
-  background: rgb(255 79 176 / 0.15);
+  background: color-mix(in oklab, var(--rijkleur, var(--violet)) 16%, transparent);
 }
 
 .stand tr.aan-beurt th {
-  box-shadow: inset 4px 0 0 var(--roze);
+  box-shadow: inset 4px 0 0 var(--rijkleur, var(--violet));
 }
 
 .getal-kaarten,
@@ -873,8 +924,10 @@ progress::-moz-progress-bar {
   gap: 12px;
   padding: 10px 14px;
   border: 1px solid var(--rand);
+  border-block-end: 5px solid var(--jaarkleur, var(--rand));
   border-radius: 14px;
   background: var(--vlak);
+  view-transition-class: tijdlijn-kaart;
 }
 
 .tijdlijnkaart.nieuw {
@@ -892,7 +945,7 @@ progress::-moz-progress-bar {
   flex: none;
   min-inline-size: 3.2em;
   font: 800 18px var(--kop);
-  color: var(--goud);
+  color: var(--jaarkleur, var(--goud));
 }
 
 .tk-tekst {
@@ -953,8 +1006,9 @@ progress::-moz-progress-bar {
 
 .plekknop:has(input:checked) {
   border-style: solid;
-  border-color: var(--roze);
-  background: rgb(255 79 176 / 0.15);
+  border-color: var(--spelerkleur);
+  background: color-mix(in oklab, var(--spelerkleur) 22%, transparent);
+  box-shadow: 0 0 18px color-mix(in oklab, var(--spelerkleur) 45%, transparent);
   color: var(--tekst);
   font-weight: 700;
 }
@@ -985,9 +1039,20 @@ progress::-moz-progress-bar {
 }
 
 .winnaar-beker {
-  margin: 0;
-  font-size: 64px;
-  line-height: 1;
+  inline-size: 72px;
+  block-size: 72px;
+  margin-inline: auto;
+  fill: none;
+  stroke: var(--goud);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 16px rgb(255 201 79 / 0.6));
+}
+
+.winnaar .paginatitel {
+  color: var(--spelerkleur);
+  text-shadow: 0 0 28px color-mix(in oklab, var(--spelerkleur) 60%, transparent);
 }
 
 .eindstand {
@@ -1288,7 +1353,7 @@ progress::-moz-progress-bar {
 .scankader {
   position: absolute;
   inset: 18%;
-  border: 3px solid var(--roze);
+  border: 3px solid var(--cyaan);
   border-radius: 16px;
   box-shadow: 0 0 0 100vmax rgb(13 11 26 / 0.35);
   pointer-events: none;
@@ -1335,12 +1400,12 @@ progress::-moz-progress-bar {
   text-align: center;
   font: 800 26px var(--kop);
   letter-spacing: 0.06em;
-  color: var(--cyaan);
+  color: var(--lime);
   font-variant-numeric: tabular-nums;
 }
 
 .verzoeken {
-  border-color: var(--cyaan);
+  border-color: var(--lime);
 }
 
 .verzoek {
@@ -1381,8 +1446,9 @@ progress::-moz-progress-bar {
 .knop.buzzer {
   min-height: 120px;
   font: 800 26px var(--kop);
-  background: var(--goud);
+  background: var(--lime);
   border-radius: 999px;
+  box-shadow: 0 0 32px rgb(197 249 74 / 0.35);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1395,4 +1461,388 @@ progress::-moz-progress-bar {
   50% {
     scale: 1.03;
   }
+}
+/* ---------- Ontwerp december 2026: meer neon, animaties ---------- */
+
+/* Speelzone: equalizer links en rechts van de afspeelknop. */
+.speelzone {
+  flex-direction: row;
+  justify-content: center;
+  gap: 12px;
+}
+
+.equalizer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  block-size: 110px;
+}
+
+.eq-balk {
+  inline-size: 7px;
+  block-size: 100%;
+  border-radius: 4px;
+  background: var(--k);
+  box-shadow: 0 0 10px var(--k);
+  scale: 1 0.12;
+  opacity: 0.55;
+  transition:
+    scale 0.4s ease-out,
+    opacity 0.4s ease-out;
+}
+
+/* Muziek speelt: balkjes op hoogte (stil bij "minder beweging", anders dansend). */
+.equalizer.aan .eq-balk {
+  scale: 1 var(--h);
+  opacity: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: eq calc(0.55s + var(--i) * 0.11s) ease-in-out infinite alternate;
+  }
+}
+
+@keyframes eq {
+  from {
+    scale: 1 0.2;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+
+/* Wie aan de beurt is: naam in de eigen kleur, schuift binnen bij een nieuwe beurt. */
+.beurtkop > span:not(.klein-tekst, .aanvoerder) {
+  color: var(--spelerkleur);
+  text-shadow: 0 0 24px color-mix(in oklab, var(--spelerkleur) 60%, transparent);
+}
+
+.beurtkop {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      translate 0.45s cubic-bezier(0.2, 1.2, 0.4, 1),
+      opacity 0.3s ease-out;
+
+    @starting-style {
+      translate: 40px 0;
+      opacity: 0;
+    }
+  }
+}
+
+/* Goed of fout: even oppoppen of nee-schudden. */
+.uitslag.goed {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop 0.5s 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+}
+
+.uitslag.fout,
+.tijdlijnkaart.mis {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: nee 0.5s 0.6s ease-in-out both;
+  }
+}
+
+.tijdlijnkaart.nieuw {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gloei 1.2s 0.4s ease-out both;
+  }
+}
+
+@keyframes pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
+@keyframes nee {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@keyframes gloei {
+  from {
+    box-shadow: 0 0 40px rgb(61 220 151 / 0.9);
+  }
+}
+
+/* Getallen in de stand poppen even op als ze veranderen. */
+.tel {
+  display: inline-block;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: scale 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+
+    @starting-style {
+      scale: 1.8;
+    }
+  }
+}
+
+/* Joker-hint klapt open; Mikester! komt binnen met een gouden gloed. */
+.hint {
+  transition:
+    opacity 0.3s ease-out,
+    background-color 0.8s ease-out;
+
+  @starting-style {
+    opacity: 0;
+    background-color: rgb(79 227 240 / 0.45);
+  }
+}
+
+.stelers li {
+  transition: background-color 0.8s ease-out;
+
+  @starting-style {
+    background-color: rgb(255 201 79 / 0.5);
+  }
+}
+
+/* MIKE DROP!: microfoon erbij, en het scherm schokt even. */
+.mikedrop-microfoon {
+  display: block;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  margin: 0 auto 0.1em;
+  color: var(--roze);
+  filter: drop-shadow(0 0 12px var(--roze));
+}
+
+.speelscherm:has(.mikedrop) {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: schok 0.45s 0.4s ease-in-out;
+  }
+}
+
+@keyframes schok {
+  25% {
+    translate: -6px 4px;
+  }
+  50% {
+    translate: 6px -3px;
+  }
+  75% {
+    translate: -3px 2px;
+  }
+}
+
+/* Confetti: valt één keer naar beneden. Niets bij "minder beweging". */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.confetti-stuk {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .confetti-stuk {
+    display: block;
+    position: absolute;
+    inset-block-start: -24px;
+    inset-inline-start: var(--x);
+    inline-size: var(--b);
+    block-size: calc(var(--b) * 1.6);
+    border-radius: 2px;
+    background: var(--k);
+    animation: confetti var(--duur) var(--vertraging) cubic-bezier(0.3, 0.6, 0.6, 1) both;
+  }
+}
+
+@keyframes confetti {
+  from {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  to {
+    translate: 0 110vh;
+    rotate: var(--draai);
+  }
+}
+
+/* Winnaar: de tijdlijn verschijnt kaart voor kaart (stagger). */
+.tijdlijnlijst.stagger > li {
+  --stagger-tijd: 0.09s;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: kaart-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+    animation-delay: calc(var(--sibling-index, 1) * var(--stagger-tijd));
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .tijdlijnlijst.stagger > li {
+    animation-delay: calc(sibling-index() * var(--stagger-tijd));
+  }
+}
+
+@keyframes kaart-in {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+
+/* ---- Overgangen (View Transitions) ---- */
+
+/* Andere schermen: vooruit schuift van rechts in, terug van links. */
+::view-transition-group(root) {
+  animation-duration: 0.35s;
+  animation-timing-function: ease-in-out;
+}
+
+html:active-view-transition-type(forward)::view-transition-old(root) {
+  animation-name: weg-naar-links;
+}
+
+html:active-view-transition-type(forward)::view-transition-new(root) {
+  animation-name: in-van-rechts;
+}
+
+html:active-view-transition-type(backward)::view-transition-old(root) {
+  animation-name: weg-naar-rechts;
+}
+
+html:active-view-transition-type(backward)::view-transition-new(root) {
+  animation-name: in-van-links;
+}
+
+@keyframes weg-naar-links {
+  to {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+}
+
+@keyframes in-van-rechts {
+  from {
+    transform: translateX(30%);
+    opacity: 0;
+  }
+}
+
+@keyframes weg-naar-rechts {
+  to {
+    transform: translateX(30%);
+    opacity: 0;
+  }
+}
+
+@keyframes in-van-links {
+  from {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+}
+
+/* Onthullen: de kaarten in de tijdlijn schuiven opzij, de nieuwe kaart valt erin. */
+::view-transition-group(.tijdlijn-kaart) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 1, 0.4, 1);
+}
+
+::view-transition-new(.tijdlijn-kaart):only-child {
+  animation: kaart-valt 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+@keyframes kaart-valt {
+  from {
+    transform: translateY(-80px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---- Startscherm ---- */
+.start-eq {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 5px;
+  block-size: 40px;
+  margin-block-start: 16px;
+}
+
+.start-eq > span {
+  inline-size: 8px;
+  block-size: calc(var(--h) * 40px);
+  border-radius: 4px;
+  background: var(--k);
+  box-shadow: 0 0 12px var(--k);
+  transform-origin: bottom;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: groei 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+    animation-delay: calc(var(--i) * 0.06s);
+  }
+}
+
+@keyframes groei {
+  from {
+    scale: 1 0;
+  }
+}
+
+.start-eq + .woordmerk {
+  margin-block-start: 8px;
+}
+
+.tegels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tegel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-block-size: 104px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 2px solid var(--k);
+  background: var(--vlak);
+  color: var(--tekst);
+  font: 700 16px var(--tekstfont);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.tegel:hover {
+  background: color-mix(in oklab, var(--k) 12%, var(--vlak));
+}
+
+.tegel:active {
+  scale: 0.97;
+}
+
+.tegel svg {
+  inline-size: 26px;
+  block-size: 26px;
+  fill: none;
+  stroke: var(--k);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

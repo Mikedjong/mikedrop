@@ -1,0 +1,134 @@
+// Kleine effecten voor de feestsfeer: equalizer, confetti, een rollend jaartal,
+// trillen en overgangen (View Transitions). Alles valt netjes terug: zonder
+// ondersteuning of met "minder beweging" blijft het scherm gewoon stil.
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
+import { kleurVar, SPELERKLEUREN } from './kleuren';
+
+/** Wil de gebruiker beweging? (Instelling "minder beweging" van de telefoon.) */
+export function beweging(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: no-preference)').matches;
+}
+
+/** Kort trillen (Android). iPhone kent dit niet in de browser; dan gebeurt er niets. */
+export function trillen(patroon: number | number[]) {
+  if ('vibrate' in navigator) navigator.vibrate(patroon);
+}
+
+/**
+ * Voert een wijziging uit als View Transition. Zonder ondersteuning gewoon
+ * direct. `type` (bijv. "forward") stuurt de richting van de animatie in CSS.
+ */
+export function metOvergang(update: () => void, type?: string) {
+  if (typeof document.startViewTransition !== 'function') {
+    update();
+    return;
+  }
+  const doe = () => flushSync(update);
+  try {
+    if (type && typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype) {
+      document.startViewTransition({ update: doe, types: [type] });
+    } else {
+      document.startViewTransition(doe);
+    }
+  } catch {
+    update();
+  }
+}
+
+/** Geldige view-transition-name uit een kaartsleutel ("set:042" → "kaart-set-042"). */
+export const overgangNaam = (sleutel: string) => `kaart-${sleutel.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+
+const EQ_HOOGTES = [0.45, 0.8, 0.6, 1, 0.7, 0.5, 0.9, 0.65, 0.4];
+
+/** Bewegende balkjes zolang de muziek speelt. Alleen versiering. */
+export function Equalizer({ aan, kleuren }: { aan: boolean; kleuren: (typeof SPELERKLEUREN)[number][] }) {
+  return (
+    <span className={`equalizer${aan ? ' aan' : ''}`} aria-hidden="true">
+      {kleuren.map((k, i) => (
+        <span
+          key={i}
+          className="eq-balk"
+          style={{ '--k': kleurVar(k), '--i': i, '--h': EQ_HOOGTES[i % EQ_HOOGTES.length] } as CSSProperties}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Confetti in alle neonkleuren. Valt één keer naar beneden; niets bij "minder beweging". */
+export function Confetti({ aantal = 48 }: { aantal?: number }) {
+  const stukken = useMemo(
+    () =>
+      Array.from({ length: aantal }, (_, i) => ({
+        x: Math.random() * 100,
+        vertraging: Math.random() * 0.7,
+        duur: 1.8 + Math.random() * 1.6,
+        draai: Math.round(Math.random() * 900 - 450),
+        breed: 6 + Math.round(Math.random() * 6),
+        kleur: SPELERKLEUREN[i % SPELERKLEUREN.length],
+      })),
+    [aantal],
+  );
+  return (
+    <div className="confetti" aria-hidden="true">
+      {stukken.map((s, i) => (
+        <span
+          key={i}
+          className="confetti-stuk"
+          style={
+            {
+              '--x': `${s.x}vw`,
+              '--vertraging': `${s.vertraging}s`,
+              '--duur': `${s.duur}s`,
+              '--draai': `${s.draai}deg`,
+              '--b': `${s.breed}px`,
+              '--k': kleurVar(s.kleur),
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Het jaartal rolt als een fruitautomaat naar het juiste jaar. Schermlezers
+ * horen alleen het echte jaar, niet de tussenstanden.
+ */
+export function RollendJaar({ jaar }: { jaar: number }) {
+  const [getoond, setGetoond] = useState(() => (beweging() ? jaar - 30 : jaar));
+  useEffect(() => {
+    if (!beweging()) {
+      setGetoond(jaar);
+      return;
+    }
+    const van = jaar - 30;
+    const duur = 1000;
+    const start = performance.now();
+    let id = 0;
+    const stap = (nu: number) => {
+      const p = Math.min(1, (nu - start) / duur);
+      const zacht = 1 - (1 - p) ** 3;
+      setGetoond(Math.round(van + (jaar - van) * zacht));
+      if (p < 1) id = requestAnimationFrame(stap);
+    };
+    id = requestAnimationFrame(stap);
+    return () => cancelAnimationFrame(id);
+  }, [jaar]);
+  return (
+    <>
+      <span aria-hidden="true">{getoond}</span>
+      <span className="visueel-verborgen">{jaar}</span>
+    </>
+  );
+}
+
+/** Een getal dat even oppopt als het verandert (munten, kaarten). */
+export function Tel({ n }: { n: number }) {
+  return (
+    <span key={n} className="tel">
+      {n}
+    </span>
+  );
+}

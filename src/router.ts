@@ -1,6 +1,10 @@
 // Eenvoudige navigatie via het #-deel van de URL. Werkt op GitHub Pages
 // en met de terugknop van Android.
 import { useEffect, useState } from 'react';
+import { metOvergang } from './onderdelen/Effecten';
+
+/** Richting van de volgende schermwissel: ga() gaat vooruit, de terugknop terug. */
+let volgendeRichting: 'forward' | 'backward' | null = null;
 
 export type Route =
   | { naam: 'start' }
@@ -31,8 +35,12 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(() => leesRoute());
   useEffect(() => {
     const bij = () => {
-      setRoute(leesRoute());
-      window.scrollTo(0, 0);
+      const richting = volgendeRichting ?? 'backward';
+      volgendeRichting = null;
+      metOvergang(() => {
+        setRoute(leesRoute());
+        window.scrollTo(0, 0);
+      }, richting);
     };
     window.addEventListener('hashchange', bij);
     return () => window.removeEventListener('hashchange', bij);
@@ -42,6 +50,7 @@ export function useRoute(): Route {
 
 export function ga(pad: string, vervang = false) {
   const hash = pad === '/' ? '' : `#${pad}`;
+  volgendeRichting = pad === '/' ? 'backward' : 'forward';
   if (vervang) {
     history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
     window.dispatchEvent(new HashChangeEvent('hashchange'));

@@ -2,7 +2,7 @@
 // eigen telefoon je tijdlijn, munten, jokers en de stand zien. Met een buzzer voor
 // de open ronde en verzoeken voor Mikester! en een joker (de host keurt goed).
 // Geen Spotify, geen account, geen installatie nodig.
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
 import { firebaseConfig } from '../online/config';
 import { schrijf, SERVERTIJD, verwijder, volg, type Verbinding } from '../online/db';
 import {
@@ -27,6 +27,8 @@ import { useSchermAan } from '../onderdelen/useSchermAan';
 import Woordmerk from '../onderdelen/Woordmerk';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen } from './Tijdlijn';
+import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
+import { Confetti, RollendJaar, Tel } from '../onderdelen/Effecten';
 
 const LAATSTE = 'mikester.mee';
 
@@ -351,14 +353,26 @@ function Stand({ staat }: { staat: PubliekeStaat }) {
         {staat.spelers.map((s, i) => {
           const aanBeurt = i === staat.beurt && !staat.winnaar;
           return (
-            <tr key={s.id} className={aanBeurt ? 'aan-beurt' : undefined}>
+            <tr
+              key={s.id}
+              className={aanBeurt ? 'aan-beurt' : undefined}
+              style={{ '--rijkleur': kleurVar(spelerKleur(staat.spelers, s.id)) } as CSSProperties}
+            >
               <th scope="row">
                 <SpelerNaam s={s} />
                 {aanBeurt && <span className="visueel-verborgen"> (aan de beurt)</span>}
               </th>
-              <td className="getal-kaarten">{s.tijdlijn.length}</td>
-              <td className="getal-munten">{s.munten}</td>
-              {metJokers && <td className="getal-jokers">{s.jokers}</td>}
+              <td className="getal-kaarten">
+                <Tel n={s.tijdlijn.length} />
+              </td>
+              <td className="getal-munten">
+                <Tel n={s.munten} />
+              </td>
+              {metJokers && (
+                <td className="getal-jokers">
+                  <Tel n={s.jokers} />
+                </td>
+              )}
             </tr>
           );
         })}
@@ -435,8 +449,11 @@ function Gastscherm({
   const winnaar = staat.winnaar && staat.spelers.find((s) => s.id === staat.winnaar!.spelerId);
   const mijnPlekInRij = buzzVolgorde.indexOf(uid);
 
+  // Het scherm kleurt mee met wie aan de beurt is (of met de winnaar).
+  const kleur = kleurVar(spelerKleur(staat.spelers, (winnaar || aanBeurt).id));
+
   return (
-    <>
+    <div style={{ display: 'contents', '--spelerkleur': kleur } as CSSProperties}>
       <p className="klein-tekst" style={{ margin: 0 }}>
         Je speelt als <strong>{ikNaam}</strong>
         {ik.leden && (
@@ -451,9 +468,11 @@ function Gastscherm({
 
       {winnaar ? (
         <section className="kaart knoppen winnaar" aria-labelledby={`${id}-winnaar`}>
-          <p className="winnaar-beker" aria-hidden="true">
-            🏆
-          </p>
+          <Confetti aantal={64} />
+          <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+            <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+          </svg>
           <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
             <SpelerNaam s={winnaar} /> wint!
           </h1>
@@ -461,7 +480,7 @@ function Gastscherm({
         </section>
       ) : (
         <>
-          <h1 className="beurtkop">
+          <h1 className="beurtkop" key={aanBeurt.id}>
             <span className="klein-tekst">
               {!mijnBeurt ? 'Aan de beurt' : ik.leden ? 'Jullie zijn aan de beurt' : 'Jij bent aan de beurt'}
             </span>
@@ -510,10 +529,13 @@ function Gastscherm({
           )}
 
           {o && (
-            <section className="onthulling" aria-labelledby={`${id}-jaar ${id}-titel ${id}-artiest`}>
+            <div className="onthul-podium">
+            <section
+              className="onthulling"
+              style={{ '--jaarkleur': kleurVar(decenniumKleur(o.kaart.jaar)) } as CSSProperties} aria-labelledby={`${id}-jaar ${id}-titel ${id}-artiest`}>
               <p className={`uitslag ${o.uitslag.goed ? 'goed' : 'fout'}`}>{o.uitslag.goed ? 'Goed!' : 'Helaas, fout'}</p>
               <p className="onthul-jaar" id={`${id}-jaar`}>
-                {o.kaart.jaar}
+                <RollendJaar jaar={o.kaart.jaar} />
               </p>
               <p className="onthul-titel" id={`${id}-titel`}>
                 {o.kaart.titel}
@@ -534,6 +556,7 @@ function Gastscherm({
                 </p>
               ))}
             </section>
+            </div>
           )}
 
           {verzoekMag(staat, spelerId, 'buzz') && (
@@ -611,7 +634,7 @@ function Gastscherm({
       <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
       <MijnTijdlijn ik={ik} />
-    </>
+    </div>
   );
 }
 
