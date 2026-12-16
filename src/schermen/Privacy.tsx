@@ -1,4 +1,4 @@
-// Privacy: wat Mikester bewaart, waar het heen gaat, en alles wissen.
+// Privacy: wat Mike Drop bewaart, waar het heen gaat, en alles wissen.
 import { useEffect, useState } from 'react';
 import { wisAlleGegevens } from '../data/opslag';
 import { useBevestig } from '../onderdelen/Bevestig';
@@ -39,22 +39,22 @@ export default function Privacy() {
       <h1 className="paginatitel">Privacy</h1>
 
       <section className="kaart tekstblok">
-        <h2>Wat Mikester bewaart</h2>
+        <h2>Wat Mike Drop bewaart</h2>
         <p>
           Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), het
           lopende spel, de namen van de spelers en teams van het vorige spel, je instellingen, spelregels en
-          printcorrectie, en je Spotify-login. Er is geen Mikester-server, geen account en geen tracking.
+          printcorrectie, en je Spotify-login. Er is geen Mike Drop-server, geen account en geen tracking.
         </p>
         <p>
-          De camera gebruikt Mikester alleen om de QR-code op een kaart te lezen. Dat gebeurt op dit toestel; het
+          De camera gebruikt Mike Drop alleen om de QR-code op een kaart te lezen. Dat gebeurt op dit toestel; het
           beeld wordt nergens bewaard of naartoe gestuurd. Een PDF met kaarten maakt de app ook zelf.
         </p>
-        <p>Mikester leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
+        <p>Mike Drop leest alleen de playlists waarvan je zelf de link plakt, nooit je andere playlists of profiel.</p>
         {beschermd !== null && (
           <p className="klein-tekst">
             {beschermd
               ? 'Je telefoon ruimt deze gegevens niet zelf op, ook niet bij weinig opslagruimte.'
-              : 'Je telefoon kan deze gegevens opruimen bij weinig opslagruimte. Zet Mikester op je startscherm en exporteer je sets als back-up.'}
+              : 'Je telefoon kan deze gegevens opruimen bij weinig opslagruimte. Zet Mike Drop op je startscherm en exporteer je sets als back-up.'}
           </p>
         )}
       </section>
@@ -84,7 +84,7 @@ export default function Privacy() {
       <section className="kaart tekstblok">
         <h2>Zelf regelen</h2>
         <p>
-          Spotify-toegang intrekken: ga op spotify.com naar Account → Apps beheren → Mikester → Toegang
+          Spotify-toegang intrekken: ga op spotify.com naar Account → Apps beheren → Mike Drop → Toegang
           verwijderen.
         </p>
         <button type="button" className="knop secundair gevaar" onClick={wis}>

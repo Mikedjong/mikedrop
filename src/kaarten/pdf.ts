@@ -168,7 +168,7 @@ function voorkant(pagina: PDFPage, l: Letters, set: KaartSet, kaart: Kaart, i: n
   tekenQr(pagina, maakKaartcode(set.id, kaart.id), x + (KAART - qr) / 2, y + 5, qr);
   const naam = pasTekst(set.naam, l.vet.breedte, KAART - 8, 7, 7, 1).regels[0] ?? '';
   l.vet.teken(pagina, naam, x + KAART / 2, y + 40.5, 7, GRIJS);
-  l.kop.teken(pagina, 'Mikester', x + KAART / 2, y + 46, 6, ROZE);
+  l.kop.teken(pagina, 'MIKE DROP', x + KAART / 2, y + 46, 6, ROZE);
 }
 
 function achterkant(pagina: PDFPage, l: Letters, set: KaartSet, kaart: Kaart, i: number, c: Printcorrectie) {
@@ -195,8 +195,8 @@ function achterkant(pagina: PDFPage, l: Letters, set: KaartSet, kaart: Kaart, i:
 /** De kaarten-PDF: per vel eerst de voorkant (QR), dan de gespiegelde achterkant. */
 export async function maakKaartenPdf(set: KaartSet, kaarten: Kaart[], c: Printcorrectie): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Mikester – ${set.naam}`);
-  doc.setCreator('Mikester');
+  doc.setTitle(`Mike Drop – ${set.naam}`);
+  doc.setCreator('Mike Drop');
   const l = await laadLetters(doc);
   const alle = vellen(kaarten);
   alle.forEach((vel, v) => {
@@ -220,19 +220,19 @@ export async function maakKaartenPdf(set: KaartSet, kaarten: Kaart[], c: Printco
  */
 export async function maakTestpagina(c: Printcorrectie): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle('Mikester – testpagina');
+  doc.setTitle('Mike Drop – testpagina');
   const l = await laadLetters(doc);
   const mx = A4.breed / 2;
   const my = A4.hoog / 2;
 
   const voor = doc.addPage([A4.breed * PT, A4.hoog * PT]);
-  l.kop.teken(voor, 'Mikester testpagina', MARGE_X + 10, 22, 16, DONKER, 'links');
+  l.kop.teken(voor, 'Mike Drop testpagina', MARGE_X + 10, 22, 16, DONKER, 'links');
   const uitleg = [
     'Print op werkelijke grootte (100%), dubbelzijdig, lange zijde.',
     '1. Meet het vierkant: het moet precies 5 × 5 cm zijn.',
     '2. Houd het vel tegen het licht. Je ziet het kruis van de achterkant.',
     '3. Lees op de linialen af waar de lijnen van het kruis vallen.',
-    '4. Vul die twee getallen in bij "Printcorrectie" in Mikester.',
+    '4. Vul die twee getallen in bij "Printcorrectie" in Mike Drop.',
   ];
   uitleg.forEach((t, i) => l.gewoon.teken(voor, t, MARGE_X + 10, 32 + i * 6, 10, DONKER, 'links'));
   // Vierkant van 5 cm, ver van het midden.

@@ -69,15 +69,15 @@ export function OnlinePaneel({
       </summary>
       {!online.beschikbaar ? (
         <p className="klein-tekst" style={{ margin: 0 }}>
-          Dit is nog niet ingesteld: er hoort een Firebase-project bij (zie de uitleg in Mikester op GitHub,
+          Dit is nog niet ingesteld: er hoort een Firebase-project bij (zie de uitleg in Mike Drop op GitHub,
           docs/firebase-instellen.md).
         </p>
       ) : !online.code ? (
         <div className="knoppen">
           <p className="klein-tekst" style={{ margin: 0 }}>
-            Vrienden scannen een QR-code en zien op hun eigen telefoon hun tijdlijn, munten en de stand. Ze hebben een
-            buzzer voor de open ronde en kunnen Mikester! en een joker aanvragen; jij keurt goed. Titel, artiest en jaar
-            gaan pas na het onthullen naar hun telefoon. Alleen jouw telefoon speelt muziek.
+            Vrienden scannen een QR-code en spelen op hun eigen telefoon mee: hun eigen beurt, de buzzer voor de open
+            ronde, Mikester! en jokers. Titel, artiest en jaar gaan pas na het onthullen naar hun telefoon. Alleen jouw
+            telefoon speelt muziek.
           </p>
           <button type="button" className="knop" onClick={online.start} disabled={online.bezig}>
             Spel online zetten
@@ -95,7 +95,7 @@ export function OnlinePaneel({
             {toonCode(online.code)}
           </p>
           <p className="klein-tekst" style={{ margin: 0, textAlign: 'center' }}>
-            Scan met de camera van je telefoon, of open Mikester → Meedoen en typ de code.
+            Scan met de camera van je telefoon, of open Mike Drop → Meedoen en typ de code.
           </p>
           <Kopieer tekst={meedoenLink(online.code)} wat="link" />
           <p className="klein-tekst" role="status" style={{ margin: 0 }}>

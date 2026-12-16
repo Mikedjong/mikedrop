@@ -9,7 +9,7 @@ export function SpoilerTip() {
     <div className="melding info knoppen">
       <strong>Tip voordat je begint</strong>
       <span>
-        Spotify toont de titel in je meldingenbalk. Trek die tijdens het spel niet omlaag en houd Mikester open (dan
+        Spotify toont de titel in je meldingenbalk. Trek die tijdens het spel niet omlaag en houd Mike Drop open (dan
         gaat je scherm niet op slot). Leg je telefoon weg van de anderen: ook een smartwatch of een speaker met display
         kan het nummer verraden. Zet de meldingen van Spotify niet uit, want dan kan Spotify niet afspelen.
       </span>

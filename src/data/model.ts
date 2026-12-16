@@ -1,4 +1,4 @@
-// Het datamodel van Mikester (zie ook CLAUDE.md).
+// Het datamodel van Mike Drop (zie ook CLAUDE.md).
 
 export const SCHEMA_VERSIE = 1;
 

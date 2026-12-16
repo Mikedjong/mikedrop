@@ -10,7 +10,7 @@ export function naarJson(set: KaartSet): string {
 }
 
 export function bestandsnaam(set: KaartSet): string {
-  return `mikester-${set.id}.json`;
+  return `mikedrop-${set.id}.json`;
 }
 
 const tekst = (v: unknown, max = 300): string | undefined =>
@@ -64,11 +64,11 @@ export function leesSet(json: string): KaartSet {
     throw new Error('Dit bestand is geen geldig JSON-bestand.');
   }
   if (!data || typeof data !== 'object' || !Array.isArray(data.kaarten)) {
-    throw new Error('Dit is geen Mikester-kaartset.');
+    throw new Error('Dit is geen Mike Drop-kaartset.');
   }
   const versie = typeof data.schemaVersie === 'number' ? data.schemaVersie : 1;
   if (versie > SCHEMA_VERSIE) {
-    throw new Error('Deze set is gemaakt met een nieuwere versie van Mikester. Werk de app eerst bij.');
+    throw new Error('Deze set is gemaakt met een nieuwere versie van Mike Drop. Werk de app eerst bij.');
   }
   const id = tekst(data.id, 12);
   const naam = tekst(data.naam, 80);
@@ -100,7 +100,7 @@ export async function exporteer(set: KaartSet, delen: boolean): Promise<void> {
   const bestand = new File([naarJson(set)], bestandsnaam(set), { type: 'application/json' });
   if (delen && navigator.canShare?.({ files: [bestand] })) {
     try {
-      await navigator.share({ files: [bestand], title: `Mikester: ${set.naam}` });
+      await navigator.share({ files: [bestand], title: `Mike Drop: ${set.naam}` });
       return;
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;

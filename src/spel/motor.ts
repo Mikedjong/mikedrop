@@ -20,7 +20,7 @@ export type KaartInfo = {
 /** Een lid van een team (alleen bij teamspel). */
 export type Lid = { id: string; naam: string };
 
-/** Teamkleuren: de accentkleuren van Mikester. Elk heeft ook een eigen icoontje. */
+/** Teamkleuren: de accentkleuren van Mike Drop. Elk heeft ook een eigen icoontje. */
 export type TeamKleur = 'roze' | 'cyaan' | 'goud' | 'groen';
 export const TEAMKLEUREN: TeamKleur[] = ['roze', 'cyaan', 'goud', 'groen'];
 

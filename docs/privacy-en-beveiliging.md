@@ -1,4 +1,4 @@
-# Mikester – privacy en beveiliging
+# Mike Drop – privacy en beveiliging
 
 Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtlijnen
 `security`, `privacy`, `forms` en `dialog`, en aan de documentatie van Spotify en Firebase.
@@ -138,7 +138,7 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
    playlists, niet tot je account of betaalgegevens.
 2. **Headers die GitHub Pages niet toestaat.** `frame-ancestors`, `Permissions-Policy`,
    `X-Content-Type-Options` en rapportage (`report-to`) werken alleen als HTTP-header, en die kun je
-   op GitHub Pages niet instellen. Het risico is klein: browsers geven een ingesloten (iframe) Mikester
+   op GitHub Pages niet instellen. Het risico is klein: browsers geven een ingesloten (iframe) Mike Drop
    een eigen, lege opslag, dus zonder jouw tokens. Wil je dit later wel, dan kan de app naar een host
    die headers toestaat (bijv. Cloudflare Pages).
 3. **`script-src 'self'`** in plaats van hashes: de app is een statische site zonder inline scripts,
@@ -148,9 +148,9 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 
 ## Wat jij zelf kunt doen
 
-- **Spotify-toegang intrekken:** op spotify.com → Account → Apps beheren → Mikester → Toegang verwijderen.
+- **Spotify-toegang intrekken:** op spotify.com → Account → Apps beheren → Mike Drop → Toegang verwijderen.
   (Spotify heeft geen manier om een token vanuit de app in te trekken.)
-- **Alles van een toestel wissen:** in Mikester → Privacy → "Alle gegevens van dit toestel wissen".
+- **Alles van een toestel wissen:** in Mike Drop → Privacy → "Alle gegevens van dit toestel wissen".
 - **Gedeelde sets:** een geëxporteerd bestand bevat de kaartgegevens en het ID van de bronplaylist.
   Iemand met dat ID kan je playlist alleen zien als hij openbaar is.
 - **GitHub:** zet Dependabot-meldingen aan (repository → Settings → Code security → Dependabot alerts),
@@ -161,4 +161,4 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - **Oude anonieme gebruikers opruimen:** Firebase-console → Authentication → Gebruikers. Ze bevatten
   geen persoonsgegevens; verwijderen mag, maar hoeft niet.
 - **Alles stoppen:** verwijder in de Firebase-console de Realtime Database of het hele project. De rest
-  van Mikester blijft gewoon werken.
+  van Mike Drop blijft gewoon werken.

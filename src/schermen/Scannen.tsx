@@ -22,7 +22,7 @@ type Camera = 'uitleg' | 'starten' | 'aan' | 'geweigerd' | 'geen';
 /** Zoekt de kaart van een gescande code op dit toestel. */
 async function zoekKaart(tekst: string): Promise<{ set: KaartSet; kaart: Kaart } | string> {
   const code = leesKaartcode(tekst);
-  if (!code) return 'Dit is geen Mikester-kaart. Scan de QR-code op de voorkant van een kaart.';
+  if (!code) return 'Dit is geen Mike Drop-kaart. Scan de QR-code op de voorkant van een kaart.';
   const set = await haalSet(code.setId);
   if (!set) {
     return `De set "${code.setId}" staat niet op deze telefoon. Importeer hem eerst bij Kaartsets → Set importeren.`;
@@ -274,7 +274,7 @@ export default function Scannen() {
 
       {lijst?.length === 0 && (
         <div className="melding info knoppen">
-          Open eerst de Spotify-app en speel kort iets af. Kom daarna terug naar Mikester.
+          Open eerst de Spotify-app en speel kort iets af. Kom daarna terug naar Mike Drop.
           <a className="knop klein" href="spotify:">
             Spotify openen
           </a>
@@ -301,7 +301,7 @@ export default function Scannen() {
           {camera === 'uitleg' && (
             <div className="melding info knoppen">
               <span>
-                Mikester gebruikt de camera alleen om de QR-code op de kaart te lezen. Het camerabeeld blijft op je
+                Mike Drop gebruikt de camera alleen om de QR-code op de kaart te lezen. Het camerabeeld blijft op je
                 telefoon en wordt nergens bewaard of naartoe gestuurd. Je browser vraagt zo om toestemming.
               </span>
               <button type="button" className="knop" onClick={startCamera}>
@@ -312,7 +312,7 @@ export default function Scannen() {
           {camera === 'geweigerd' && (
             <div className="melding fout knoppen">
               <span>
-                Mikester mag de camera niet gebruiken. Tik in Chrome op het icoontje links van het adres →
+                Mike Drop mag de camera niet gebruiken. Tik in Chrome op het icoontje links van het adres →
                 Machtigingen → Camera → Toestaan. Probeer het daarna opnieuw.
               </span>
               <button type="button" className="knop secundair klein" onClick={startCamera}>

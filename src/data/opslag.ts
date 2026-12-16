@@ -46,7 +46,7 @@ export async function verwijderSet(id: string): Promise<void> {
 }
 
 /**
- * Wist alles wat Mikester op dit toestel bewaart: de database en de eigen
+ * Wist alles wat Mike Drop op dit toestel bewaart: de database en de eigen
  * localStorage-sleutels. Andere apps op hetzelfde adres (github.io) blijven ongemoeid.
  */
 export async function wisAlleGegevens(): Promise<void> {
@@ -55,7 +55,7 @@ export async function wisAlleGegevens(): Promise<void> {
     const verzoek = indexedDB.deleteDatabase('mikester');
     verzoek.onsuccess = () => ok();
     verzoek.onerror = () => fout(new Error('Wissen van de database is mislukt.'));
-    verzoek.onblocked = () => fout(new Error('De database is nog in gebruik. Sluit andere Mikester-vensters en probeer opnieuw.'));
+    verzoek.onblocked = () => fout(new Error('De database is nog in gebruik. Sluit andere Mike Drop-vensters en probeer opnieuw.'));
   });
   for (const sleutel of Object.keys(localStorage)) {
     if (sleutel.startsWith('mikester.')) localStorage.removeItem(sleutel);

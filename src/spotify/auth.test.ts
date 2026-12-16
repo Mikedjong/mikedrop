@@ -10,7 +10,7 @@ vi.stubGlobal('localStorage', {
 });
 vi.stubGlobal('history', { replaceState: vi.fn() });
 vi.stubGlobal('window', { dispatchEvent: vi.fn() });
-const adres = { search: '', origin: 'https://mikedjong.github.io', pathname: '/mikester/callback/' };
+const adres = { search: '', origin: 'https://mikedjong.github.io', pathname: '/mikedrop/callback/' };
 vi.stubGlobal('location', adres);
 
 const tokenVerzoeken: URLSearchParams[] = [];

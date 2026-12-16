@@ -1,4 +1,4 @@
-// Uitleg om Mikester als app op het startscherm te zetten (Android en iPhone).
+// Uitleg om Mike Drop als app op het startscherm te zetten (Android en iPhone).
 // Geen browsersnuffelen: beide uitleggen staan er, je opent de jouwe.
 import { isGeinstalleerd } from '../onderdelen/installatie';
 import { ga } from '../router';
@@ -14,10 +14,10 @@ export default function Installeren() {
       <h1 className="paginatitel">Op je startscherm zetten</h1>
 
       {geinstalleerd ? (
-        <div className="melding info">Mikester staat al op je startscherm en draait nu als app.</div>
+        <div className="melding info">Mike Drop staat al op je startscherm en draait nu als app.</div>
       ) : (
         <p className="klein-tekst" style={{ margin: 0 }}>
-          Als app op je startscherm opent Mikester schermvullend, zonder adresbalk, en werkt hij ook als je even geen
+          Als app op je startscherm opent Mike Drop schermvullend, zonder adresbalk, en werkt hij ook als je even geen
           internet hebt. Je kaartsets blijven op je telefoon bewaard.
         </p>
       )}
@@ -27,7 +27,7 @@ export default function Installeren() {
           <strong>Android (Chrome)</strong>
         </summary>
         <ol className="lijst">
-          <li>Open Mikester in Chrome.</li>
+          <li>Open Mike Drop in Chrome.</li>
           <li>
             Tik rechtsboven op het menu <strong>⋮</strong>.
           </li>
@@ -35,7 +35,7 @@ export default function Installeren() {
             Kies <strong>Toevoegen aan startscherm</strong> (of <strong>App installeren</strong>).
           </li>
           <li>
-            Tik op <strong>Installeren</strong>. Mikester staat nu tussen je apps.
+            Tik op <strong>Installeren</strong>. Mike Drop staat nu tussen je apps.
           </li>
         </ol>
       </details>
@@ -45,7 +45,7 @@ export default function Installeren() {
           <strong>iPhone (Safari)</strong>
         </summary>
         <ol className="lijst">
-          <li>Open Mikester in Safari (niet in een andere browser).</li>
+          <li>Open Mike Drop in Safari (niet in een andere browser).</li>
           <li>
             Tik op de deelknop: het vierkantje met het pijltje omhoog. Staat die er niet, tik dan eerst op{' '}
             de drie puntjes <strong>•••</strong> naast de adresbalk en daarna op <strong>Deel</strong>.
@@ -61,7 +61,7 @@ export default function Installeren() {
         <ul className="lijst">
           <li>
             Log in vanuit de app op je beginscherm. Kom je na het inloggen in een apart venster terecht, tik daar op{' '}
-            <strong>Kopieer inlogcode</strong>, sluit het venster met <strong>Gereed</strong> en tik in Mikester op{' '}
+            <strong>Kopieer inlogcode</strong>, sluit het venster met <strong>Gereed</strong> en tik in Mike Drop op{' '}
             <strong>Inloggen afronden</strong>.
           </li>
           <li>

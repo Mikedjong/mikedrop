@@ -577,7 +577,7 @@ export default function Spel() {
 
       {lijst?.length === 0 && !winnaar && (
         <div className="melding info knoppen">
-          Open eerst de Spotify-app en speel kort iets af. Kom daarna terug naar Mikester.
+          Open eerst de Spotify-app en speel kort iets af. Kom daarna terug naar Mike Drop.
           <a className="knop klein" href="spotify:">
             Spotify openen
           </a>

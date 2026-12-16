@@ -63,9 +63,9 @@ function pagesRoutesPlugin(): Plugin {
 }
 
 export default defineConfig(({ command, isPreview, mode }) => ({
-  // Op GitHub Pages draait de app onder /mikester/, lokaal gewoon onder /.
-  // Lokaal ontwikkelen op /, de gebouwde versie (en ite preview) op /mikester/.
-  base: command === 'build' || isPreview ? '/mikester/' : '/',
+  // Op GitHub Pages draait de app onder /mikedrop/, lokaal gewoon onder /.
+  // Lokaal ontwikkelen op /, de gebouwde versie (en ite preview) op /mikedrop/.
+  base: command === 'build' || isPreview ? '/mikedrop/' : '/',
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -86,8 +86,8 @@ export default defineConfig(({ command, isPreview, mode }) => ({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Mikester',
-        short_name: 'Mikester',
+        name: 'Mike Drop',
+        short_name: 'Mike Drop',
         description: 'Muziekspel met je eigen Spotify-playlists',
         lang: 'nl',
         theme_color: '#0D0B1A',

@@ -127,7 +127,7 @@ const INLOGCODE_PREFIX = 'mikester-login';
 
 /**
  * De terugkeer na het inloggen kwam in een venster zonder de inlogsleutel van de app.
- * Dat gebeurt op de iPhone: een Mikester op het beginscherm opent Spotify in een apart
+ * Dat gebeurt op de iPhone: een Mike Drop op het beginscherm opent Spotify in een apart
  * Safari-venster met een eigen opslag. De code moet dan met de hand terug naar de app.
  */
 export class InlogEldersFout extends Error {
@@ -181,7 +181,7 @@ export async function verwerkCallback(): Promise<void> {
  */
 export async function rondLoginAf(tekst: string): Promise<void> {
   const delen = /^\s*mikester-login:([A-Za-z0-9_-]+):([A-Za-z0-9_.~-]+)\s*$/.exec(tekst);
-  if (!delen) throw new Error('Dit is geen inlogcode van Mikester. Kopieer hem opnieuw in het andere venster.');
+  if (!delen) throw new Error('Dit is geen inlogcode van Mike Drop. Kopieer hem opnieuw in het andere venster.');
   const pkce = leesPkce();
   if (!pkce || !lopendeLogin()) {
     throw new Error('Deze login is verlopen. Tik op "Inloggen met Spotify" en probeer het opnieuw.');

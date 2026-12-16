@@ -1,5 +1,5 @@
 // Getoond als de terugkeer na het inloggen in een apart venster belandt (iPhone:
-// Mikester op het beginscherm opent Spotify in een Safari-venster met eigen opslag).
+// Mike Drop op het beginscherm opent Spotify in een Safari-venster met eigen opslag).
 // De inlogcode gaat dan via kopiëren en plakken terug naar de app.
 import { useEffect, useId, useRef, useState } from 'react';
 import { startLogin } from '../spotify/auth';
@@ -45,7 +45,7 @@ export default function InlogOverzetten({ inlogcode }: { inlogcode: string }) {
           Bijna ingelogd
         </h1>
         <p style={{ margin: 0 }}>
-          Spotify heeft je teruggestuurd naar een apart venster, niet naar de Mikester-app. Dat gebeurt soms op de
+          Spotify heeft je teruggestuurd naar een apart venster, niet naar de Mike Drop-app. Dat gebeurt soms op de
           iPhone. Zet de inlogcode zo over:
         </p>
         <ol className="lijst">
@@ -54,7 +54,7 @@ export default function InlogOverzetten({ inlogcode }: { inlogcode: string }) {
             Sluit dit venster: tik linksboven op <strong>Gereed</strong> (of het kruisje).
           </li>
           <li>
-            Tik in Mikester op <strong>Inloggen afronden</strong>.
+            Tik in Mike Drop op <strong>Inloggen afronden</strong>.
           </li>
         </ol>
         <span className="kopieer">
@@ -82,7 +82,7 @@ export default function InlogOverzetten({ inlogcode }: { inlogcode: string }) {
 
       <section className="kaart tekstblok knoppen">
         <p className="klein-tekst" style={{ margin: 0 }}>
-          Gebruik je Mikester hier gewoon in Safari, en niet als app op je beginscherm? Log dan in dit venster opnieuw in.
+          Gebruik je Mike Drop hier gewoon in Safari, en niet als app op je beginscherm? Log dan in dit venster opnieuw in.
         </p>
         <button type="button" className="knop secundair klein" onClick={opnieuw}>
           Opnieuw inloggen in dit venster

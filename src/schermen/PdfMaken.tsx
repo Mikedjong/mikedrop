@@ -77,7 +77,7 @@ export default function PdfMaken({ id }: { id: string }) {
       // Pas nu de (grote) PDF-code laden.
       const pdf = await import('../kaarten/pdf');
       const bytes = wat === 'kaarten' ? await pdf.maakKaartenPdf(set, gekozen, c) : await pdf.maakTestpagina(c);
-      const naam = wat === 'kaarten' ? `mikester-${set.id}.pdf` : 'mikester-testpagina.pdf';
+      const naam = wat === 'kaarten' ? `mikedrop-${set.id}.pdf` : 'mikedrop-testpagina.pdf';
       const bestand = new File([bytes as BlobPart], naam, { type: 'application/pdf' });
       setKlaar(bestand);
       downloadBestand(bestand);

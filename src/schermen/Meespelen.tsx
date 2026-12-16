@@ -47,7 +47,7 @@ export default function Meespelen({ code: uitAdres }: { code?: string }) {
     return (
       <main className="scherm">
         <Woordmerk />
-        <div className="melding info">Meespelen op eigen telefoon is in deze versie van Mikester nog niet ingesteld.</div>
+        <div className="melding info">Meespelen op eigen telefoon is in deze versie van Mike Drop nog niet ingesteld.</div>
         <button type="button" className="knop secundair" onClick={() => ga('/')}>
           Naar start
         </button>

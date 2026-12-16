@@ -10,7 +10,7 @@ export function maakKaartcode(setId: string, kaartId: string): string {
 
 export type Kaartcode = { setId: string; kaartId: string };
 
-/** Leest een gescande tekst. Null als het geen Mikester-kaart is. */
+/** Leest een gescande tekst. Null als het geen Mike Drop-kaart is. */
 export function leesKaartcode(tekst: string): Kaartcode | null {
   const m = /^MK:([^:\s]{1,40}):([^:\s]{1,10})$/i.exec(tekst.trim());
   if (!m || m[0].slice(0, 2).toUpperCase() !== KAARTCODE_PREFIX) return null;

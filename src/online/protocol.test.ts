@@ -102,7 +102,7 @@ describe('spelcode', () => {
     expect(toonCode('ABCDEFGHJKMN')).toBe('ABCD-EFGH-JKMN');
     expect(leesCode('abcd-efgh-jkmn')).toBe('ABCDEFGHJKMN');
     expect(leesCode(' ABCD EFGH JKMN ')).toBe('ABCDEFGHJKMN');
-    expect(leesCode('https://x.github.io/mikester/#/mee/ABCDEFGHJKMN')).toBe('ABCDEFGHJKMN');
+    expect(leesCode('https://x.github.io/mikedrop/#/mee/ABCDEFGHJKMN')).toBe('ABCDEFGHJKMN');
     expect(leesCode('ABCD-EFGH-JKM0')).toBeNull();
     expect(leesCode('ABC')).toBeNull();
   });

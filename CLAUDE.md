@@ -1,19 +1,18 @@
-# Mikester – projectinstructies voor Claude Code
+# Mike Drop – projectinstructies voor Claude Code
 
 ## Naam
-- Het spel en de app heten **Mikester** (bedacht en gemaakt door Mike).
-- Gebruik de naam overal: app-titel, PWA-manifest (`name` en `short_name`: "Mikester"), startscherm, laadscherm, app-icoon en de kaarten (klein logo/tekst op de QR-kant).
-- Repository- en mapnaam: `mikester`. GitHub Pages-adres wordt dan `https://<gebruikersnaam>.github.io/mikester/`.
-- **Logo:** gebruik `Mikester-logo.svg` (in de projectmap). Het is een M gevormd door twee muzieknoten. Niet opnieuw tekenen of aanpassen.
-  - App-icoon: logo in donker (#0D0B1A) op roze (#FF4FB0) met afgeronde hoeken. Maak daarvan PNG's in 192 en 512 px (ook een maskable-versie) voor het manifest, plus een favicon.
-  - Woordmerk: het logo als M, direct gevolgd door "ikester" in Unbounded 800.
-- **Huisstijl:** donker thema. Achtergrond #0D0B1A, vlakken #1A1630, randen #2E2850, tekst #F5F3FF, gedempte tekst #A9A3C9. Lettertypes: Unbounded (koppen, getallen) en Inter (tekst).
+- Het spel en de app heten **Mike Drop** (bedacht en gemaakt door Mike). Tot december 2026 heette het Mike Drop; hernoemd omdat dat te veel op Hitster leek.
+- Gebruik de naam overal: app-titel, PWA-manifest (`name` en `short_name`: "Mike Drop"), startscherm, app-icoon en de kaarten (klein "MIKE DROP" op de QR-kant).
+- Repository: `mikedrop`. GitHub Pages-adres: `https://<gebruikersnaam>.github.io/mikedrop/`. De lokale map heet nog `Mike Drop`.
+- **Bewust niet hernoemd** (anders raken gegevens, back-ups of geprinte kaarten kwijt): de opslag (`mikester.`-prefix in localStorage, IndexedDB-database `mikester`), het back-upformaat `mikester-kaartset`, de inlogcode `mikester-login:`, de Trusted Types-policy `mikester-sw` en de QR-code `MK:`. Ook de steelactie heet nog **"Mikester!"**, en de bonus **"MIKE DROP!"** heet net als het spel.
+- **Woordmerk** (`src/onderdelen/Woordmerk.tsx`, ontwerp december 2026): een schuine gouden stempel (rand goud #FFC94F, roze gloed) met **MIKE** (wit) en **DROP** (goud) onder elkaar in Unbounded 800, en ernaast een vallende roze microfoon met gouden valstreepjes (`VallendeMicrofoon`).
+- **App-icoon "Stempel MD":** gouden schuine stempel met de letters MD op donker (#0D0B1A), roze gloed. De favicon is alleen de gouden letters MD. Gemaakt door `npm run icons` (`scripts/make-icons.mjs`; de letters worden paden uit Unbounded 800 via fontkit).- **Huisstijl:** donker thema. Achtergrond #0D0B1A, vlakken #1A1630, randen #2E2850, tekst #F5F3FF, gedempte tekst #A9A3C9. Lettertypes: Unbounded (koppen, getallen) en Inter (tekst).
   - **Neonkleuren, elk met een eigen taak** (ontwerp december 2026, niet alles roze): roze #FF4FB0 (merk: logo, Mike Drop, winnaar), violet #A673FF (muziek: afspeelknop, equalizer), oranje #FF8A3D (beslissen: Spelen, Trek een kaart, Onthul, Volgende = `.knop.groot`), blauw #5B8CFF (gewone knoppen, keuzes), cyaan #4FE3F0 (jokers, hints, scannen), goud #FFC94F (munten, Mikester!), groen #3DDC97 (goed, `.knop.goedknop`), rood #FF6B6B (fout, verwijderen), lime #C5F94A (online meespelen, buzzer).
   - **Spelerkleuren:** elke speler een eigen neonkleur op volgorde (roze, cyaan, goud, violet, oranje, blauw, lime, groen); teams houden hun teamkleur. De kleur van wie aan de beurt is (`--spelerkleur`) kleurt de naam, de gloed van de afspeelknop en de rij in de stand. **Decenniumkleuren** voor kaarten in de tijdlijn en het onthulde jaartal (alleen na onthullen): 60s violet, 70s oranje, 80s roze, 90s cyaan, 00s lime, 10s blauw, 20s goud. Code: `src/onderdelen/kleuren.ts` (getest).
   - **Animaties:** `src/onderdelen/Effecten.tsx` (equalizer, confetti, rollend jaartal, trillen, View Transitions). Kaart trekken schuift in, onthullen draait de kaart om, de tijdlijnkaarten schuiven op hun plek (View Transition), Mike Drop met microfoon, schok, confetti en trillen; munt erbij/eraf (`MuntEffect`); winst in twee stappen: eerst het antwoord met "… heeft 10 kaarten!" en de knop "Naar de winnaar" (muziek speelt nog), dan het winnaarsscherm met opbouw ("En de winnaar is…", beker, naam, confetti, kaart-voor-kaart). Alleen bij een verse winst; na herladen meteen het eindscherm. Schermwissels: vooruit van rechts, terug van links. Altijd: geen spoilers, kleur nooit het enige signaal, bij `prefers-reduced-motion` alleen fades of niets, geen extra bibliotheken; trillen alleen waar het kan (niet op iOS).
   - **Geluidseffecten:** `src/onderdelen/geluid.ts` (`speel('munt')` enz.), door de app zelf gemaakt met Web Audio: geen bestanden, geen bibliotheek, geen netwerk. Kort houden, zodat Spotify niet onderbroken wordt (op iPhone `navigator.audioSession.type = 'ambient'`). Aan/uit en volume in Instellingen (`geluidAan`, `geluidVolume`), aan/uit ook in het spelmenu. Gasten horen dezelfde geluiden op hun eigen telefoon (gestuurd door veranderingen in de spelstand: `useGastGeluiden` in `src/schermen/Meespelen.tsx`). Niveau: flink versterkt (`VERSTERKING`) met een begrenzer, want telefoonspeakers zijn zacht naast muziek (feedback Mike, december 2026). Geen achtergrondmuziek (bewuste keuze van Mike).
   - Lettertypes **lokaal meeleveren** (bijv. via `@fontsource`), niet via Google Fonts laden: werkt offline in de PWA en stuurt geen verzoeken naar Google.
-- Naam, logo en ontwerp van Hitster komen nergens in de app of op de kaarten. Mikester heeft een eigen ontwerp.
+- Naam, logo en ontwerp van Hitster komen nergens in de app of op de kaarten. Mike Drop heeft een eigen ontwerp.
 
 ## Wat we bouwen
 Een eigen muziek-tijdlijnspel, geïnspireerd op Hitster, als web-app (PWA), alleen voor privégebruik met vrienden.
@@ -29,7 +28,7 @@ Met deze app maken we sets van onze eigen Spotify-playlists.
 ## Techniek
 - Vite + React + TypeScript, als PWA (manifest, service worker, installeerbaar via "Toevoegen aan startscherm").
 - Opslag lokaal in IndexedDB (bijvoorbeeld via `idb` of Dexie).
-- Hosting: GitHub Pages, deployment via GitHub Actions. Houd rekening met het base-pad (`/mikester/`).
+- Hosting: GitHub Pages, deployment via GitHub Actions. Houd rekening met het base-pad (`/mikedrop/`).
   - De route `/callback` moet ook op GitHub Pages werken (GitHub Pages kent geen SPA-routing): maak bij de build een echte `callback/index.html` of gebruik een `404.html`-terugval.
 - **Al in fase 1 deployen**, zodat alles vanaf het begin op de S25 getest kan worden (de telefoon kan `127.0.0.1` op de pc niet bereiken).
 - QR scannen: gebruik een bewezen bibliotheek (bijvoorbeeld `html5-qrcode` of `@zxing/browser`). De camera werkt alleen via https of op 127.0.0.1.
@@ -40,7 +39,7 @@ Met deze app maken we sets van onze eigen Spotify-playlists.
 ## Spotify-integratie
 - Inloggen via Authorization Code Flow **met PKCE**. Nooit een client secret gebruiken of opslaan.
 - Client ID komt uit `.env` (`VITE_SPOTIFY_CLIENT_ID`). Een Client ID mag openbaar zijn.
-- Redirect URI's (met slash aan het eind, zodat GitHub Pages niet hoeft door te sturen): `http://127.0.0.1:5173/callback/` (lokaal, Spotify accepteert geen `localhost`) en `https://<gebruikersnaam>.github.io/mikester/callback/`. In Vite het base-pad `/mikester/` alleen bij de build gebruiken, zodat lokaal `/callback/` werkt.
+- Redirect URI's (met slash aan het eind, zodat GitHub Pages niet hoeft door te sturen): `http://127.0.0.1:5173/callback/` (lokaal, Spotify accepteert geen `localhost`) en `https://<gebruikersnaam>.github.io/mikedrop/callback/`. In Vite het base-pad `/mikedrop/` alleen bij de build gebruiken, zodat lokaal `/callback/` werkt.
 - Scopes: alleen wat nodig is: `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private`, `playlist-read-collaborative`.
 - Tokens opslaan in localStorage, de refresh token automatisch gebruiken. Duidelijke "Uitloggen"-knop.
 - **iPhone:** in een geïnstalleerde PWA op iOS kan het inloggen in Safari terechtkomen (aparte opslag). Opgelost in fase 6: komt de terugkeer in een venster zonder PKCE-sleutel, dan toont de app een inlogcode om te kopiëren; in de app tik je "Inloggen afronden" (`InlogEldersFout`, `rondLoginAf` in `src/spotify/auth.ts`). De installatie-uitleg staat op `#/installeren`.
@@ -59,7 +58,7 @@ Met deze app maken we sets van onze eigen Spotify-playlists.
 - Lukt afspelen van een kaart niet (nummer niet meer beschikbaar), dan melden en een nieuwe kaart trekken.
 
 ## Spoilers buiten de app
-De app verbergt alles vóór het onthullen, maar de telefoon zelf kan het nummer verraden (Spotify-melding, vergrendelscherm, bluetooth-speakers of auto's met display). Toon bij de eerste keer spelen een tip: trek de meldingenbalk niet omlaag, houd Mikester open (dan gaat het scherm niet op slot) en leg je scherm weg van de anderen.
+De app verbergt alles vóór het onthullen, maar de telefoon zelf kan het nummer verraden (Spotify-melding, vergrendelscherm, bluetooth-speakers of auto's met display). Toon bij de eerste keer spelen een tip: trek de meldingenbalk niet omlaag, houd Mike Drop open (dan gaat het scherm niet op slot) en leg je scherm weg van de anderen.
 - Getest op de S25 (One UI): de mediaspeler van Spotify in het snelle paneel is niet te verbergen. Spotify-meldingen **uitzetten** werkt niet: dan mag Spotify niet op de achtergrond spelen en geeft de API een 403. Wel uit te zetten: muziek in de Now bar op het vergrendelscherm en de "live-melding" in de statusbalk.
 
 ## Datamodel
@@ -199,7 +198,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 - Stand en tijdlijnen blijven bewaard als de app per ongeluk sluit (IndexedDB).
 
 ## Meespelen op eigen telefoon (fase 7, pas bouwen als fase 1–6 werken)
-- Mike (host) start een spel en krijgt een **spelcode + QR-code** op zijn scherm. Vrienden scannen die en openen Mikester in hun browser. Geen Spotify, geen account en geen installatie nodig voor gasten.
+- Mike (host) start een spel en krijgt een **spelcode + QR-code** op zijn scherm. Vrienden scannen die en openen Mike Drop in hun browser. Geen Spotify, geen account en geen installatie nodig voor gasten.
 - Bij teamspel kiest een gast na zijn naam ook zijn team (of de host deelt hem in). Op zijn telefoon ziet hij dan de gegevens van zijn team, en de buzzer en Mikester! gelden voor zijn team.
 - Gasten vullen hun naam in en zien op hun eigen telefoon:
   - hun eigen tijdlijn, kaarten, munten en jokers;
@@ -231,7 +230,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 - CSP (meta-tag, alleen in de build) dwingt Trusted Types af: nooit `innerHTML`, `dangerouslySetInnerHTML`, `eval` of HTML uit strings bouwen. De enige policy is `mikester-sw` (service worker registreren, `src/serviceWorker.ts`). Een nieuwe dienst = `connect-src` in `vite.config.ts` uitbreiden én het privacydocument en het Privacy-scherm bijwerken.
 - Alleen opslaan met de prefix `mikester.` (localStorage) of in de IndexedDB-database `mikester`, zodat "Alle gegevens wissen" (Privacy-scherm) alles vindt.
 - Uitloggen wist alle Spotify-gegevens van het toestel. Spotify-tokens staan bewust in localStorage (geen server); de risico's worden beperkt door de strenge CSP.
-- Na elke wijziging aan de CSP de gebouwde versie testen met `vite preview` (launch-config `mikester-preview`, `http://127.0.0.1:4173/mikester/`): de CSP geldt niet in `npm run dev`.
+- Na elke wijziging aan de CSP de gebouwde versie testen met `vite preview` (launch-config `mikester-preview`, `http://127.0.0.1:4173/mikedrop/`): de CSP geldt niet in `npm run dev`.
 
 ## Modern Web Guidance
 - Alle web-UI, CSS en client-side JavaScript bouwen volgens de skill **modern-web-guidance**: vóór het bouwen van een onderdeel zoeken en de gids ophalen, en de code daaraan toetsen.
@@ -241,7 +240,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 
 ## Werkwijze
 Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen:
-0. Voorbereiding (handmatig, met uitleg): logo in de projectmap, GitHub-repository `mikester` (openbaar, Pages-bron "GitHub Actions"), Spotify-app in het Developer Dashboard (redirect-URI's, Client ID). De eigenaar van de Spotify-app hoeft niet in User Management te staan.
+0. Voorbereiding (handmatig, met uitleg): logo in de projectmap, GitHub-repository `mikester`, later hernoemd naar `mikedrop` (openbaar, Pages-bron "GitHub Actions"), Spotify-app in het Developer Dashboard (redirect-URI's, Client ID). De eigenaar van de Spotify-app hoeft niet in User Management te staan.
 1. Projectopzet, PWA-basis, huisstijl en iconen, Spotify-login met PKCE, één vast nummer afspelen op de telefoon. Eerst de actuele Spotify-API controleren. **Meteen deployen naar GitHub Pages via GitHub Actions.**
 2. Kaartsets: playlist importeren, jaartallen bewerken (incl. "Jaar opzoeken"), opslaan in IndexedDB, JSON export/import.
 3. Speelscherm + modus zonder kaarten (willekeurig trekken, onthullen, sets kiezen).

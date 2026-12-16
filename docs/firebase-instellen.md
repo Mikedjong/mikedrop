@@ -7,9 +7,9 @@ Je hebt een Google-account nodig.
 
 1. Ga naar **console.firebase.google.com** en log in met je Google-account.
 2. Klik op **Een project maken** (of **Create a project** / **Get started with a Firebase project**).
-3. Projectnaam: `mikester`. Firebase maakt er zelf een unieke ID van, bijvoorbeeld `mikester-1a2b3`.
+3. Projectnaam: `Mike Drop`. Firebase maakt er zelf een unieke ID van, bijvoorbeeld `mike-drop-1a2b3`.
 4. Accepteer de voorwaarden en klik **Doorgaan**.
-5. **Gemini in Firebase**: mag uit. **Google Analytics**: zet dit **uit** (Mikester gebruikt geen analytics).
+5. **Gemini in Firebase**: mag uit. **Google Analytics**: zet dit **uit** (Mike Drop gebruikt geen analytics).
 6. Klik **Project maken** en wacht tot het klaar is. Klik **Doorgaan**.
 
 Je zit nu op het **Spark**-abonnement (gratis). Kies nooit **Upgraden** of **Blaze**: dat is niet nodig.
@@ -44,14 +44,14 @@ Pas je deze regels later aan, plak dan opnieuw de nieuwste versie van `database.
 
 1. Klik linksboven op het tandwieltje → **Projectinstellingen** (Project settings).
 2. Onderaan bij **Je apps**: klik op het icoon **</>** (Web).
-3. Bijnaam: `Mikester`. Vink **Firebase Hosting niet** aan. Klik **App registreren**.
+3. Bijnaam: `Mike Drop`. Vink **Firebase Hosting niet** aan. Klik **App registreren**.
 4. Je ziet nu een stukje code met `const firebaseConfig = { ... }`. Je hebt er twee regels uit nodig:
    - `apiKey: "AIza..."`
-   - `databaseURL: "https://mikester-...-default-rtdb.europe-west1.firebasedatabase.app"`
+   - `databaseURL: "https://mike-drop-...-default-rtdb.europe-west1.firebasedatabase.app"`
 
    Staat er geen `databaseURL`? Kijk dan in **Realtime Database**: het adres staat bovenaan het
    tabblad **Gegevens** (Data), en begint met `https://` en eindigt op `firebasedatabase.app`.
-5. Klik **Doorgaan naar console**. Je hoeft geen bibliotheek te installeren: Mikester heeft die niet nodig.
+5. Klik **Doorgaan naar console**. Je hoeft geen bibliotheek te installeren: Mike Drop heeft die niet nodig.
 
 ## 6. Stuur deze twee waarden door
 
@@ -68,5 +68,5 @@ De gegevens komen in `.env` (op je pc) en in `.github/workflows/deploy.yml` (voo
   en één testspel, probeert toegestane en verboden dingen, en ruimt het testspel weer op.
 - Oude anonieme gebruikers zie je onder **Authentication → Gebruikers**. Ze bevatten geen namen of
   e-mailadressen. Verwijderen mag, maar hoeft niet.
-- Firebase stuurt soms e-mails over "onveilige regels" of gebruik. Bij de regels van Mikester hoort
+- Firebase stuurt soms e-mails over "onveilige regels" of gebruik. Bij de regels van Mike Drop hoort
   dat niet; krijg je zo'n melding, kijk dan of de regels van stap 4 nog kloppen.

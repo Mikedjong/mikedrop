@@ -51,7 +51,7 @@ describe('export en import', () => {
 
   it('weigert ongeldige bestanden met een duidelijke melding', () => {
     expect(() => leesSet('geen json')).toThrow('geen geldig JSON');
-    expect(() => leesSet('{"naam":"x"}')).toThrow('geen Mikester-kaartset');
+    expect(() => leesSet('{"naam":"x"}')).toThrow('geen Mike Drop-kaartset');
     expect(() => leesSet('{"id":"x","naam":"X","kaarten":[{"trackId":"kort"}]}')).toThrow('Kaart 1');
     expect(() => leesSet('{"id":"Hoofd Letters","naam":"X","kaarten":[]}')).toThrow('naam of ID');
   });

@@ -126,7 +126,7 @@ export async function afspeelstatus(): Promise<Afspeelstatus | null> {
 /** Spotify is op geen enkel apparaat bereikbaar (de app is dicht of slaapt). */
 export class GeenApparaatFout extends Error {
   constructor() {
-    super('Spotify is niet bereikbaar op je telefoon. Open de Spotify-app, speel kort iets af en kom terug naar Mikester.');
+    super('Spotify is niet bereikbaar op je telefoon. Open de Spotify-app, speel kort iets af en kom terug naar Mike Drop.');
   }
 }
 
