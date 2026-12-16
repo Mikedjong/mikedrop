@@ -8,11 +8,13 @@ import App from './App';
 import { BevestigProvider } from './onderdelen/Bevestig';
 import { registreerServiceWorker } from './serviceWorker';
 import { vraagBlijvendeOpslag } from './onderdelen/blijvendeOpslag';
+import NieuweVersie from './onderdelen/NieuweVersie';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BevestigProvider>
       <App />
+      <NieuweVersie />
     </BevestigProvider>
   </StrictMode>,
 );

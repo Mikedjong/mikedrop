@@ -110,6 +110,10 @@ export default defineConfig(({ command, isPreview, mode }) => ({
         // De PDF-maker is groot en alleen nodig bij "PDF maken": niet vooraf opslaan.
         globIgnores: ['**/pdf-*.js'],
         navigateFallback: 'index.html',
+        // Een nieuwe versie meteen actief maken, ook als de app nog openstaat (laptop,
+        // app op de achtergrond). Anders wacht hij tot alle vensters dicht zijn.
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

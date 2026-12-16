@@ -27,6 +27,7 @@ Met deze app maken we sets van onze eigen Spotify-playlists.
 
 ## Techniek
 - Vite + React + TypeScript, als PWA (manifest, service worker, installeerbaar via "Toevoegen aan startscherm").
+  - **Updates:** de service worker neemt een nieuwe versie meteen over (`skipWaiting` + `clientsClaim` in `vite.config.ts`; oudere versies krijgen het bericht `SKIP_WAITING`). De app kijkt elk half uur en bij terugkomen of er een update is en toont dan bovenaan "Er is een nieuwe versie" met **Vernieuwen** (`src/onderdelen/NieuweVersie.tsx`, `src/serviceWorker.ts`). Daarvóór wachtte een update tot alle vensters van de app dicht waren (laptop-tabblad bleef oud, december 2026).
 - Opslag lokaal in IndexedDB (bijvoorbeeld via `idb` of Dexie).
 - Hosting: GitHub Pages, deployment via GitHub Actions. Houd rekening met het base-pad (`/mikedrop/`).
   - De route `/callback` moet ook op GitHub Pages werken (GitHub Pages kent geen SPA-routing): maak bij de build een echte `callback/index.html` of gebruik een `404.html`-terugval.
