@@ -188,7 +188,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
     - **Eerste letter van de artiest.**
     - **Eerste letter van de titel.**
   - **Later toe te voegen hints:** albumhoes sterk vervaagd; "vóór of na 2000"; het nummer op een ander moment laten verder spelen; hints uit handmatige velden (land, solo/band, genre).
-- **Stelen – "Mikester!" (instelbaar, standaard aan):** als een speler zijn kaart heeft neergelegd en vóór het onthullen, mag een andere speler een munt inzetten en zelf een plek in díe tijdlijn aanwijzen. Ligt de speler fout en de steler goed, dan gaat de kaart naar de tijdlijn van de steler. Ligt de steler fout, dan is zijn munt weg. In de app: knop "Mikester!" op het speelscherm → kies de steler → kies de plek.
+- **Stelen – "Mikester!" (instelbaar, standaard aan):** pas als de speler aan de beurt zijn kaart heeft **neergelegd** ("Leg de kaart hier"; daarna ligt die plek vast) en vóór het onthullen, mag een andere speler een munt inzetten en zelf een plek in díe tijdlijn aanwijzen. Ligt de speler fout en de steler goed, dan gaat de kaart naar de tijdlijn van de steler. Ligt de steler fout, dan is zijn munt weg. In de app: knop "Mikester!" op het speelscherm → kies de steler → kies de plek. Kan niemand stelen (niemand anders heeft een munt), dan onthult de speler meteen zonder apart te leggen. Spellen van vóór december 2026 houden de oude regel (`eerstLeggen` in de spelstand).
 - Munten tellen **niet** als kaart. Ze zijn een eigen manier om te winnen (zie Winnaar).
 - Toon per speler duidelijk: aantal kaarten in de tijdlijn en aantal munten.
 - Gelijk jaartal telt als goed.
@@ -207,6 +207,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
   - hun eigen tijdlijn, kaarten, munten en jokers;
   - de stand van iedereen en wie er aan de beurt is;
   - na het onthullen: jaar, artiest en titel.
+- **Alleen wie aan de beurt is legt de kaart.** Speelt die op een eigen telefoon, dan legt en onthult de host niet voor hem; alleen als die telefoon het niet doet, kan de host de beurt overnemen via het spelmenu ("Beurt hier spelen").
 - **Zelf je beurt spelen (december 2026):** een gast die aan de beurt is (bij teams: elk lid van het team aan de beurt) trekt de kaart, bedient de muziek (pauze, +10 s, opnieuw), kiest zijn plek, onthult, geeft aan of hij artiest en titel wist (of Mike Drop) en tikt Volgende. De host voert geldige acties meteen uit (`verzoekGeldig` in `src/online/protocol.ts`, getest) en kan alles ongedaan maken. Ook "Naar de winnaar" kan vanaf een gast; gasten zien eerst de onthulling en pas daarna de winnaar (`winnaarTonen` in de spelstand).
 - **Buzzer voor de open ronde:** tijdens het luisteren tikt een gast "Ik weet het!" en typt artiest en titel. Na het onthullen, als de speler aan de beurt "Nee" zei, keurt het spel de antwoorden zelf in volgorde van versturen (`src/spel/vergelijk.ts`, vergevingsgezind voor tikfouten, getest): fout = munt kwijt, de eerste die goed is krijgt een munt. De getypte antwoorden blijven bij de host en ziet alleen de host (na het onthullen), om te kunnen corrigeren.
 - Knop "Mikester!" (stelen) en "Joker" ook op de telefoon van de gast. Die gaan meteen door (de app controleert of het mag).

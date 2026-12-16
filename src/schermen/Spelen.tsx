@@ -285,6 +285,7 @@ export default function Spelen({ stap }: { stap: number }) {
 
     const actie: Actie = {
       type: 'start',
+      eerstLeggen: true,
       modus,
       setIds,
       instellingen: { ...regels, doelKaarten, doelMunten, startJokers },

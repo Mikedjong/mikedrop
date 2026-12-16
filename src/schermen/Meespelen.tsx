@@ -483,6 +483,15 @@ function Gastscherm({
   const mijnBuzz = staat.buzzers.indexOf(spelerId);
   const plek = lokalePlek ?? staat.plek;
   const naam = (sid: string) => naamVan(staat.spelers.find((s) => s.id === sid) ?? { naam: '' });
+  // Nieuwe spellen: wie aan de beurt is, legt eerst de kaart neer; daarna pas Mikester!.
+  const eerstLeggen = !!staat.regels.eerstLeggen;
+  const gelegd = eerstLeggen ? staat.plek : null;
+  const kanGestolenWorden =
+    staat.regels.stelen &&
+    staat.spelers.some(
+      (s) => s.id !== aanBeurt.id && s.munten > 0 && !staat.stelers.some((st) => st.spelerId === s.id),
+    );
+  const moetLeggen = eerstLeggen && gelegd === null && kanGestolenWorden;
 
   // Het scherm kleurt mee met wie aan de beurt is (of met de winnaar).
   const kleur = kleurVar(spelerKleur(staat.spelers, (winnaar || aanBeurt).id));
@@ -719,25 +728,52 @@ function Gastscherm({
 
           {mijnBeurt ? (
             <>
-              <TijdlijnKiezen
-                tijdlijn={metSleutel(aanBeurt.tijdlijn)}
-                plek={plek}
-                bezet={bezet}
-                bijKiezen={(p) => {
-                  speel('tik');
-                  setLokalePlek(p);
-                  void vraag('plek', { plek: p });
-                }}
-                legend={ik.leden ? 'Waar leggen jullie de kaart?' : 'Waar leg jij de kaart?'}
-              />
-              <button
-                type="button"
-                className="knop groot onthulknop"
-                disabled={bezig}
-                onClick={() => (plek === null ? setFout('Kies eerst een plek in de tijdlijn.') : vraag('onthul', { plek }))}
-              >
-                Onthul
-              </button>
+              {/* Altijd aanwezig, zodat schermlezers "… de kaart gelegd" voorlezen. */}
+              <div role="status">
+                {gelegd !== null && (
+                  <p className="melding info legt-elders">
+                    {ik.leden ? 'Jullie hebben' : 'Je hebt'} de kaart gelegd: {plekTekst(aanBeurt.tijdlijn, gelegd)}.
+                    {kanGestolenWorden && ' Nu mogen de anderen Mikester! doen.'}
+                  </p>
+                )}
+              </div>
+              {gelegd !== null ? null : (
+                <TijdlijnKiezen
+                  tijdlijn={metSleutel(aanBeurt.tijdlijn)}
+                  plek={plek}
+                  bezet={bezet}
+                  bijKiezen={(p) => {
+                    speel('tik');
+                    setLokalePlek(p);
+                    // Oudere spellen: de host volgt de gekozen plek live. Nieuwe: pas bij "Leg".
+                    if (!eerstLeggen) void vraag('plek', { plek: p });
+                  }}
+                  legend={ik.leden ? 'Waar leggen jullie de kaart?' : 'Waar leg jij de kaart?'}
+                />
+              )}
+              {moetLeggen ? (
+                <button
+                  type="button"
+                  className="knop groot onthulknop"
+                  disabled={bezig}
+                  onClick={() => (plek === null ? setFout('Kies eerst een plek in de tijdlijn.') : vraag('plek', { plek }))}
+                >
+                  Leg de kaart hier
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="knop groot onthulknop"
+                  disabled={bezig}
+                  onClick={() => {
+                    const p = gelegd ?? plek;
+                    if (p === null) setFout('Kies eerst een plek in de tijdlijn.');
+                    else void vraag('onthul', { plek: p });
+                  }}
+                >
+                  Onthul
+                </button>
+              )}
               {verzoekMag(staat, spelerId, 'joker') && staat.hintKeuze.length > 0 && (
                 <details className="kaart paneel joker">
                   <summary>
@@ -762,10 +798,19 @@ function Gastscherm({
             </>
           ) : (
             <>
-              {staat.plek !== null && (
+              {staat.plek !== null ? (
                 <p className="klein-tekst gast-uitleg">
-                  {naamVan(aanBeurt)} legt de kaart {plekTekst(aanBeurt.tijdlijn, staat.plek)}.
+                  {naamVan(aanBeurt)} {eerstLeggen ? 'heeft de kaart gelegd' : 'legt de kaart'}{' '}
+                  {plekTekst(aanBeurt.tijdlijn, staat.plek)}.
                 </p>
+              ) : (
+                eerstLeggen &&
+                kanGestolenWorden &&
+                ik.munten > 0 && (
+                  <p className="klein-tekst gast-uitleg">
+                    Eerst legt {naamVan(aanBeurt)} de kaart neer. Daarna kun je Mikester! doen.
+                  </p>
+                )
               )}
               {staat.stelers.length > 0 && (
                 <ul className="stelers kale-lijst" role="list">
@@ -799,7 +844,12 @@ function Gastscherm({
                         tijdlijn={metSleutel(aanBeurt.tijdlijn)}
                         plek={stelPlek}
                         bezet={
-                          staat.plek === null ? bezet : new Map([...bezet, [staat.plek, `gekozen door ${naamVan(aanBeurt)}`]])
+                          staat.plek === null
+                            ? bezet
+                            : new Map([
+                                ...bezet,
+                                [staat.plek, `${eerstLeggen ? 'gelegd' : 'gekozen'} door ${naamVan(aanBeurt)}`],
+                              ])
                         }
                         bijKiezen={setStelPlek}
                         legend={`Waar hoort het nummer in de tijdlijn van ${naamVan(aanBeurt)}?`}

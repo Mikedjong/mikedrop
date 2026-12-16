@@ -74,6 +74,8 @@ export type PubliekeStaat = {
     stelen: boolean;
     mikeDrop: boolean;
     meerdereJokers: boolean;
+    /** Eerst legt wie aan de beurt is, daarna mag er gestolen worden (nieuwe spellen). */
+    eerstLeggen?: boolean;
   };
   spelers: PubliekeSpeler[];
   beurt: number;
@@ -142,6 +144,7 @@ export function publiekeStaat(t: Toestand, extra: Extra): PubliekeStaat {
       stelen: t.instellingen.stelen,
       mikeDrop: t.instellingen.mikeDrop,
       meerdereJokers: t.instellingen.meerdereJokers,
+      ...(t.eerstLeggen ? { eerstLeggen: true } : {}),
     },
     spelers: t.spelers.map((s) => {
       const p: PubliekeSpeler = {
@@ -176,7 +179,15 @@ export function publiekeStaat(t: Toestand, extra: Extra): PubliekeStaat {
     winnaar: t.winnaar,
     koppelingen: extra.koppelingen,
     afgehandeld: extra.afgehandeld,
-    plek: t.fase === 'luisteren' && typeof extra.plek === 'number' ? extra.plek : null,
+    // Met de nieuwe regel: waar de kaart neergelegd is. Anders de plek die nu gekozen is.
+    plek:
+      t.fase !== 'luisteren'
+        ? null
+        : t.eerstLeggen
+          ? (t.gelegd ?? null)
+          : typeof extra.plek === 'number'
+            ? extra.plek
+            : null,
     speelt: !!extra.speelt,
     winnaarTonen: !!t.winnaar && !!extra.winnaarTonen,
     buzzers: t.fase === 'luisteren' || t.fase === 'onthuld' ? (extra.buzzers ?? []) : [],
@@ -363,7 +374,7 @@ export function nieuweGasten(gasten: Gast[], koppelingen: Record<string, Koppeli
 
 type Spelbeeld = Pick<
   PubliekeStaat,
-  'fase' | 'beurt' | 'spelers' | 'stelers' | 'regels' | 'hints' | 'onthuld' | 'winnaar' | 'winnaarTonen' | 'buzzers'
+  'fase' | 'beurt' | 'spelers' | 'stelers' | 'regels' | 'hints' | 'onthuld' | 'winnaar' | 'winnaarTonen' | 'buzzers' | 'plek'
 >;
 
 /** Mag deze speler nu dit verzoek doen? (Op de telefoon van de gast én bij de host.) */
@@ -383,6 +394,8 @@ export function verzoekMag(s: Spelbeeld, spelerId: string, soort: VerzoekSoort):
       return (
         s.fase === 'luisteren' &&
         s.regels.stelen &&
+        // Eerst legt wie aan de beurt is; pas daarna mag er gestolen worden.
+        (!s.regels.eerstLeggen || s.plek !== null) &&
         !mijnBeurt &&
         speler.munten > 0 &&
         !s.stelers.some((st) => st.spelerId === spelerId)
@@ -414,9 +427,11 @@ export function verzoekGeldig(s: PubliekeStaat, v: Verzoek & { spelerId: string 
       return !!v.hint && s.hintKeuze.some((h) => h.id === v.hint);
     case 'steel':
       return plekOk(v.plek) && !gestolen(v.plek) && v.plek !== s.plek;
+    // Met de nieuwe regel is "plek" het neerleggen: één keer per beurt.
     case 'plek':
+      return plekOk(v.plek) && !gestolen(v.plek) && (!s.regels.eerstLeggen || s.plek === null);
     case 'onthul':
-      return plekOk(v.plek) && !gestolen(v.plek);
+      return plekOk(v.plek) && !gestolen(v.plek) && (!s.regels.eerstLeggen || s.plek === null || v.plek === s.plek);
     case 'buzz':
       return !!v.artiest && !!v.titel;
     case 'antwoord':

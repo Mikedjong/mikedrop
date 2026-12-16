@@ -111,6 +111,14 @@ export type Toestand = {
   hints: string[];
   /** Mikester!-pogingen van deze beurt (vóór het onthullen). */
   stelers: Steel[];
+  /**
+   * Nieuwe spelregel (december 2026): wie aan de beurt is, legt eerst de kaart neer
+   * (actie "leg"); pas daarna mogen anderen stelen. Ontbreekt bij oudere spellen:
+   * die spelen verder met de oude regel, zodat hun geschiedenis niet verandert.
+   */
+  eerstLeggen?: boolean;
+  /** De plek waar de kaart deze beurt is neergelegd (alleen met eerstLeggen). */
+  gelegd?: number | null;
   uitslag: Uitslag | null;
   antwoord: Antwoord | null;
   /** Open ronde van deze beurt, in volgorde. */
@@ -141,11 +149,15 @@ export type Actie =
       /** Bij teams: de teams (met hun leden). */
       spelers: NieuweSpeler[];
       modus?: Modus;
+      /** Eerst leggen, dan pas stelen (nieuwe spellen). */
+      eerstLeggen?: boolean;
     }
   /** Trek een kaart. Ook tijdens "luisteren": dan vervangt hij een kaart die niet afspeelde. */
   | { type: 'trek'; kaart: KaartInfo; startMs: number }
   | { type: 'joker'; hintId: string }
   | { type: 'steel'; spelerId: string; plek: number }
+  /** Wie aan de beurt is, legt de kaart neer (daarna mag er gestolen worden). */
+  | { type: 'leg'; plek: number }
   | { type: 'onthul'; plek: number }
   | { type: 'antwoord'; uitkomst: Antwoord }
   | { type: 'openRonde'; spelerId: string; goed: boolean }
@@ -231,6 +243,7 @@ const LEGE_BEURT = {
   startMs: 0,
   hints: [] as string[],
   stelers: [] as Steel[],
+  gelegd: null as number | null,
   uitslag: null,
   antwoord: null,
   openRonde: [] as { spelerId: string; goed: boolean }[],
@@ -255,6 +268,7 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       gespeeld: namen.map((s) => s.startkaart.sleutel),
       winnaar: null,
       beurten: 0,
+      ...(a.eerstLeggen ? { eerstLeggen: true } : {}),
     };
   }
   if (!t || t.fase === 'afgelopen') return t;
@@ -265,6 +279,8 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       if (t.fase !== 'trekken' && t.fase !== 'luisteren') return t;
       return {
         ...t,
+        // Een vervangende kaart (de vorige speelde niet af): opnieuw leggen en stelen.
+        ...(t.eerstLeggen ? { gelegd: null, stelers: [] } : {}),
         fase: 'luisteren',
         kaart: a.kaart,
         startMs: a.startMs,
@@ -282,8 +298,16 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
       };
     }
 
+    case 'leg': {
+      if (!t.eerstLeggen || t.fase !== 'luisteren' || t.gelegd != null) return t;
+      if (!Number.isInteger(a.plek) || a.plek < 0 || a.plek > aanBeurt.tijdlijn.length) return t;
+      return { ...t, gelegd: a.plek };
+    }
+
     case 'steel': {
       if (t.fase !== 'luisteren' || !t.instellingen.stelen) return t;
+      // Eerst legt wie aan de beurt is; daarna een andere plek.
+      if (t.eerstLeggen && (t.gelegd == null || a.plek === t.gelegd)) return t;
       const steler = t.spelers.find((s) => s.id === a.spelerId);
       if (!steler || steler.id === aanBeurt.id || steler.munten < 1) return t;
       if (t.stelers.some((s) => s.spelerId === a.spelerId || s.plek === a.plek)) return t;
@@ -294,6 +318,7 @@ export function pasToe(t: Toestand | null, a: Actie): Toestand | null {
     case 'onthul': {
       if (t.fase !== 'luisteren' || !t.kaart) return t;
       if (a.plek < 0 || a.plek > aanBeurt.tijdlijn.length) return t;
+      if (t.eerstLeggen && t.gelegd != null && a.plek !== t.gelegd) return t;
       if (t.stelers.some((s) => s.plek === a.plek)) return t;
       const kaart = t.kaart;
       const goed = plekKlopt(aanBeurt.tijdlijn, a.plek, kaart.jaar);
@@ -453,6 +478,8 @@ export function laatsteActieTekst(acties: Actie[]): string | null {
       return 'joker';
     case 'steel':
       return `Mikester! van ${naam(a.spelerId)}`;
+    case 'leg':
+      return 'kaart neerleggen';
     case 'onthul':
       return 'onthullen';
     case 'antwoord':

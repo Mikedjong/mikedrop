@@ -449,3 +449,69 @@ describe('teams', () => {
     expect(laatsteActieTekst(acties)).toBe('Mo verwijderen');
   });
 });
+
+describe('eerst leggen, dan Mikester! (nieuwe spellen)', () => {
+  // Zelfde opbouw als hierboven, maar met de nieuwe regel: Bram heeft een munt,
+  // Anna is aan de beurt met [1950, 1980] en de kaart is 1990 (hoort op plek 2).
+  const nieuw = (...acties: Actie[]) => {
+    const s = start() as Extract<Actie, { type: 'start' }>;
+    return speelAf([
+      { ...s, eerstLeggen: true },
+      trek(1950),
+      { type: 'onthul', plek: 0 },
+      { type: 'antwoord', uitkomst: 'fout' },
+      { type: 'openRonde', spelerId: 'b', goed: true },
+      { type: 'volgende' },
+      trek(2010),
+      { type: 'onthul', plek: 1 },
+      { type: 'volgende' },
+      trek(1990),
+      ...acties,
+    ])!;
+  };
+
+  it('stelen kan pas als de kaart ligt', () => {
+    const t = nieuw();
+    expect(t.gelegd).toBeNull();
+    expect(pasToe(t, { type: 'steel', spelerId: 'b', plek: 2 })).toBe(t);
+    const gelegd = nieuw({ type: 'leg', plek: 0 });
+    expect(gelegd.gelegd).toBe(0);
+    const gestolen = pasToe(gelegd, { type: 'steel', spelerId: 'b', plek: 2 })!;
+    expect(gestolen.stelers).toEqual([{ spelerId: 'b', plek: 2 }]);
+  });
+
+  it('niet op de plek waar de kaart al ligt', () => {
+    const t = nieuw({ type: 'leg', plek: 2 });
+    expect(pasToe(t, { type: 'steel', spelerId: 'b', plek: 2 })).toBe(t);
+  });
+
+  it('gelegd is gelegd: niet nog eens leggen, en onthullen op die plek', () => {
+    const t = nieuw({ type: 'leg', plek: 0 }, { type: 'steel', spelerId: 'b', plek: 2 });
+    expect(pasToe(t, { type: 'leg', plek: 1 })).toBe(t);
+    expect(pasToe(t, { type: 'onthul', plek: 1 })).toBe(t);
+    const uit = pasToe(t, { type: 'onthul', plek: 0 })!;
+    expect(uit.uitslag).toMatchObject({ goed: false, kaartNaar: 'b' });
+  });
+
+  it('zonder stelers mag je ook meteen onthullen', () => {
+    const t = nieuw({ type: 'onthul', plek: 2 });
+    expect(t.uitslag).toMatchObject({ goed: true, kaartNaar: 'a' });
+  });
+
+  it('volgende beurt: weer opnieuw leggen', () => {
+    const t = nieuw({ type: 'leg', plek: 2 }, { type: 'onthul', plek: 2 }, { type: 'volgende' });
+    expect(t.gelegd).toBeNull();
+  });
+
+  it('ongedaan maken van leggen', () => {
+    const s = start() as Extract<Actie, { type: 'start' }>;
+    const acties: Actie[] = [{ ...s, eerstLeggen: true }, trek(1990), { type: 'leg', plek: 1 }];
+    expect(laatsteActieTekst(acties)).toBe('kaart neerleggen');
+    expect(speelAf(ongedaan(acties))!.gelegd).toBeNull();
+  });
+
+  it('oude spellen (zonder de regel) houden de oude regel', () => {
+    const t = t0({}, trek(1990));
+    expect(pasToe(t, { type: 'leg', plek: 1 })).toBe(t);
+  });
+});

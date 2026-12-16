@@ -29,7 +29,7 @@ import { isEnter } from '../onderdelen/toetsen';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
-import { HintsTonen, JokerKiezen, Munten, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
+import { HintsTonen, JokerKiezen, Munten, plekTekst, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
 import { OnlinePaneel } from './OnlineHost';
 import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
 import { gastSpelerId, verzoekGeldig, type Gast } from '../online/protocol';
@@ -53,6 +53,8 @@ export default function Spel() {
   const tRef = useRef<Toestand | null>(null);
   const [stapel, setStapel] = useState<SpelKaart[] | null>(null);
   const [plek, setPlek] = useState<number | null>(null);
+  /** De host speelt de beurt van een gast toch zelf (telefoon van de gast werkt niet): beurtnummer. */
+  const [hierSpelen, setHierSpelen] = useState<number | null>(null);
   const [speelt, setSpeelt] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -232,6 +234,16 @@ export default function Spel() {
       else stopMuziek(); // Spel afgelopen.
     });
 
+  /** Wie aan de beurt is, legt de kaart neer; daarna kunnen anderen Mikester! doen. */
+  function leg(gekozen = plek) {
+    if (gekozen === null) {
+      setFout('Kies eerst een plek in de tijdlijn.');
+      return;
+    }
+    setFout(null);
+    if (doeActie({ type: 'leg', plek: gekozen })) speel('landen');
+  }
+
   function onthul(gekozen = plek) {
     if (gekozen === null) {
       setFout('Kies eerst een plek in de tijdlijn.');
@@ -407,9 +419,11 @@ export default function Spel() {
         trekEerste();
         break;
       case 'plek':
-        speel('tik');
         setPlek(v.plek ?? null);
         setFout(null);
+        // Nieuwe spellen: de gast legt de kaart neer. Oudere: alleen de gekozen plek.
+        if (tRef.current?.eerstLeggen) leg(v.plek ?? null);
+        else speel('tik');
         break;
       case 'onthul':
         setPlek(v.plek ?? null);
@@ -513,6 +527,21 @@ export default function Spel() {
   const stelPlekken = new Map(
     t.stelers.map((st) => [st.plek, `Mikester! ${naamVan(t.spelers.find((s) => s.id === st.spelerId) ?? { naam: '' })}`]),
   );
+  // Nieuwe spellen: eerst legt wie aan de beurt is de kaart neer, daarna kan er gestolen worden.
+  const eerstLeggen = !!t.eerstLeggen;
+  const gelegd = eerstLeggen ? (t.gelegd ?? null) : null;
+  const kanGestolenWorden =
+    t.instellingen.stelen && t.spelers.some((s) => s.id !== aanBeurt.id && s.munten > 0 && !t.stelers.some((st) => st.spelerId === s.id));
+  // Speelt wie aan de beurt is (bij teams: wie de kaart legt) op een eigen telefoon? Dan legt
+  // hij daar, niet de host. Alleen als die telefoon het niet doet, neemt de host het over (spelmenu).
+  const legger = aanvoerderVan(aanBeurt);
+  const opTelefoon =
+    !!online.code &&
+    Object.values(online.koppelingen).some(
+      (k) => k.spelerId === aanBeurt.id && (!legger || !k.lidId || k.lidId === legger.id),
+    );
+  const legtElders = opTelefoon && hierSpelen !== t.beurten;
+  const legtNaam = legger?.naam ?? naamVan(aanBeurt);
 
   const toonUitstel = !!winnaar && verseWinst && !naarWinnaar && !!kaart && !!t.uitslag;
   const alsTafel = instellingen.tafel && !winnaar && !kaartenOp;
@@ -846,19 +875,46 @@ export default function Spel() {
                 </button>
               </div>
               {kaart && <HintsTonen kaart={kaart} hints={t.hints} instellingen={instellingen} />}
-              <TijdlijnKiezen
-                tijdlijn={aanBeurt.tijdlijn}
-                plek={plek}
-                bezet={stelPlekken}
-                bijKiezen={(p) => {
-                  speel('tik');
-                  setPlek(p);
-                  setFout(null);
-                }}
-                legend={`Waar legt ${naamVan(aanBeurt)} de kaart?`}
-                overgang
+              {/* Altijd aanwezig, zodat schermlezers de wissel ("… heeft de kaart gelegd") voorlezen. */}
+              <div role="status">
+                {(legtElders || gelegd !== null) && (
+                  <p className="melding info legt-elders">
+                    {legtElders && !eerstLeggen
+                      ? plek === null
+                        ? `${legtNaam} kiest een plek op de eigen telefoon.`
+                        : `${legtNaam} legt de kaart ${plekTekst(aanBeurt.tijdlijn, plek)}.`
+                      : gelegd === null
+                        ? `${legtNaam} legt de kaart op de eigen telefoon.`
+                        : `${legtNaam} heeft de kaart gelegd: ${plekTekst(aanBeurt.tijdlijn, gelegd)}.${
+                            kanGestolenWorden ? ' Nu kunnen de anderen Mikester! doen.' : ''
+                          }`}
+                  </p>
+                )}
+              </div>
+              {legtElders || gelegd !== null ? null : (
+                <TijdlijnKiezen
+                  tijdlijn={aanBeurt.tijdlijn}
+                  plek={plek}
+                  bezet={stelPlekken}
+                  bijKiezen={(p) => {
+                    speel('tik');
+                    setPlek(p);
+                    setFout(null);
+                  }}
+                  legend={`Waar legt ${naamVan(aanBeurt)} de kaart?`}
+                  overgang
+                />
+              )}
+              {!legtElders && eerstLeggen && gelegd === null && kanGestolenWorden ? (
+                <button type="button" className="knop groot onthulknop" onClick={() => leg()}>
+                  Leg de kaart hier
+                </button>
+              ) : null}
+              <Stelen
+                t={t}
+                plek={eerstLeggen ? gelegd : plek}
+                bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })}
               />
-              <Stelen t={t} plek={plek} bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })} />
               {online.gokken.length > 0 && (
                 <p className="klein-tekst buzzerrij" role="status">
                   <strong>Ik weet het!</strong>{' '}
@@ -868,10 +924,14 @@ export default function Spel() {
                     .join(' · ')}
                 </p>
               )}
-              <button type="button" className="knop groot onthulknop" onClick={() => onthul()}>
-                Onthul
-              </button>
-              <JokerKiezen t={t} instellingen={instellingen} bijKiezen={(hintId) => doeActie({ type: 'joker', hintId })} />
+              {!legtElders && !(eerstLeggen && gelegd === null && kanGestolenWorden) && (
+                <button type="button" className="knop groot onthulknop" onClick={() => onthul(gelegd ?? plek)}>
+                  Onthul
+                </button>
+              )}
+              {!legtElders && (
+                <JokerKiezen t={t} instellingen={instellingen} bijKiezen={(hintId) => doeActie({ type: 'joker', hintId })} />
+              )}
             </>
           )}
         </>
@@ -897,6 +957,27 @@ export default function Spel() {
             </button>
           </form>
         </div>
+
+      {opTelefoon && t.fase === 'luisteren' && !winnaar && (
+        <section className="kaart knoppen" aria-labelledby={`${id}-hier`}>
+          <h2 id={`${id}-hier`} className="paneelkop">
+            Beurt van {legtNaam}
+          </h2>
+          <p className="klein-tekst" style={{ margin: 0 }}>
+            {legtNaam} speelt deze beurt op de eigen telefoon. Werkt die niet? Dan kun je de beurt hier spelen.
+          </p>
+          <button
+            type="button"
+            className="knop secundair"
+            onClick={() => {
+              setHierSpelen(legtElders ? t.beurten : null);
+              menuRef.current?.close();
+            }}
+          >
+            {legtElders ? 'Beurt hier spelen' : `Terug naar de telefoon van ${legtNaam}`}
+          </button>
+        </section>
+      )}
 
       <OnlinePaneel t={t} online={online} bijToevoegen={voegGastToe} />
 

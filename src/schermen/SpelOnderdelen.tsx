@@ -137,7 +137,7 @@ export function JokerKiezen({
   );
 }
 
-function plekTekst(tijdlijn: KaartInfo[], plek: number): string {
+export function plekTekst(tijdlijn: KaartInfo[], plek: number): string {
   if (plek === 0) return `vóór ${tijdlijn[0].jaar}`;
   if (plek === tijdlijn.length) return `na ${tijdlijn[plek - 1].jaar}`;
   return `tussen ${tijdlijn[plek - 1].jaar} en ${tijdlijn[plek].jaar}`;
@@ -166,7 +166,7 @@ export function Stelen({
     (s) => s.id !== aanBeurt.id && s.munten > 0 && !t.stelers.some((st) => st.spelerId === s.id),
   );
   const bezet = new Map<number, string>();
-  if (plek !== null) bezet.set(plek, `${naamVan(aanBeurt)} legt hier`);
+  if (plek !== null) bezet.set(plek, `${naamVan(aanBeurt)} ${t.eerstLeggen ? 'legde' : 'legt'} hier`);
   for (const st of t.stelers) bezet.set(st.plek, `Mikester! ${naam(st.spelerId)}`);
 
   function bevestig() {
@@ -197,7 +197,9 @@ export function Stelen({
           <summary>Mikester! (stelen)</summary>
           {plek === null ? (
             <p className="klein-tekst" style={{ margin: 0 }}>
-              Laat {naamVan(aanBeurt)} eerst een plek kiezen. Daarna kan een ander met een munt een andere plek aanwijzen.
+              {t.eerstLeggen
+                ? `Eerst legt ${naamVan(aanBeurt)} de kaart neer. Daarna kan een ander met een munt een andere plek aanwijzen.`
+                : `Laat ${naamVan(aanBeurt)} eerst een plek kiezen. Daarna kan een ander met een munt een andere plek aanwijzen.`}
             </p>
           ) : (
             <div className="knoppen">

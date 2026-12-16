@@ -283,3 +283,47 @@ describe('live volgen', () => {
     expect(zetOp(boom, [], null)).toBeNull();
   });
 });
+
+describe('eerst leggen, dan Mikester! (online)', () => {
+  const k = { ua: { spelerId: 'a' }, ub: { spelerId: 'b' } };
+  const v = (uid: string, soort: Verzoek['soort'], extra2: Partial<Verzoek> = {}): Verzoek => ({
+    uid,
+    id: `${uid}-${soort}-${extra2.plek ?? ''}`,
+    soort,
+    beurt: 1,
+    tijd: 1,
+    ...extra2,
+  });
+  // Anna (a) verdient een munt; daarna is Bram (b, tijdlijn [2005]) aan de beurt.
+  const basis: Actie[] = [
+    { ...start, eerstLeggen: true } as Actie,
+    { type: 'trek', kaart: kaart(1970, '010'), startMs: 0 },
+    { type: 'onthul', plek: 0 },
+    { type: 'antwoord', uitkomst: 'goed' },
+    { type: 'volgende' },
+    { type: 'trek', kaart: GEHEIM, startMs: 0 },
+  ];
+  const ids = (acties: Actie[], vs: Verzoek[]) => {
+    const t = speelAf(acties)!;
+    return openVerzoeken(publiekeStaat(t, { ...extra, koppelingen: k, plek: 0 }), vs, k, {}).map((o) => o.id);
+  };
+
+  it('stelen pas na het neerleggen, en de gelegde plek gaat mee', () => {
+    const voor = publiekeStaat(speelAf(basis)!, { ...extra, plek: 0 });
+    expect(voor.regels.eerstLeggen).toBe(true);
+    expect(voor.plek).toBeNull(); // de live-keuze telt niet meer, alleen wat gelegd is
+    expect(ids(basis, [v('ua', 'steel', { plek: 1 })])).toEqual([]);
+    const gelegd = [...basis, { type: 'leg', plek: 0 } as Actie];
+    expect(publiekeStaat(speelAf(gelegd)!, extra).plek).toBe(0);
+    expect(ids(gelegd, [v('ua', 'steel', { plek: 1 })])).toEqual(['ua-steel-1']);
+    expect(ids(gelegd, [v('ua', 'steel', { plek: 0 })])).toEqual([]);
+  });
+
+  it('één keer leggen, en onthullen op de gelegde plek', () => {
+    expect(ids(basis, [v('ub', 'plek', { plek: 1 })])).toEqual(['ub-plek-1']);
+    const gelegd = [...basis, { type: 'leg', plek: 1 } as Actie];
+    expect(ids(gelegd, [v('ub', 'plek', { plek: 0 })])).toEqual([]);
+    expect(ids(gelegd, [v('ub', 'onthul', { plek: 0 })])).toEqual([]);
+    expect(ids(gelegd, [v('ub', 'onthul', { plek: 1 })])).toEqual(['ub-onthul-1']);
+  });
+});
