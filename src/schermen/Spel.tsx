@@ -28,9 +28,10 @@ import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { HintsTonen, JokerKiezen, Munten, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
-import { OnlinePaneel, Verzoeken } from './OnlineHost';
+import { OnlinePaneel } from './OnlineHost';
 import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
-import { gastSpelerId, type Gast } from '../online/protocol';
+import { gastSpelerId, verzoekGeldig, type Gast } from '../online/protocol';
+import { antwoordKlopt } from '../spel/vergelijk';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
 import { Confetti, Equalizer, metOvergang, MuntEffect, RollendJaar, trillen, useVersWaar } from '../onderdelen/Effecten';
 import { speel } from '../onderdelen/geluid';
@@ -58,7 +59,6 @@ export default function Spel() {
   const [nieuwTeam, setNieuwTeam] = useState<string | null>(null);
   const [instellingen, setInstellingen] = useState(leesInstellingen);
   const [mikeDrop, setMikeDrop] = useState(false);
-  const online = useOnlineHost(t, instellingen);
   const onthullingRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDialogElement>(null);
   const menuKopId = useId();
@@ -81,6 +81,7 @@ export default function Spel() {
   }, [t?.winnaar]);
   // Het winnaarsscherm staat in beeld (meteen, of na "Naar de winnaar"): muziek uit.
   const winnaarInBeeld = !!t?.winnaar && (!verseWinst || naarWinnaar);
+  const online = useOnlineHost(t, instellingen, { plek, speelt, winnaarTonen: winnaarInBeeld });
   useEffect(() => {
     if (!winnaarInBeeld || !speeltRef.current) return;
     pauzeer(apparaatRef.current).catch(() => {});
@@ -226,8 +227,8 @@ export default function Spel() {
       else stopMuziek(); // Spel afgelopen.
     });
 
-  function onthul() {
-    if (plek === null) {
+  function onthul(gekozen = plek) {
+    if (gekozen === null) {
       setFout('Kies eerst een plek in de tijdlijn.');
       return;
     }
@@ -235,7 +236,7 @@ export default function Spel() {
     setMelding(null);
     // De kaarten in de tijdlijn schuiven op hun plek (View Transition, als de browser het kent).
     metOvergang(() => {
-      if (!doeActie({ type: 'onthul', plek })) return;
+      if (!doeActie({ type: 'onthul', plek: gekozen })) return;
       const u = tRef.current?.uitslag;
       if (u) trillen(u.goed ? 60 : [40, 60, 40]);
       speel('omdraai');
@@ -388,15 +389,42 @@ export default function Spel() {
     }
   }
 
-  /** Een verzoek van een gast uitvoeren (na goedkeuring van de host). */
-  function doeVerzoek(v: OpenVerzoek, goed: boolean): string | null {
-    const gelukt =
-      v.soort === 'buzz'
-        ? doeActie({ type: 'openRonde', spelerId: v.spelerId, goed })
-        : v.soort === 'steel'
-          ? doeActie({ type: 'steel', spelerId: v.spelerId, plek: v.plek ?? -1 })
-          : doeActie({ type: 'joker', hintId: v.hint ?? '' });
-    return gelukt ? null : 'Dat kan nu niet meer (de beurt is al verder).';
+  /** Een (geldige) actie van de telefoon van een gast uitvoeren. */
+  function voerUit(v: OpenVerzoek) {
+    switch (v.soort) {
+      case 'steel':
+        doeActie({ type: 'steel', spelerId: v.spelerId, plek: v.plek ?? -1 });
+        break;
+      case 'joker':
+        doeActie({ type: 'joker', hintId: v.hint ?? '' });
+        break;
+      case 'trek':
+        trekEerste();
+        break;
+      case 'plek':
+        speel('tik');
+        setPlek(v.plek ?? null);
+        setFout(null);
+        break;
+      case 'onthul':
+        setPlek(v.plek ?? null);
+        onthul(v.plek ?? null);
+        break;
+      case 'antwoord':
+        if (v.waarde === 'goed' || v.waarde === 'fout' || v.waarde === 'mikedrop') antwoord(v.waarde);
+        break;
+      case 'muziek':
+        if (v.waarde === 'plus10') plusTien();
+        else if (v.waarde === 'opnieuw') opnieuw();
+        else if ((v.waarde === 'pauze') === speeltRef.current) pauzeHervat();
+        break;
+      case 'volgende':
+        volgende();
+        break;
+      case 'winnaar':
+        if (tRef.current?.winnaar && !naarWinnaar) bekijkWinnaar();
+        break;
+    }
   }
 
   /** Een gast die er nog niet bij stond, toevoegen als speler (of als teamlid). */
@@ -424,6 +452,45 @@ export default function Spel() {
       ? null
       : `${naam} kon niet worden toegevoegd.`;
   }
+
+  // Acties van de telefoons van gasten: geldige meteen uitvoeren, ongeldige alleen afhandelen.
+  const behandeld = useRef(new Set<string>());
+  const openSleutel = online.open.map((v) => `${v.uid}:${v.id}`).join(',');
+  useEffect(() => {
+    const p = online.publiek;
+    if (!p || !openSleutel) return;
+    for (const v of online.open) {
+      const sleutel = `${v.uid}:${v.id}`;
+      if (behandeld.current.has(sleutel)) continue;
+      behandeld.current.add(sleutel);
+      if (!verzoekGeldig(p, v)) {
+        online.handelAf(v);
+      } else if (v.soort === 'buzz') {
+        online.bewaarGok(v);
+        speel('buzzer');
+      } else {
+        online.handelAf(v);
+        voerUit(v);
+      }
+    }
+    // Alleen opnieuw kijken als er nieuwe verzoeken zijn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSleutel, online.publiek]);
+
+  // Open ronde met getypte antwoorden: het spel beoordeelt zelf, in de volgorde van drukken.
+  // Fout = munt kwijt, de eerste die goed is krijgt een munt. Daarna is de ronde klaar.
+  const beoordeeld = useRef<number | null>(null);
+  useEffect(() => {
+    if (!t || t.fase !== 'onthuld' || t.antwoord !== 'fout' || !t.instellingen.openRonde || !t.kaart) return;
+    if (beoordeeld.current === t.beurten || !online.gokken.length) return;
+    beoordeeld.current = t.beurten;
+    const kaart = t.kaart;
+    for (const g of [...online.gokken].sort((a, b) => a.tijd - b.tijd)) {
+      const goed = antwoordKlopt(g, kaart);
+      if (doeActie({ type: 'openRonde', spelerId: g.spelerId, goed }) && goed) break;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, online.gokken]);
 
   if (!t || !acties || !stapel) return <div className="laden">Laden…</div>;
 
@@ -521,7 +588,6 @@ export default function Spel() {
       )}
 
       <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
-      {!winnaar && <Verzoeken t={t} online={online} hostPlek={plek} doe={doeVerzoek} />}
       <div role="status" className="mikedrop-plek">
         {mikeDrop && (
           <>
@@ -658,6 +724,29 @@ export default function Spel() {
                 bijAntwoord={antwoord}
                 bijOpenRonde={(spelerId, goed) => doeActie({ type: 'openRonde', spelerId, goed })}
               />
+              {t.antwoord === 'fout' && online.gokken.length > 0 && (
+                <section className="kaart knoppen" aria-labelledby={`${id}-gokken`}>
+                  <h2 id={`${id}-gokken`} className="paneelkop">
+                    Getypt op de telefoons
+                  </h2>
+                  <ol className="kale-lijst gokken" role="list">
+                    {[...online.gokken]
+                      .sort((a, b) => a.tijd - b.tijd)
+                      .map((g) => {
+                        const r = t.openRonde.find((o) => o.spelerId === g.spelerId);
+                        return (
+                          <li key={g.uid}>
+                            <strong>{naamVan(t.spelers.find((s) => s.id === g.spelerId) ?? { naam: '' })}:</strong> {g.artiest} – {g.titel}
+                            {r ? (r.goed ? ' · goed' : ' · fout') : ' · niet meer aan de beurt'}
+                          </li>
+                        );
+                      })}
+                  </ol>
+                  <p className="klein-tekst" style={{ margin: 0 }}>
+                    Het spel keurt dit zelf. Klopt het niet? Tik op Ongedaan maken en kies hierboven bij de open ronde.
+                  </p>
+                </section>
+              )}
               <button type="button" className="knop groot" onClick={volgende} disabled={bezig}>
                 Volgende
               </button>
@@ -731,7 +820,16 @@ export default function Spel() {
                 overgang
               />
               <Stelen t={t} plek={plek} bijStelen={(spelerId, p) => doeActie({ type: 'steel', spelerId, plek: p })} />
-              <button type="button" className="knop groot onthulknop" onClick={onthul}>
+              {online.gokken.length > 0 && (
+                <p className="klein-tekst buzzerrij" role="status">
+                  <strong>Ik weet het!</strong>{' '}
+                  {[...online.gokken]
+                    .sort((a, b) => a.tijd - b.tijd)
+                    .map((g, i) => `${i + 1}. ${naamVan(t.spelers.find((s) => s.id === g.spelerId) ?? { naam: '' })}`)
+                    .join(' · ')}
+                </p>
+              )}
+              <button type="button" className="knop groot onthulknop" onClick={() => onthul()}>
                 Onthul
               </button>
               <JokerKiezen t={t} instellingen={instellingen} bijKiezen={(hintId) => doeActie({ type: 'joker', hintId })} />

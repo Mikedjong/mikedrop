@@ -156,23 +156,109 @@ describe('gasten en verzoeken', () => {
 
   it('geeft alleen geldige verzoeken van deze beurt, buzzers op volgorde van drukken', () => {
     const k = { ua: { spelerId: 'a' }, ub: { spelerId: 'b' }, us: { spelerId: gastSpelerId('uidSanne') } };
-    const na = speelAf([
+    const lu = speelAf([
       ...[start, { type: 'voegSpelerToe', speler: { id: gastSpelerId('uidSanne'), naam: 'Sanne', startkaart: kaart(1990, '003') } } as Actie],
+      { type: 'trek', kaart: GEHEIM, startMs: 0 },
+    ])!;
+    const p = publiekeStaat(lu, { ...extra, koppelingen: k });
+    const v = (uid: string, id: string, tijd: number, beurt = 0): Verzoek => ({
+      uid,
+      id,
+      soort: 'buzz',
+      beurt,
+      tijd,
+      artiest: 'Iemand',
+      titel: 'Iets',
+    });
+    const open = openVerzoeken(p, [v('us', 's1', 20), v('ub', 'b1', 10), v('ua', 'a1', 5), v('ux', 'x1', 1), v('ub', 'oud', 1, 7)], k, {});
+    // Anna is aan de beurt (mag niet buzzen), ux is geen speler, "oud" hoort bij een andere beurt.
+    expect(open.map((o) => o.id)).toEqual(['b1', 's1']);
+    expect(openVerzoeken(p, [v('ub', 'b1', 10)], k, { ub: 'b1' })).toEqual([]);
+    // Zonder getypt antwoord telt de buzzer niet; wie al drukte, kan niet nog eens.
+    expect(openVerzoeken(p, [{ ...v('ub', 'b2', 10), titel: undefined }], k, {})).toEqual([]);
+    const metBuzz = publiekeStaat(lu, { ...extra, koppelingen: k, buzzers: ['b'] });
+    expect(openVerzoeken(metBuzz, [v('ub', 'b3', 10)], k, {})).toEqual([]);
+    // Na het onthullen staat het antwoord op het scherm: dan geen buzzer meer.
+    const onthuld = speelAf([...[start], { type: 'trek', kaart: GEHEIM, startMs: 0 }, { type: 'onthul', plek: 0 }])!;
+    expect(openVerzoeken(publiekeStaat(onthuld, { ...extra, koppelingen: k }), [v('ub', 'b4', 10)], k, {})).toEqual([]);
+  });
+
+  it('laat de speler aan de beurt (en alleen die) zijn beurt spelen', () => {
+    const k = { ua: { spelerId: 'a' }, ub: { spelerId: 'b' } };
+    const v = (uid: string, soort: Verzoek['soort'], extra2: Partial<Verzoek> = {}): Verzoek => ({
+      uid,
+      id: `${uid}-${soort}`,
+      soort,
+      beurt: 0,
+      tijd: 1,
+      ...extra2,
+    });
+    const ids = (t: ReturnType<typeof speelAf>, vs: Verzoek[], live: Partial<Extra> = {}) =>
+      openVerzoeken(publiekeStaat(t!, { ...extra, koppelingen: k, ...live }), vs, k, {}).map((o) => o.id);
+
+    const trekken = speelAf([start]);
+    expect(ids(trekken, [v('ua', 'trek'), v('ub', 'trek')])).toEqual(['ua-trek']);
+
+    const luisteren = speelAf([start, { type: 'trek', kaart: GEHEIM, startMs: 0 }]);
+    expect(ids(luisteren, [v('ua', 'plek', { plek: 1 }), v('ub', 'plek', { plek: 0 })])).toEqual(['ua-plek']);
+    expect(ids(luisteren, [v('ua', 'onthul', { plek: 5 })])).toEqual([]); // plek bestaat niet
+    expect(ids(luisteren, [v('ua', 'muziek', { waarde: 'plus10' })])).toEqual(['ua-muziek']);
+    expect(ids(luisteren, [v('ua', 'muziek', { waarde: 'goed' })])).toEqual([]);
+    expect(ids(luisteren, [v('ua', 'antwoord', { waarde: 'goed' })])).toEqual([]); // nog niet onthuld
+    // Mikester! op de plek die de speler al koos: niet toegestaan.
+    const metMunt = speelAf([
+      start,
+      { type: 'trek', kaart: kaart(1970, '010'), startMs: 0 },
+      { type: 'onthul', plek: 0 },
+      { type: 'antwoord', uitkomst: 'goed' },
+      { type: 'volgende' },
+      { type: 'trek', kaart: GEHEIM, startMs: 0 },
+    ]);
+    // Nu is Bram aan de beurt, Anna heeft een munt.
+    const kb = (vs: Verzoek[], plek: number | null) =>
+      openVerzoeken(publiekeStaat(metMunt!, { ...extra, koppelingen: k, plek }), vs.map((x) => ({ ...x, beurt: 1 })), k, {}).map(
+        (o) => o.id,
+      );
+    expect(kb([v('ua', 'steel', { plek: 0 })], 0)).toEqual([]);
+    expect(kb([v('ua', 'steel', { plek: 1 })], 0)).toEqual(['ua-steel']);
+
+    // Anna legt 1977 ná 1985: fout.
+    const onthuld = speelAf([start, { type: 'trek', kaart: GEHEIM, startMs: 0 }, { type: 'onthul', plek: 1 }]);
+    expect(ids(onthuld, [v('ua', 'volgende')])).toEqual([]); // eerst het antwoord
+    expect(ids(onthuld, [v('ua', 'antwoord', { waarde: 'mikedrop' })])).toEqual([]); // lag fout
+    expect(ids(onthuld, [v('ua', 'antwoord', { waarde: 'fout' }), v('ub', 'antwoord', { waarde: 'goed' })])).toEqual([
+      'ua-antwoord',
+    ]);
+    const beantwoord = speelAf([
+      start,
       { type: 'trek', kaart: GEHEIM, startMs: 0 },
       { type: 'onthul', plek: 0 },
       { type: 'antwoord', uitkomst: 'fout' },
-    ])!;
-    const p = publiekeStaat(na, { ...extra, koppelingen: k });
-    const v = (uid: string, id: string, soort: Verzoek['soort'], tijd: number, beurt = 0): Verzoek => ({ uid, id, soort, beurt, tijd });
-    const open = openVerzoeken(
-      p,
-      [v('us', 's1', 'buzz', 20), v('ub', 'b1', 'buzz', 10), v('ua', 'a1', 'buzz', 5), v('ux', 'x1', 'buzz', 1), v('ub', 'oud', 'buzz', 1, 7)],
-      k,
-      {},
-    );
-    // Anna is aan de beurt (mag niet buzzen), ux is geen speler, "oud" hoort bij een andere beurt.
-    expect(open.map((o) => o.id)).toEqual(['b1', 's1']);
-    expect(openVerzoeken(p, [v('ub', 'b1', 'buzz', 10)], k, { ub: 'b1' })).toEqual([]);
+    ]);
+    expect(ids(beantwoord, [v('ua', 'volgende'), v('ub', 'volgende')])).toEqual(['ua-volgende']);
+  });
+
+  it('stuurt de plek, de muziek en de buzzers mee, maar nooit getypte antwoorden', () => {
+    const lu = speelAf([start, { type: 'trek', kaart: GEHEIM, startMs: 0 }])!;
+    const p = publiekeStaat(lu, { ...extra, plek: 1, speelt: true, buzzers: ['b'] });
+    expect(p.plek).toBe(1);
+    expect(p.speelt).toBe(true);
+    expect(p.buzzers).toEqual(['b']);
+    const terug = leesStaat(JSON.parse(JSON.stringify(p)))!;
+    expect(terug.plek).toBe(1);
+    expect(terug.buzzers).toEqual(['b']);
+    // Na "Volgende" hoort de plek er niet meer bij.
+    const trekken = speelAf([start])!;
+    expect(publiekeStaat(trekken, { ...extra, plek: 1 }).plek).toBeNull();
+  });
+
+  it('leest getypte antwoorden en weigert onbekende waarden', () => {
+    const v = leesVerzoeken({
+      u1: { id: 'v1', soort: 'buzz', beurt: 0, artiest: 'Queen', titel: 'Bohemian Rhapsody', tijd: 3 },
+      u2: { id: 'v2', soort: 'antwoord', beurt: 0, waarde: 'hack', tijd: 3 },
+    });
+    expect(v[0]).toMatchObject({ artiest: 'Queen', titel: 'Bohemian Rhapsody' });
+    expect(v[1].waarde).toBeUndefined();
   });
 
   it('weigert een joker voor een hint die er niet is', () => {

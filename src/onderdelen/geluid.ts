@@ -38,13 +38,13 @@ function maakContext(): AudioContext | null {
     return null;
   }
   hoofd = ctx.createGain();
-  // Begrenzer: luide geluiden (Mike Drop) op vol volume niet laten kraken.
+  // Begrenzer: alles flink harder, maar luide geluiden (Mike Drop) mogen niet kraken.
   const begrenzer = ctx.createDynamicsCompressor();
-  begrenzer.threshold.value = -8;
-  begrenzer.knee.value = 6;
-  begrenzer.ratio.value = 12;
-  begrenzer.attack.value = 0.003;
-  begrenzer.release.value = 0.15;
+  begrenzer.threshold.value = -3;
+  begrenzer.knee.value = 2;
+  begrenzer.ratio.value = 20;
+  begrenzer.attack.value = 0.002;
+  begrenzer.release.value = 0.12;
   hoofd.connect(begrenzer).connect(ctx.destination);
   return ctx;
 }
@@ -151,15 +151,18 @@ function echo(c: AudioContext, uit: AudioNode): AudioNode {
 
 const NOOT = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
+/** Telefoonspeakers zijn zacht naast muziek: alles een stuk harder dan de ruwe niveaus. */
+const VERSTERKING = 2.4;
+
 const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => void> = {
-  tik: (c, uit, t) => toon(c, uit, t, { freq: 1400, naar: 900, duur: 0.05, vorm: 'triangle', luid: 0.18 }),
+  tik: (c, uit, t) => toon(c, uit, t, { freq: 1400, naar: 900, duur: 0.05, vorm: 'triangle', luid: 0.22 }),
 
   trek: (c, uit, t) => {
-    ruisStoot(c, uit, t, { duur: 0.32, van: 500, naar: 4000, luid: 0.22, q: 0.8 });
-    toon(c, uit, t, { start: 0.22, freq: 260, naar: 180, duur: 0.12, vorm: 'triangle', luid: 0.2 });
+    ruisStoot(c, uit, t, { duur: 0.32, van: 500, naar: 4000, luid: 0.34, q: 0.8 });
+    toon(c, uit, t, { start: 0.22, freq: 520, naar: 330, duur: 0.12, vorm: 'triangle', luid: 0.3 });
   },
 
-  omdraai: (c, uit, t) => ruisStoot(c, uit, t, { duur: 0.18, van: 3000, naar: 700, luid: 0.2, q: 1.2 }),
+  omdraai: (c, uit, t) => ruisStoot(c, uit, t, { duur: 0.18, van: 3000, naar: 700, luid: 0.32, q: 1.2 }),
 
   goed: (c, uit, t) => {
     [72, 76, 79, 84].forEach((n, i) =>
@@ -173,26 +176,26 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
   },
 
   munt: (c, uit, t) => {
-    toon(c, uit, t, { freq: NOOT(83), duur: 0.09, vorm: 'square', luid: 0.2, filter: 5000 });
-    toon(c, uit, t, { start: 0.08, freq: NOOT(88), duur: 0.45, vorm: 'square', luid: 0.2, filter: 5000 });
-    toon(c, uit, t, { start: 0.08, freq: NOOT(100), duur: 0.3, vorm: 'sine', luid: 0.06 });
+    toon(c, uit, t, { freq: NOOT(83), duur: 0.09, vorm: 'square', luid: 0.3, filter: 5000 });
+    toon(c, uit, t, { start: 0.08, freq: NOOT(88), duur: 0.45, vorm: 'square', luid: 0.3, filter: 5000 });
+    toon(c, uit, t, { start: 0.08, freq: NOOT(100), duur: 0.3, vorm: 'sine', luid: 0.1 });
   },
 
   muntWeg: (c, uit, t) => {
-    toon(c, uit, t, { freq: 900, naar: 220, duur: 0.45, vorm: 'triangle', luid: 0.22 });
-    toon(c, uit, t, { start: 0.42, freq: 140, naar: 70, duur: 0.18, vorm: 'sine', luid: 0.3 });
+    toon(c, uit, t, { freq: 900, naar: 220, duur: 0.45, vorm: 'triangle', luid: 0.32 });
+    toon(c, uit, t, { start: 0.42, freq: 280, naar: 110, duur: 0.18, vorm: 'triangle', luid: 0.32 });
   },
 
   joker: (c, uit, t) => {
     for (let i = 0; i < 8; i++) {
-      toon(c, uit, t, { start: i * 0.045, freq: 1600 + Math.random() * 1800, duur: 0.18, vorm: 'sine', luid: 0.09 });
+      toon(c, uit, t, { start: i * 0.045, freq: 1600 + Math.random() * 1800, duur: 0.18, vorm: 'sine', luid: 0.15 });
     }
-    toon(c, uit, t, { start: 0.3, freq: NOOT(91), duur: 0.5, vorm: 'sine', luid: 0.1 });
+    toon(c, uit, t, { start: 0.3, freq: NOOT(91), duur: 0.5, vorm: 'sine', luid: 0.18 });
   },
 
   stelen: (c, uit, t) => {
     for (let i = 0; i < 4; i++) {
-      toon(c, uit, t, { start: i * 0.13, freq: i % 2 ? 660 : 880, duur: 0.12, vorm: 'square', luid: 0.14, filter: 2400 });
+      toon(c, uit, t, { start: i * 0.13, freq: i % 2 ? 660 : 880, duur: 0.12, vorm: 'square', luid: 0.22, filter: 2400 });
     }
   },
 
@@ -200,28 +203,30 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
     const galm = echo(c, uit);
     toon(c, galm, t, { freq: 150, naar: 38, duur: 0.7, vorm: 'sine', luid: 0.7 });
     ruisStoot(c, galm, t, { duur: 0.35, van: 900, naar: 120, luid: 0.45, q: 0.6, soort: 'lowpass' });
-    toon(c, galm, t, { freq: 2200, naar: 1700, duur: 0.25, vorm: 'triangle', luid: 0.06 });
+    toon(c, galm, t, { freq: 2200, naar: 1700, duur: 0.25, vorm: 'triangle', luid: 0.12 });
+    // Telefoonspeakers laten weinig bas horen: een hogere dreun erbij.
+    toon(c, galm, t, { freq: 420, naar: 110, duur: 0.5, vorm: 'triangle', luid: 0.35 });
   },
 
   doel: (c, uit, t) => {
     [60, 64, 67, 72].forEach((n, i) =>
-      toon(c, uit, t, { start: i * 0.03, freq: NOOT(n), duur: 0.9, vorm: 'sawtooth', luid: 0.09, filter: 2200 }),
+      toon(c, uit, t, { start: i * 0.03, freq: NOOT(n), duur: 0.9, vorm: 'sawtooth', luid: 0.14, filter: 2200 }),
     );
   },
 
   tromgeroffel: (c, uit, t) => {
     const slagen = 26;
     for (let i = 0; i < slagen; i++) {
-      ruisStoot(c, uit, t, { start: i * 0.055, duur: 0.06, van: 2200, luid: 0.05 + (i / slagen) * 0.22, q: 0.7 });
+      ruisStoot(c, uit, t, { start: i * 0.055, duur: 0.06, van: 2200, luid: 0.08 + (i / slagen) * 0.3, q: 0.7 });
     }
     // Bekken aan het eind.
-    ruisStoot(c, uit, t, { start: slagen * 0.055, duur: 0.9, van: 7000, luid: 0.25, q: 0.4, soort: 'highpass' });
+    ruisStoot(c, uit, t, { start: slagen * 0.055, duur: 0.9, van: 7000, luid: 0.35, q: 0.4, soort: 'highpass' });
   },
 
   fanfare: (c, uit, t) => {
     const blaas = (n: number, start: number, duur: number) => {
-      toon(c, uit, t, { start, freq: NOOT(n), duur, vorm: 'sawtooth', luid: 0.12, filter: 2600 });
-      toon(c, uit, t, { start, freq: NOOT(n) * 1.004, duur, vorm: 'sawtooth', luid: 0.08, filter: 2600 });
+      toon(c, uit, t, { start, freq: NOOT(n), duur, vorm: 'sawtooth', luid: 0.16, filter: 2600 });
+      toon(c, uit, t, { start, freq: NOOT(n) * 1.004, duur, vorm: 'sawtooth', luid: 0.11, filter: 2600 });
     };
     blaas(67, 0, 0.14);
     blaas(67, 0.15, 0.14);
@@ -233,8 +238,8 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
   },
 
   buzzer: (c, uit, t) => {
-    toon(c, uit, t, { freq: 140, duur: 0.5, vorm: 'sawtooth', luid: 0.25, filter: 1400 });
-    toon(c, uit, t, { freq: 142, duur: 0.5, vorm: 'square', luid: 0.15, filter: 1400 });
+    toon(c, uit, t, { freq: 140, duur: 0.5, vorm: 'sawtooth', luid: 0.3, filter: 1800 });
+    toon(c, uit, t, { freq: 282, duur: 0.5, vorm: 'square', luid: 0.18, filter: 1800 });
   },
 };
 
@@ -249,8 +254,8 @@ export function speel(geluid: Geluid, na = 0) {
   const c = maakContext();
   if (!c || !hoofd) return;
   if (c.state !== 'running') c.resume().catch(() => {});
-  // Volume kwadratisch: een schuif op de helft klinkt dan ook als de helft.
-  hoofd.gain.value = geluidVolume ** 2;
+  // Flink versterken (de begrenzer houdt het netjes); de schuif volgt het gehoor.
+  hoofd.gain.value = VERSTERKING * geluidVolume ** 1.5;
   try {
     GELUIDEN[geluid](c, hoofd, c.currentTime + 0.01 + na);
   } catch {

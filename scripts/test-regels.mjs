@@ -107,6 +107,21 @@ await verwacht('gast drukt met een eigen tijd (voordringen)', false, () =>
 await verwacht('gast stuurt een onbekend verzoek', false, () =>
   doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v3', soort: 'winnen', beurt: 0, tijd: SV }),
 );
+await verwacht('gast typt een antwoord bij de buzzer', true, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v7', soort: 'buzz', beurt: 0, artiest: 'Queen', titel: 'Bohemian Rhapsody', tijd: SV }),
+);
+await verwacht('gast typt een te lang antwoord', false, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v8', soort: 'buzz', beurt: 0, artiest: 'x'.repeat(101), titel: 'y', tijd: SV }),
+);
+await verwacht('gast legt zijn kaart (plek kiezen)', true, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v9', soort: 'plek', beurt: 0, plek: 2, tijd: SV }),
+);
+await verwacht('gast geeft zijn antwoord (artiest en titel goed)', true, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v10', soort: 'antwoord', beurt: 0, waarde: 'goed', tijd: SV }),
+);
+await verwacht('gast stuurt een onbekende waarde', false, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v11', soort: 'antwoord', beurt: 0, waarde: 'winnen', tijd: SV }),
+);
 await verwacht('gast drukt op de buzzer van een ander', false, () =>
   doe(gast, 'PUT', `${spel}/verzoeken/${vreemde.uid}`, { id: 'v4', soort: 'buzz', beurt: 0, tijd: SV }),
 );

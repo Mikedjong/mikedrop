@@ -97,6 +97,14 @@ export type PubliekeStaat = {
   koppelingen: Record<string, Koppeling>;
   /** Per gast het laatste verzoek dat de host heeft afgehandeld. */
   afgehandeld: Record<string, string>;
+  /** De plek die de speler aan de beurt nu gekozen heeft (vóór het onthullen; geen spoiler). */
+  plek: number | null;
+  /** Speelt de muziek (bij de host)? */
+  speelt: boolean;
+  /** Het winnaarsscherm staat in beeld (na "Naar de winnaar"). */
+  winnaarTonen: boolean;
+  /** Wie deze beurt op "Ik weet het!" drukte, in volgorde (zonder hun antwoord). */
+  buzzers: string[];
 };
 
 const kaartZonderCode = (k: { jaar: number; titel: string; artiest: string }): PubliekeKaart => ({
@@ -110,6 +118,10 @@ export type Extra = {
   hintKeuze: PubliekeStaat['hintKeuze'];
   koppelingen: Record<string, Koppeling>;
   afgehandeld: Record<string, string>;
+  plek?: number | null;
+  speelt?: boolean;
+  winnaarTonen?: boolean;
+  buzzers?: string[];
 };
 
 /** De spelstand zoals de gasten hem mogen zien. */
@@ -159,6 +171,10 @@ export function publiekeStaat(t: Toestand, extra: Extra): PubliekeStaat {
     winnaar: t.winnaar,
     koppelingen: extra.koppelingen,
     afgehandeld: extra.afgehandeld,
+    plek: t.fase === 'luisteren' && typeof extra.plek === 'number' ? extra.plek : null,
+    speelt: !!extra.speelt,
+    winnaarTonen: !!t.winnaar && !!extra.winnaarTonen,
+    buzzers: t.fase === 'luisteren' || t.fase === 'onthuld' ? (extra.buzzers ?? []) : [],
   };
 }
 
@@ -198,6 +214,10 @@ export function leesStaat(ruw: unknown): PubliekeStaat | null {
     winnaar: (s.winnaar as Winnaar | undefined) ?? null,
     koppelingen: obj(s.koppelingen) as Record<string, Koppeling>,
     afgehandeld: obj(s.afgehandeld) as Record<string, string>,
+    plek: typeof s.plek === 'number' ? s.plek : null,
+    speelt: s.speelt === true,
+    winnaarTonen: s.winnaarTonen === true,
+    buzzers: lijst<string>(s.buzzers),
   };
 }
 
@@ -206,7 +226,40 @@ export function leesStaat(ruw: unknown): PubliekeStaat | null {
 /** Wat een gast over zichzelf schrijft. Komt van buiten: altijd controleren. */
 export type Gast = { uid: string; naam: string; claim?: string; team?: string; sinds: number };
 
-export type VerzoekSoort = 'buzz' | 'steel' | 'joker';
+/**
+ * Wat een gast kan doen. buzz: open ronde (de host keurt). steel en joker: gaan
+ * meteen door. De rest alleen als je (team) aan de beurt bent: kaart trekken, plek
+ * kiezen, onthullen, artiest/titel, muziek bedienen, volgende beurt. winnaar: het
+ * winnaarsscherm tonen (iedereen).
+ */
+export type VerzoekSoort =
+  | 'buzz'
+  | 'steel'
+  | 'joker'
+  | 'trek'
+  | 'plek'
+  | 'onthul'
+  | 'antwoord'
+  | 'muziek'
+  | 'volgende'
+  | 'winnaar';
+
+export const VERZOEK_SOORTEN: readonly VerzoekSoort[] = [
+  'buzz',
+  'steel',
+  'joker',
+  'trek',
+  'plek',
+  'onthul',
+  'antwoord',
+  'muziek',
+  'volgende',
+  'winnaar',
+];
+
+/** Bij antwoord: goed, fout of mikedrop. Bij muziek: pauze, hervat, opnieuw of plus10. */
+export const WAARDEN = ['goed', 'fout', 'mikedrop', 'pauze', 'hervat', 'opnieuw', 'plus10'] as const;
+export type Waarde = (typeof WAARDEN)[number];
 
 export type Verzoek = {
   uid: string;
@@ -215,8 +268,14 @@ export type Verzoek = {
   beurt: number;
   plek?: number;
   hint?: string;
+  waarde?: Waarde;
+  /** Bij buzz: het antwoord dat de gast typte. */
+  artiest?: string;
+  titel?: string;
   tijd: number;
 };
+
+export const MAX_GOK = 100;
 
 export const MAX_NAAM = 30;
 
@@ -236,11 +295,25 @@ export function leesVerzoeken(ruw: unknown): Verzoek[] {
   return Object.entries(obj(ruw)).flatMap(([uid, v]) => {
     const r = obj(v);
     const id = tekst(r.id, 24);
-    const soort = r.soort === 'buzz' || r.soort === 'steel' || r.soort === 'joker' ? r.soort : undefined;
+    const soort = VERZOEK_SOORTEN.find((s) => s === r.soort);
+    const waarde = WAARDEN.find((w) => w === r.waarde);
     const beurt = getal(r.beurt);
     if (!id || !soort || beurt === undefined) return [];
     const plek = getal(r.plek);
-    return [{ uid, id, soort, beurt, plek: plek === undefined ? undefined : Math.trunc(plek), hint: tekst(r.hint, 40), tijd: getal(r.tijd) ?? 0 }];
+    return [
+      {
+        uid,
+        id,
+        soort,
+        beurt,
+        plek: plek === undefined ? undefined : Math.trunc(plek),
+        hint: tekst(r.hint, 40),
+        waarde,
+        artiest: tekst(r.artiest, MAX_GOK),
+        titel: tekst(r.titel, MAX_GOK),
+        tijd: getal(r.tijd) ?? 0,
+      },
+    ];
   });
 }
 
@@ -279,16 +352,18 @@ export function nieuweGasten(gasten: Gast[], koppelingen: Record<string, Koppeli
   return gasten.filter((g) => !koppelingen[g.uid] && !g.claim);
 }
 
+type Spelbeeld = Pick<
+  PubliekeStaat,
+  'fase' | 'beurt' | 'spelers' | 'stelers' | 'regels' | 'hints' | 'onthuld' | 'winnaar' | 'winnaarTonen' | 'buzzers'
+>;
+
 /** Mag deze speler nu dit verzoek doen? (Op de telefoon van de gast én bij de host.) */
-export function verzoekMag(
-  s: Pick<PubliekeStaat, 'fase' | 'beurt' | 'spelers' | 'stelers' | 'regels' | 'hints' | 'onthuld' | 'winnaar'>,
-  spelerId: string,
-  soort: VerzoekSoort,
-): boolean {
-  if (s.winnaar) return false;
+export function verzoekMag(s: Spelbeeld, spelerId: string, soort: VerzoekSoort): boolean {
   const aanBeurt = s.spelers[s.beurt];
   const speler = s.spelers.find((p) => p.id === spelerId);
   if (!aanBeurt || !speler) return false;
+  if (soort === 'winnaar') return !!s.winnaar && !s.winnaarTonen;
+  if (s.winnaar) return false;
   const mijnBeurt = aanBeurt.id === spelerId;
   switch (soort) {
     case 'joker':
@@ -303,24 +378,56 @@ export function verzoekMag(
         speler.munten > 0 &&
         !s.stelers.some((st) => st.spelerId === spelerId)
       );
-    case 'buzz': {
-      const o = s.onthuld;
+    case 'buzz':
+      return s.fase === 'luisteren' && s.regels.openRonde && !mijnBeurt && !s.buzzers.includes(spelerId);
+    case 'trek':
+      return s.fase === 'trekken' && mijnBeurt;
+    case 'plek':
+    case 'onthul':
+      return s.fase === 'luisteren' && mijnBeurt;
+    case 'muziek':
+      return (s.fase === 'luisteren' || s.fase === 'onthuld') && mijnBeurt;
+    case 'antwoord':
+      return s.fase === 'onthuld' && mijnBeurt && !s.onthuld?.antwoord;
+    case 'volgende':
+      return s.fase === 'onthuld' && mijnBeurt && !!s.onthuld?.antwoord;
+  }
+}
+
+/** Klopt alles aan dit verzoek (moment, plek, waarde)? De host voert alleen geldige verzoeken uit. */
+export function verzoekGeldig(s: PubliekeStaat, v: Verzoek & { spelerId: string }): boolean {
+  if (!verzoekMag(s, v.spelerId, v.soort)) return false;
+  const tijdlijn = s.spelers[s.beurt]?.tijdlijn ?? [];
+  const plekOk = (p: number | undefined) => p !== undefined && Number.isInteger(p) && p >= 0 && p <= tijdlijn.length;
+  const gestolen = (p: number | undefined) => s.stelers.some((st) => st.plek === p);
+  switch (v.soort) {
+    case 'joker':
+      return !!v.hint && s.hintKeuze.some((h) => h.id === v.hint);
+    case 'steel':
+      return plekOk(v.plek) && !gestolen(v.plek) && v.plek !== s.plek;
+    case 'plek':
+    case 'onthul':
+      return plekOk(v.plek) && !gestolen(v.plek);
+    case 'buzz':
+      return !!v.artiest && !!v.titel;
+    case 'antwoord':
       return (
-        s.fase === 'onthuld' &&
-        s.regels.openRonde &&
-        !mijnBeurt &&
-        o?.antwoord === 'fout' &&
-        !o.openRonde.some((r) => r.goed || r.spelerId === spelerId)
+        v.waarde === 'goed' ||
+        v.waarde === 'fout' ||
+        (v.waarde === 'mikedrop' && s.regels.mikeDrop && !!s.onthuld?.uitslag.goed)
       );
-    }
+    case 'muziek':
+      return v.waarde === 'pauze' || v.waarde === 'hervat' || v.waarde === 'opnieuw' || v.waarde === 'plus10';
+    default:
+      return true;
   }
 }
 
 /**
- * De verzoeken die de host nog moet behandelen, in volgorde. Buzzers op
- * servertijd: wie het eerst drukte, staat bovenaan.
+ * De verzoeken die de host nog moet behandelen (ook ongeldige: die handelt hij af
+ * zonder ze uit te voeren), in volgorde van servertijd.
  */
-export function openVerzoeken(
+export function teBehandelen(
   s: PubliekeStaat,
   verzoeken: Verzoek[],
   koppelingen: Record<string, Koppeling>,
@@ -329,9 +436,17 @@ export function openVerzoeken(
   return verzoeken
     .filter((v) => v.beurt === s.beurtNr && afgehandeld[v.uid] !== v.id && koppelingen[v.uid])
     .map((v) => ({ ...v, spelerId: koppelingen[v.uid].spelerId }))
-    .filter((v) => verzoekMag(s, v.spelerId, v.soort))
-    .filter((v) => v.soort !== 'joker' || (!!v.hint && s.hintKeuze.some((h) => h.id === v.hint)))
     .sort((a, b) => a.tijd - b.tijd);
+}
+
+/** Alleen de geldige verzoeken die nog openstaan. */
+export function openVerzoeken(
+  s: PubliekeStaat,
+  verzoeken: Verzoek[],
+  koppelingen: Record<string, Koppeling>,
+  afgehandeld: Record<string, string>,
+): (Verzoek & { spelerId: string })[] {
+  return teBehandelen(s, verzoeken, koppelingen, afgehandeld).filter((v) => verzoekGeldig(s, v));
 }
 
 /** Een korte, willekeurige ID voor een verzoek. */

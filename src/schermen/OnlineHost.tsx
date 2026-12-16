@@ -1,12 +1,11 @@
-// Op de telefoon van de host: het spel online zetten (QR-code + spelcode), zien wie
-// er meedoet, en de verzoeken van de gasten goedkeuren.
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+// Op de telefoon van de host: het spel online zetten (QR-code + spelcode) en zien wie
+// er meedoet. Acties van de gasten voert het speelscherm zelf uit.
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Toestand } from '../spel/motor';
 import { naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
 import { meedoenLink } from '../online/config';
 import { toonCode, type Gast } from '../online/protocol';
-import type { OpenVerzoek, useOnlineHost } from '../online/useOnlineHost';
-import { zoekHint } from '../spel/hints';
+import type { useOnlineHost } from '../online/useOnlineHost';
 
 const QrCode = lazy(() => import('../onderdelen/QrCode'));
 
@@ -20,115 +19,6 @@ const VERBINDING: Record<string, string> = {
   uit: '',
 };
 
-function plekTekst(t: Toestand, plek: number): string {
-  const tl = t.spelers[t.beurt]?.tijdlijn ?? [];
-  if (!tl.length) return 'een plek';
-  if (plek <= 0) return `vóór ${tl[0].jaar}`;
-  if (plek >= tl.length) return `na ${tl[tl.length - 1].jaar}`;
-  return `tussen ${tl[plek - 1].jaar} en ${tl[plek].jaar}`;
-}
-
-/** Wie het verzoek deed: de gast, en bij teams zijn team erbij. */
-function wieTekst(t: Toestand, online: Online, v: OpenVerzoek): string {
-  const speler = t.spelers.find((s) => s.id === v.spelerId);
-  if (!speler) return 'Iemand';
-  if (!speler.leden) return speler.naam;
-  const gast = online.gasten.find((g) => g.uid === v.uid);
-  const lid = speler.leden.find((l) => l.id === online.koppelingen[v.uid]?.lidId);
-  return `${lid?.naam ?? gast?.naam ?? 'Iemand'} (${naamVan(speler)})`;
-}
-
-/** De verzoeken van de gasten: bovenaan het speelscherm, zodat de host ze ziet. */
-export function Verzoeken({
-  t,
-  online,
-  hostPlek,
-  doe,
-}: {
-  t: Toestand;
-  online: Online;
-  /** De plek die de speler aan de beurt (op de telefoon van de host) heeft gekozen. */
-  hostPlek: number | null;
-  /** Voert het verzoek uit. Geeft een foutmelding terug, of null als het lukte. Bij de buzzer: goed of fout. */
-  doe: (v: OpenVerzoek, goed: boolean) => string | null;
-}) {
-  const kopId = useId();
-  const [melding, setMelding] = useState<string | null>(null);
-  if (!online.open.length && !melding) return null;
-  const buzzers = online.open.filter((v) => v.soort === 'buzz');
-  const anders = online.open.filter((v) => v.soort !== 'buzz');
-
-  function behandel(v: OpenVerzoek, ja: boolean | 'goed' | 'fout') {
-    setMelding(null);
-    if (ja !== false) {
-      if (v.soort === 'steel' && v.plek === hostPlek) {
-        setMelding(
-          `${wieTekst(t, online, v)} koos dezelfde plek als ${naamVan(t.spelers[t.beurt])}. Vraag om een andere plek.`,
-        );
-        online.handelAf(v);
-        return;
-      }
-      const fout = doe(v, ja === 'goed');
-      if (fout) setMelding(fout);
-    }
-    online.handelAf(v);
-  }
-
-  return (
-    <section className="kaart knoppen verzoeken" aria-labelledby={kopId}>
-      <h2 id={kopId} className="paneelkop">
-        Van de telefoons
-      </h2>
-      {buzzers.length > 0 && (
-        <ol className="kale-lijst buzzerlijst" role="list">
-          {buzzers.map((v, i) => (
-            <li key={v.uid + v.id} className="verzoek">
-              <span>
-                <strong>{i + 1}.</strong> {wieTekst(t, online, v)} weet het!
-              </span>
-              {i === 0 ? (
-                <span className="rij">
-                  <button type="button" className="knop klein" onClick={() => behandel(v, 'goed')}>
-                    Goed
-                  </button>
-                  <button type="button" className="knop secundair klein" onClick={() => behandel(v, 'fout')}>
-                    Fout
-                  </button>
-                </span>
-              ) : (
-                <span className="klein-tekst">daarna</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {anders.map((v) => (
-        <div key={v.uid + v.id} className="verzoek">
-          <span>
-            {v.soort === 'steel' ? (
-              <>
-                <strong>Mikester!</strong> {wieTekst(t, online, v)} zet een munt in op {plekTekst(t, v.plek ?? 0)}
-              </>
-            ) : (
-              <>
-                <strong>Joker:</strong> {wieTekst(t, online, v)} wil de hint “{zoekHint(v.hint ?? '')?.naam ?? v.hint}”
-              </>
-            )}
-          </span>
-          <span className="rij">
-            <button type="button" className="knop klein" onClick={() => behandel(v, true)}>
-              Toestaan
-            </button>
-            <button type="button" className="knop secundair klein" onClick={() => behandel(v, false)}>
-              Weigeren
-            </button>
-          </span>
-        </div>
-      ))}
-      <div role="status">{melding && <div className="melding info">{melding}</div>}</div>
-    </section>
-  );
-}
 
 function Kopieer({ tekst, wat }: { tekst: string; wat: string }) {
   const [status, setStatus] = useState<'' | 'gekopieerd' | 'mislukt'>('');

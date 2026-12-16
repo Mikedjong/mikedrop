@@ -30,9 +30,9 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Camerabeeld bij het scannen | Alleen in het geheugen, zolang het scanscherm open is | Niemand: wordt nergens bewaard of verstuurd |
 | Gemaakte PDF met kaarten | Map Downloads (of waar je hem deelt) | Wie het bestand krijgt |
 | Geëxporteerde set (JSON) | Waar jij hem neerzet of naartoe stuurt | Wie het bestand krijgt |
-| Online spel (fase 7): spelersnamen, tijdlijnen met al onthulde nummers, munten, jokers, beurt; namen van de gasten; buzzer-, Mikester!- en jokerverzoeken | Firebase Realtime Database (Google), regio Europa, max. 24 uur | Wie de spelcode heeft |
+| Online spel (fase 7): spelersnamen, tijdlijnen met al onthulde nummers, munten, jokers, beurt; namen van de gasten; acties van gasten (hun beurt, buzzer met getypt antwoord, Mikester!, joker) | Firebase Realtime Database (Google), regio Europa, max. 24 uur | Wie de spelcode heeft |
 | Anonieme Firebase-gebruikers-ID (willekeurig, geen naam of e-mail) | `localStorage` (`mikester.firebase.sessie`) en Firebase Authentication | De app; in Firebase alleen de eigenaar van het project |
-| Spelcode van je online spel, en welke verzoeken je al behandelde | `localStorage` (`mikester.online.host`, `mikester.online.oud`) | Alleen de app op dit toestel |
+| Spelcode van je online spel, welke verzoeken je al behandelde, en de getypte antwoorden van deze beurt (open ronde) | `localStorage` (`mikester.online.host`, `mikester.online.oud`) | Alleen de app op dit toestel |
 | Spelcode van het spel waar je als gast aan meedoet | `localStorage` (`mikester.mee`) | Alleen de app op dit toestel |
 
 ## Naar welke diensten gaat iets
@@ -42,7 +42,7 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Spotify (accounts + Web API) | Login, afspeelopdrachten, de ene geplakte playlist | Bij inloggen, importeren, spelen |
 | MusicBrainz | Artiest, titel en ISRC van een kaart (en je IP-adres) | Alleen als je op "Jaar opzoeken" tikt |
 | GitHub Pages | Het ophalen van de app zelf (je IP-adres) | Bij openen/bijwerken van de app |
-| Firebase (Google): Authentication + Realtime Database | Anonieme login; de spelstand zonder spoilers, namen, buzzer en verzoeken (en je IP-adres) | Alleen als de host "Spel online zetten" kiest, en bij gasten die meedoen |
+| Firebase (Google): Authentication + Realtime Database | Anonieme login; de spelstand zonder spoilers, namen, acties van gasten met hun getypte antwoorden (en je IP-adres) | Alleen als de host "Spel online zetten" kiest, en bij gasten die meedoen |
 
 Niet: Google Fonts (lettertypes zitten in de app), analytics, advertenties, CDN's.
 De Content Security Policy blokkeert verbindingen naar alle andere adressen.
@@ -99,7 +99,8 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   - lezen alleen met de spelcode (de lijst met spellen is niet op te vragen);
   - alleen de host maakt het spel aan, wijzigt de spelstand en verwijdert het spel;
   - een gast schrijft alleen zijn eigen aanmelding (naam max. 30 tekens) en zijn eigen verzoek
-    (alleen buzz, steel of joker); onbekende velden worden geweigerd;
+    (alleen bekende soorten en waarden; een getypt antwoord max. 100 tekens); onbekende velden worden
+    geweigerd;
   - de tijd van een buzzer zet de server, zodat niemand kan voordringen;
   - spellen ouder dan 24 uur zijn niet meer te lezen of te wijzigen, en mogen door iedereen met de
     code verwijderd worden.
@@ -107,8 +108,13 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   onthullen staan daar geen titel, artiest, jaar, kaartcode of track-ID in, ook niet verborgen. Alleen
   een met een joker gekozen hint gaat mee, zoals op het scherm van de host. Getest met unittests en in
   de browser.
-- Wat gasten schrijven, wordt door de host gecontroleerd voordat het iets doet; de host keurt elk
-  verzoek zelf goed of af.
+- Wat gasten schrijven, controleert de app van de host voordat het iets doet (erzoekGeldig in
+  src/online/protocol.ts): alleen de speler aan de beurt mag trekken, leggen, onthullen, zijn
+  antwoord geven en de muziek bedienen, en alleen op het juiste moment. Geldige acties voert de host
+  meteen uit; met "Ongedaan maken" draait de host alles terug.
+- Getypte antwoorden (open ronde) gaan via het online spel naar de host en zijn, net als de rest van
+  het spel, te lezen voor wie de spelcode heeft. Ze bevatten geen kaartgegevens. De host bewaart ze
+  alleen voor de huidige beurt en vergelijkt ze op zijn eigen telefoon met de kaart (src/spel/vergelijk.ts).
 - Opruimen: "Online stoppen" en het starten van een nieuw spel verwijderen het online spel. Lukt dat
   niet (geen internet), dan probeert de app het bij het volgende online spel opnieuw. De regels
   weigeren spellen ouder dan 24 uur sowieso.

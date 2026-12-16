@@ -1,5 +1,6 @@
 // De host (Mike) zet zijn spel online: de spelstand gaat (zonder spoilers) naar
-// Firebase, en de verzoeken van de gasten (buzzer, Mikester!, joker) komen terug.
+// Firebase, en de acties van de gasten (hun beurt, buzzer, Mikester!, joker) komen
+// terug. De host voert geldige acties meteen uit.
 // Lukt de verbinding niet, dan gaat het spel gewoon door op de telefoon van de host.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HINTS, zoekHint } from '../spel/hints';
@@ -14,8 +15,8 @@ import {
   LEVENSDUUR_MS,
   maakSpelcode,
   nieuweGasten,
-  openVerzoeken,
   publiekeStaat,
+  teBehandelen,
   type Gast,
   type PubliekeHint,
   type PubliekeStaat,
@@ -26,13 +27,22 @@ import { OnlineFout, sessie } from './sessie';
 const HOST = 'mikester.online.host';
 const OUD = 'mikester.online.oud';
 
-type HostOpslag = { code: string; sinds: number; afgehandeld: Record<string, string>; afgewezen: string[] };
+/** Een getypt antwoord voor de open ronde. Blijft op de telefoon van de host. */
+export type Gok = { uid: string; spelerId: string; beurt: number; artiest: string; titel: string; tijd: number };
+
+type HostOpslag = {
+  code: string;
+  sinds: number;
+  afgehandeld: Record<string, string>;
+  afgewezen: string[];
+  gokken: Gok[];
+};
 
 function leesHost(): HostOpslag | null {
   try {
     const h = JSON.parse(localStorage.getItem(HOST) ?? 'null') as HostOpslag | null;
     if (!h?.code || Date.now() - h.sinds > LEVENSDUUR_MS) return null;
-    return { ...h, afgehandeld: h.afgehandeld ?? {}, afgewezen: h.afgewezen ?? [] };
+    return { ...h, afgehandeld: h.afgehandeld ?? {}, afgewezen: h.afgewezen ?? [], gokken: h.gokken ?? [] };
   } catch {
     return null;
   }
@@ -99,7 +109,10 @@ function extraVan(t: Toestand, instellingen: Instellingen) {
 
 export type OpenVerzoek = Verzoek & { spelerId: string };
 
-export function useOnlineHost(t: Toestand | null, instellingen: Instellingen) {
+/** Wat de host live meestuurt: de gekozen plek, of de muziek speelt, en of de winnaar in beeld is. */
+export type Live = { plek: number | null; speelt: boolean; winnaarTonen: boolean };
+
+export function useOnlineHost(t: Toestand | null, instellingen: Instellingen, live: Live) {
   const [host, setHost] = useState<HostOpslag | null>(() => (onlineBeschikbaar() ? leesHost() : null));
   const [verbinding, setVerbinding] = useState<Verbinding | 'uit'>('uit');
   const [verstuurd, setVerstuurd] = useState(true);
@@ -120,10 +133,21 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen) {
 
   const koppelingen = useMemo(() => (t ? koppelGasten(t, gasten) : {}), [t, gasten]);
 
+  const gokken = useMemo(() => (host && t ? host.gokken.filter((g) => g.beurt === t.beurten) : []), [host, t]);
+
+  const { plek, speelt, winnaarTonen } = live;
   const publiek: PubliekeStaat | null = useMemo(() => {
     if (!t || !host) return null;
-    return publiekeStaat(t, { ...extraVan(t, instellingen), koppelingen, afgehandeld: host.afgehandeld });
-  }, [t, host, instellingen, koppelingen]);
+    return publiekeStaat(t, {
+      ...extraVan(t, instellingen),
+      koppelingen,
+      afgehandeld: host.afgehandeld,
+      plek,
+      speelt,
+      winnaarTonen,
+      buzzers: [...gokken].sort((a, b) => a.tijd - b.tijd).map((g) => g.spelerId),
+    });
+  }, [t, host, instellingen, koppelingen, plek, speelt, winnaarTonen, gokken]);
 
   // Gasten en verzoeken live volgen.
   const code = host?.code ?? null;
@@ -183,7 +207,7 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen) {
       const { uid } = await sessie();
       await ruimOudeOp();
       const nieuweCode = maakSpelcode();
-      const nieuw: HostOpslag = { code: nieuweCode, sinds: Date.now(), afgehandeld: {}, afgewezen: [] };
+      const nieuw: HostOpslag = { code: nieuweCode, sinds: Date.now(), afgehandeld: {}, afgewezen: [], gokken: [] };
       const staat = publiekeStaat(t, { ...extraVan(t, instellingen), koppelingen: {}, afgehandeld: {} });
       await schrijf(`spellen/${nieuweCode}`, { host: uid, aangemaakt: SERVERTIJD, staat });
       laatste.current = JSON.stringify(staat);
@@ -203,8 +227,8 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen) {
     setBezig(false);
   }
 
-  const open: OpenVerzoek[] =
-    publiek && host ? openVerzoeken(publiek, verzoeken, koppelingen, host.afgehandeld) : [];
+  // Alles wat nog behandeld moet worden (ook ongeldige verzoeken: die worden afgehandeld zonder iets te doen).
+  const open: OpenVerzoek[] = publiek && host ? teBehandelen(publiek, verzoeken, koppelingen, host.afgehandeld) : [];
   const nieuw = host ? nieuweGasten(gasten, koppelingen).filter((g) => !host.afgewezen.includes(g.uid)) : [];
 
   return {
@@ -216,12 +240,24 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen) {
     bezig,
     gasten,
     koppelingen,
+    publiek,
     open,
+    gokken,
     nieuw,
     start,
     stop,
     /** Verzoek is behandeld (goed, fout, toegestaan of geweigerd). */
     handelAf: (v: Verzoek) => wijzigHost((h) => ({ ...h, afgehandeld: { ...h.afgehandeld, [v.uid]: v.id } })),
+    /** Een getypt antwoord bewaren (alleen van deze beurt; oude gokken gaan weg). */
+    bewaarGok: (v: OpenVerzoek) =>
+      wijzigHost((h) => ({
+        ...h,
+        afgehandeld: { ...h.afgehandeld, [v.uid]: v.id },
+        gokken: [
+          ...h.gokken.filter((g) => g.beurt === v.beurt && g.spelerId !== v.spelerId),
+          { uid: v.uid, spelerId: v.spelerId, beurt: v.beurt, artiest: v.artiest ?? '', titel: v.titel ?? '', tijd: v.tijd },
+        ],
+      })),
     /** Een nieuwe gast niet toelaten. */
     wijsAf: (uid: string) => wijzigHost((h) => ({ ...h, afgewezen: [...h.afgewezen, uid] })),
   };

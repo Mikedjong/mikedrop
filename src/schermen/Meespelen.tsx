@@ -1,8 +1,9 @@
 // Het scherm van een gast: meedoen met de spelcode, je naam kiezen, en dan op je
-// eigen telefoon je tijdlijn, munten, jokers en de stand zien. Met een buzzer voor
-// de open ronde en verzoeken voor Mikester! en een joker (de host keurt goed).
+// eigen telefoon meespelen: in je eigen beurt de kaart trekken, de muziek bedienen,
+// je plek kiezen en onthullen. Daarnaast de buzzer (getypt antwoord), Mikester! en
+// jokers. De host voert alles uit; alleen zijn telefoon speelt muziek.
 // Geen Spotify, geen account, geen installatie nodig.
-import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { firebaseConfig } from '../online/config';
 import { schrijf, SERVERTIJD, verwijder, volg, type Verbinding } from '../online/db';
 import {
@@ -10,6 +11,7 @@ import {
   leesGasten,
   leesStaat,
   leesVerzoeken,
+  MAX_GOK,
   MAX_NAAM,
   toonCode,
   verzoekId,
@@ -18,6 +20,7 @@ import {
   type PubliekeSpeler,
   type PubliekeStaat,
   type VerzoekSoort,
+  type Waarde,
 } from '../online/protocol';
 import { OnlineFout, sessie } from '../online/sessie';
 import type { KaartInfo, TeamKleur } from '../spel/motor';
@@ -26,9 +29,9 @@ import { isEnter } from '../onderdelen/toetsen';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import Woordmerk from '../onderdelen/Woordmerk';
 import { ga } from '../router';
-import { TijdlijnKiezen, TijdlijnTonen } from './Tijdlijn';
+import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
-import { Confetti, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
+import { Confetti, Equalizer, MuntEffect, RollendJaar, Tel, trillen, useVersWaar } from '../onderdelen/Effecten';
 import { speel } from '../onderdelen/geluid';
 
 const LAATSTE = 'mikester.mee';
@@ -216,10 +219,6 @@ function Spel({ code }: { code: string }) {
           spelerId={koppeling.spelerId}
           lidId={koppeling.lidId}
           mijnVerzoek={verzoeken.find((v) => v.uid === uid) ?? null}
-          buzzVolgorde={verzoeken
-            .filter((v) => v.soort === 'buzz' && v.beurt === staat.beurtNr && staat.koppelingen[v.uid])
-            .sort((a, b) => a.tijd - b.tijd)
-            .map((v) => v.uid)}
         />
       )}
       <button type="button" className="knop secundair klein" onClick={verlaat}>
@@ -389,6 +388,51 @@ function plekTekst(tl: PubliekeKaart[], plek: number): string {
   return `tussen ${tl[plek - 1].jaar} en ${tl[plek].jaar}`;
 }
 
+const aantalKaarten = (n: number) => meervoud(n, 'kaart', 'kaarten');
+
+const ANTWOORD_TEKST = {
+  goed: 'Artiest en titel goed: +1 munt',
+  fout: 'Artiest en titel niet goed',
+  mikedrop: 'MIKE DROP! +1 munt en +1 joker',
+} as const;
+
+/**
+ * Geluid (en trillen) op de telefoon van de gast, bij wat er in het spel gebeurt.
+ * Bij het openen van het scherm niets afspelen: alleen bij veranderingen.
+ */
+function useGastGeluiden(staat: PubliekeStaat, spelerId: string, mijnBeurt: boolean, bijMikeDrop: () => void) {
+  const vorige = useRef<PubliekeStaat | null>(null);
+  useEffect(() => {
+    const v = vorige.current;
+    vorige.current = staat;
+    if (!v) return;
+    const nieuweBeurt = v.beurtNr !== staat.beurtNr;
+    if (staat.fase === 'luisteren' && (v.fase !== 'luisteren' || nieuweBeurt)) speel('trek');
+    if (staat.onthuld && !v.onthuld) {
+      speel('omdraai');
+      speel(staat.onthuld.uitslag.goed ? 'goed' : 'fout', 0.25);
+      if (mijnBeurt) trillen(staat.onthuld.uitslag.goed ? 60 : [40, 60, 40]);
+    }
+    if (staat.onthuld?.antwoord === 'mikedrop' && v.onthuld?.antwoord !== 'mikedrop') {
+      speel('mikedrop');
+      trillen([80, 40, 80, 40, 200]);
+      bijMikeDrop();
+    }
+    if (!nieuweBeurt && staat.hints.length > v.hints.length) speel('joker');
+    if (!nieuweBeurt && staat.stelers.length > v.stelers.length) speel('stelen');
+    // Een ander drukte op "Ik weet het!" (je eigen buzzer klonk al bij het drukken).
+    if (!nieuweBeurt && staat.buzzers.slice(v.buzzers.length).some((b) => b !== spelerId)) speel('buzzer');
+    if (staat.winnaar && !v.winnaar) speel('doel', 0.8);
+    if (staat.winnaarTonen && !v.winnaarTonen) {
+      // Tromgeroffel bij "En de winnaar is…", fanfare zodra de naam verschijnt.
+      speel('tromgeroffel', 0.2);
+      speel('fanfare', 1.65);
+      setTimeout(() => trillen([90, 50, 90, 50, 250]), 1600);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staat]);
+}
+
 function Gastscherm({
   code,
   uid,
@@ -396,7 +440,6 @@ function Gastscherm({
   spelerId,
   lidId,
   mijnVerzoek,
-  buzzVolgorde,
 }: {
   code: string;
   uid: string;
@@ -404,39 +447,47 @@ function Gastscherm({
   spelerId: string;
   lidId?: string;
   mijnVerzoek: { id: string; soort: VerzoekSoort; beurt: number } | null;
-  buzzVolgorde: string[];
 }) {
   const id = useId();
   const [fout, setFout] = useState<string | null>(null);
+  const [bezig, setBezig] = useState(false);
   const [stelPlek, setStelPlek] = useState<number | null>(null);
   const [stelen, setStelen] = useState(false);
+  const [lokalePlek, setLokalePlek] = useState<number | null>(null);
+  const [mikeDrop, setMikeDrop] = useState(false);
   const ik = staat.spelers.find((s) => s.id === spelerId);
   const aanBeurt = staat.spelers[staat.beurt];
   const mijnBeurt = aanBeurt?.id === spelerId;
   const ikNaam = ik?.leden?.find((l) => l.id === lidId)?.naam ?? ik?.naam ?? '';
 
-  // Nieuwe beurt: keuzes van de vorige beurt vergeten.
+  // Nieuwe beurt of fase: keuzes van daarvoor vergeten.
   useEffect(() => {
     setStelen(false);
     setStelPlek(null);
+    setLokalePlek(null);
     setFout(null);
   }, [staat.beurtNr, staat.fase]);
+  // De host heeft de plek doorgekregen (of zelf een andere gekozen): die geldt.
+  useEffect(() => setLokalePlek(null), [staat.plek]);
 
-  const verseWinst = useVersWaar(!!staat.winnaar, true);
-  // Winnaar: tromgeroffel bij "En de winnaar is…", fanfare bij de naam.
-  useEffect(() => {
-    if (!verseWinst) return;
-    speel('tromgeroffel', 0.2);
-    speel('fanfare', 1.65);
-  }, [verseWinst]);
+  useGastGeluiden(staat, spelerId, mijnBeurt, () => {
+    setMikeDrop(true);
+    setTimeout(() => setMikeDrop(false), 2800);
+  });
+  // De opbouw van het winnaarsscherm alleen als het hier in beeld komt (niet na herladen).
+  const verseWinnaar = useVersWaar(staat.winnaarTonen, true);
 
   if (!ik || !aanBeurt) return null;
 
   const wacht =
     mijnVerzoek && mijnVerzoek.beurt === staat.beurtNr && staat.afgehandeld[uid] !== mijnVerzoek.id ? mijnVerzoek : null;
 
-  async function vraag(soort: VerzoekSoort, extra: { plek?: number; hint?: string } = {}) {
+  async function vraag(
+    soort: VerzoekSoort,
+    extra: { plek?: number; hint?: string; waarde?: Waarde; artiest?: string; titel?: string } = {},
+  ): Promise<boolean> {
     setFout(null);
+    setBezig(true);
     try {
       await schrijf(`spellen/${code}/verzoeken/${uid}`, {
         id: verzoekId(),
@@ -446,8 +497,12 @@ function Gastscherm({
         tijd: SERVERTIJD,
       });
       setStelen(false);
+      return true;
     } catch (e) {
       setFout(e instanceof OnlineFout ? e.message : 'Versturen lukte niet. Probeer het opnieuw.');
+      return false;
+    } finally {
+      setBezig(false);
     }
   }
 
@@ -456,10 +511,112 @@ function Gastscherm({
   );
   const o = staat.onthuld;
   const winnaar = staat.winnaar && staat.spelers.find((s) => s.id === staat.winnaar!.spelerId);
-  const mijnPlekInRij = buzzVolgorde.indexOf(uid);
+  const mijnBuzz = staat.buzzers.indexOf(spelerId);
+  const plek = lokalePlek ?? staat.plek;
+  const naam = (sid: string) => naamVan(staat.spelers.find((s) => s.id === sid) ?? { naam: '' });
 
   // Het scherm kleurt mee met wie aan de beurt is (of met de winnaar).
   const kleur = kleurVar(spelerKleur(staat.spelers, (winnaar || aanBeurt).id));
+
+  const onthulKaart: KaartInfo | null = o
+    ? { ...o.kaart, sleutel: o.uitslag.goed ? `${o.uitslag.plek}-${o.kaart.jaar}` : 'onthuld' }
+    : null;
+
+  const onthulling = o && (
+    <div className="onthul-podium">
+      <section
+        className="onthulling"
+        style={{ '--jaarkleur': kleurVar(decenniumKleur(o.kaart.jaar)) } as CSSProperties}
+        aria-labelledby={`${id}-uitslag ${id}-jaar ${id}-titel ${id}-artiest`}
+      >
+        <p className={`uitslag ${o.uitslag.goed ? 'goed' : 'fout'}`} id={`${id}-uitslag`}>
+          {o.uitslag.goed ? 'Goed!' : 'Helaas, fout'}
+        </p>
+        <p className="onthul-jaar" id={`${id}-jaar`}>
+          <RollendJaar jaar={o.kaart.jaar} />
+        </p>
+        <p className="onthul-titel" id={`${id}-titel`}>
+          {o.kaart.titel}
+        </p>
+        <p className="onthul-artiest" id={`${id}-artiest`}>
+          {o.kaart.artiest}
+        </p>
+        {o.uitslag.stelers.map((st) => (
+          <p key={st.spelerId} className="klein-tekst" style={{ margin: 0 }}>
+            {naam(st.spelerId)}:{' '}
+            {st.spelerId === o.uitslag.kaartNaar ? 'steelt de kaart!' : st.goed ? 'lag ook goed' : 'lag fout, munt kwijt'}
+          </p>
+        ))}
+      </section>
+    </div>
+  );
+
+  const uitslagTijdlijn = o && onthulKaart && (
+    <TijdlijnUitslag
+      tijdlijn={metSleutel(aanBeurt.tijdlijn)}
+      kaart={onthulKaart}
+      uitslag={o.uitslag}
+      titel={mijnBeurt && !ik.leden ? 'Jouw tijdlijn' : `Tijdlijn van ${naamVan(aanBeurt)}`}
+    />
+  );
+
+  const muziekKnoppen = (
+    <div className="rij bedieningsrij">
+      {staat.fase === 'luisteren' && (
+        <button type="button" className="knop secundair klein" disabled={bezig} onClick={() => vraag('muziek', { waarde: 'plus10' })}>
+          +10 s
+        </button>
+      )}
+      {staat.fase === 'onthuld' && (
+        <button
+          type="button"
+          className="knop secundair klein"
+          disabled={bezig}
+          onClick={() => vraag('muziek', { waarde: staat.speelt ? 'pauze' : 'hervat' })}
+        >
+          {staat.speelt ? 'Pauze' : 'Afspelen'}
+        </button>
+      )}
+      <button type="button" className="knop secundair klein" disabled={bezig} onClick={() => vraag('muziek', { waarde: 'opnieuw' })}>
+        Opnieuw
+      </button>
+    </div>
+  );
+
+  // Winnaar in beeld (de host of een gast tikte op "Naar de winnaar").
+  if (winnaar && staat.winnaarTonen) {
+    return (
+      <div style={{ display: 'contents', '--spelerkleur': kleur } as CSSProperties}>
+        <section className={`kaart knoppen winnaar${verseWinnaar ? ' opbouw' : ''}`} aria-labelledby={`${id}-winnaar`}>
+          <Confetti aantal={64} na={verseWinnaar ? 1.6 : 0} />
+          {verseWinnaar && (
+            <p className="winnaar-intro" aria-hidden="true">
+              En de winnaar is…
+            </p>
+          )}
+          <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+            <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+          </svg>
+          <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
+            <SpelerNaam s={winnaar} /> wint!
+          </h1>
+          {winnaar.leden && (
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              {winnaar.leden.map((l) => l.naam).join(', ')}
+            </p>
+          )}
+          <p className="winnaar-manier" style={{ margin: 0 }}>
+            {staat.winnaar!.manier === 'kaarten'
+              ? `Gewonnen met kaarten · ${aantalKaarten(winnaar.tijdlijn.length)} in de tijdlijn`
+              : `Gewonnen met munten · ${meervoud(winnaar.munten, 'munt', 'munten')}`}
+          </p>
+          <TijdlijnTonen tijdlijn={metSleutel(winnaar.tijdlijn)} titel={`Tijdlijn van ${naamVan(winnaar)}`} stagger />
+        </section>
+        <Stand staat={staat} />
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'contents', '--spelerkleur': kleur } as CSSProperties}>
@@ -481,186 +638,389 @@ function Gastscherm({
           munten: s.munten,
           kleur: spelerKleur(staat.spelers, s.id),
         }))}
-        geluidVoor={spelerId}
       />
 
-      {winnaar ? (
-        <section className={`kaart knoppen winnaar${verseWinst ? ' opbouw' : ''}`} aria-labelledby={`${id}-winnaar`}>
-          <Confetti aantal={64} na={verseWinst ? 1.6 : 0} />
-          {verseWinst && (
-            <p className="winnaar-intro" aria-hidden="true">
-              En de winnaar is…
+      <div role="status" className="mikedrop-plek">
+        {mikeDrop && (
+          <>
+            <Confetti />
+            <p className="mikedrop" onClick={() => setMikeDrop(false)}>
+              <svg className="mikedrop-microfoon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              MIKE DROP!
             </p>
-          )}
-          <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
-            <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
-          </svg>
-          <h1 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
-            <SpelerNaam s={winnaar} /> wint!
-          </h1>
-          <p style={{ margin: 0 }}>{staat.winnaar!.manier === 'kaarten' ? 'Gewonnen met kaarten' : 'Gewonnen met munten'}</p>
-        </section>
-      ) : (
+          </>
+        )}
+      </div>
+
+      <h1 className="beurtkop" key={aanBeurt.id}>
+        <span className="klein-tekst">
+          {!mijnBeurt ? 'Aan de beurt' : ik.leden ? 'Jullie zijn aan de beurt' : 'Jij bent aan de beurt!'}
+        </span>
+        <span>
+          <SpelerNaam s={aanBeurt} />
+        </span>
+        {aanBeurt.legt && <span className="aanvoerder">{aanBeurt.legt} legt</span>}
+      </h1>
+
+      {winnaar ? (
+        // Doel gehaald: eerst het antwoord, daarna pas de winnaar (op een tik).
         <>
-          <h1 className="beurtkop" key={aanBeurt.id}>
-            <span className="klein-tekst">
-              {!mijnBeurt ? 'Aan de beurt' : ik.leden ? 'Jullie zijn aan de beurt' : 'Jij bent aan de beurt'}
-            </span>
-            <span>
-              <SpelerNaam s={aanBeurt} />
-            </span>
-            {aanBeurt.legt && <span className="aanvoerder">{aanBeurt.legt} legt</span>}
-          </h1>
+          {onthulling}
+          <section className="kaart knoppen winst-aankondiging" aria-labelledby={`${id}-winst`}>
+            <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+              <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+            </svg>
+            <h2 className="winst-titel" id={`${id}-winst`}>
+              <SpelerNaam s={winnaar} />{' '}
+              {staat.winnaar!.manier === 'kaarten'
+                ? `heeft ${aantalKaarten(winnaar.tijdlijn.length)}!`
+                : `heeft ${meervoud(winnaar.munten, 'munt', 'munten')}!`}
+            </h2>
+            <button type="button" className="knop groot" disabled={bezig} onClick={() => vraag('winnaar')}>
+              Naar de winnaar
+            </button>
+          </section>
+          {uitslagTijdlijn}
+        </>
+      ) : staat.fase === 'trekken' ? (
+        mijnBeurt ? (
+          <div className="speelmidden">
+            <div className="kaartrug" key={staat.beurtNr} aria-hidden="true">
+              ?
+            </div>
+            <button type="button" className="knop groot" disabled={bezig || !!wacht} onClick={() => vraag('trek')}>
+              Trek een kaart
+            </button>
+            <p className="klein-tekst gast-uitleg">Het nummer speelt op de telefoon van de host.</p>
+          </div>
+        ) : (
+          <p className="klein-tekst gast-uitleg">Wachten op het volgende nummer…</p>
+        )
+      ) : staat.fase === 'luisteren' ? (
+        <>
+          <div className="speelmidden speelzone">
+            <Equalizer aan={staat.speelt} kleuren={['violet', 'blauw', 'cyaan', 'lime', 'goud']} />
+            {mijnBeurt ? (
+              <button
+                type="button"
+                className="speelknop"
+                disabled={bezig}
+                onClick={() => vraag('muziek', { waarde: staat.speelt ? 'pauze' : 'hervat' })}
+                aria-label={staat.speelt ? 'Pauze' : 'Afspelen'}
+              >
+                {staat.speelt ? (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="6" y="5" width="4" height="14" rx="1" />
+                    <rect x="14" y="5" width="4" height="14" rx="1" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                )}
+              </button>
+            ) : (
+              <p className="klein-tekst gast-uitleg">{staat.speelt ? 'Luister mee…' : 'De muziek staat op pauze.'}</p>
+            )}
+            <Equalizer aan={staat.speelt} kleuren={['oranje', 'roze', 'violet', 'cyaan', 'blauw']} />
+          </div>
+          {mijnBeurt && muziekKnoppen}
 
-          {staat.fase === 'trekken' && <p className="klein-tekst gast-uitleg">Wachten op het volgende nummer…</p>}
-
-          {staat.fase === 'luisteren' && (
-            <>
-              <p className="klein-tekst gast-uitleg">
-                {mijnBeurt ? 'Luister goed en leg de kaart op de telefoon van de host.' : 'Luister mee…'}
-              </p>
-              {staat.hints.length > 0 && (
-                <div className="hints">
-                  {staat.hints.map((h, i) => (
-                    <div key={i} className="hint">
-                      <span className="label">{h.naam}</span>
-                      <p className="hint-tekst" aria-hidden="true">
-                        {h.woorden.map((w, j) => (
-                          <span key={j} className="hint-woord">
-                            {w}
-                          </span>
-                        ))}
-                      </p>
-                      <span className="visueel-verborgen">{h.voorlezen}</span>
-                    </div>
-                  ))}
+          {staat.hints.length > 0 && (
+            <div className="hints">
+              {staat.hints.map((h, i) => (
+                <div key={i} className="hint">
+                  <span className="label">{h.naam}</span>
+                  <p className="hint-tekst" aria-hidden="true">
+                    {h.woorden.map((w, j) => (
+                      <span key={j} className="hint-woord">
+                        {w}
+                      </span>
+                    ))}
+                  </p>
+                  <span className="visueel-verborgen">{h.voorlezen}</span>
                 </div>
+              ))}
+            </div>
+          )}
+
+          {mijnBeurt ? (
+            <>
+              <TijdlijnKiezen
+                tijdlijn={metSleutel(aanBeurt.tijdlijn)}
+                plek={plek}
+                bezet={bezet}
+                bijKiezen={(p) => {
+                  speel('tik');
+                  setLokalePlek(p);
+                  void vraag('plek', { plek: p });
+                }}
+                legend={ik.leden ? 'Waar leggen jullie de kaart?' : 'Waar leg jij de kaart?'}
+              />
+              <button
+                type="button"
+                className="knop groot onthulknop"
+                disabled={bezig}
+                onClick={() => (plek === null ? setFout('Kies eerst een plek in de tijdlijn.') : vraag('onthul', { plek }))}
+              >
+                Onthul
+              </button>
+              {verzoekMag(staat, spelerId, 'joker') && staat.hintKeuze.length > 0 && (
+                <details className="kaart paneel joker">
+                  <summary>
+                    Joker inzetten <span className="klein-tekst">· {meervoud(ik.jokers, 'joker', 'jokers')}</span>
+                  </summary>
+                  <div className="knoppen">
+                    {staat.hintKeuze.map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        className="knop secundair hintknop"
+                        disabled={bezig}
+                        onClick={() => vraag('joker', { hint: h.id })}
+                      >
+                        {h.naam}
+                        <span className="klein-tekst">{h.beschrijving}</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </>
+          ) : (
+            <>
+              {staat.plek !== null && (
+                <p className="klein-tekst gast-uitleg">
+                  {naamVan(aanBeurt)} legt de kaart {plekTekst(aanBeurt.tijdlijn, staat.plek)}.
+                </p>
               )}
               {staat.stelers.length > 0 && (
                 <ul className="stelers kale-lijst" role="list">
                   {staat.stelers.map((st) => (
                     <li key={st.spelerId}>
-                      <strong>Mikester!</strong>{' '}
-                      {naamVan(staat.spelers.find((s) => s.id === st.spelerId) ?? { naam: '' })} op{' '}
-                      {plekTekst(aanBeurt.tijdlijn, st.plek)}
+                      <strong>Mikester!</strong> {naam(st.spelerId)} op {plekTekst(aanBeurt.tijdlijn, st.plek)}
                     </li>
                   ))}
                 </ul>
               )}
+
+              {verzoekMag(staat, spelerId, 'buzz') ? (
+                <Gok bezig={bezig} bijVersturen={(artiest, titel) => vraag('buzz', { artiest, titel })} />
+              ) : (
+                mijnBuzz >= 0 && (
+                  <p className="gast-uitleg buzz-status" role="status">
+                    Je antwoord is binnen ({mijnBuzz + 1}e). Na het onthullen keurt het spel het.
+                  </p>
+                )
+              )}
+
+              {verzoekMag(staat, spelerId, 'steel') && (
+                <div className="kaart paneel mikester knoppen">
+                  {!stelen ? (
+                    <button type="button" className="knop mikesterknop" onClick={() => setStelen(true)}>
+                      Mikester! (stelen, kost 1 munt)
+                    </button>
+                  ) : (
+                    <>
+                      <TijdlijnKiezen
+                        tijdlijn={metSleutel(aanBeurt.tijdlijn)}
+                        plek={stelPlek}
+                        bezet={
+                          staat.plek === null ? bezet : new Map([...bezet, [staat.plek, `gekozen door ${naamVan(aanBeurt)}`]])
+                        }
+                        bijKiezen={setStelPlek}
+                        legend={`Waar hoort het nummer in de tijdlijn van ${naamVan(aanBeurt)}?`}
+                      />
+                      <div className="rij">
+                        <button
+                          type="button"
+                          className="knop mikesterknop"
+                          disabled={bezig}
+                          onClick={() => (stelPlek === null ? setFout('Kies eerst een plek.') : vraag('steel', { plek: stelPlek }))}
+                        >
+                          Mikester!
+                        </button>
+                        <button type="button" className="knop secundair" onClick={() => setStelen(false)}>
+                          Annuleren
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </>
           )}
-
-          {o && (
-            <div className="onthul-podium">
-            <section
-              className="onthulling"
-              style={{ '--jaarkleur': kleurVar(decenniumKleur(o.kaart.jaar)) } as CSSProperties} aria-labelledby={`${id}-jaar ${id}-titel ${id}-artiest`}>
-              <p className={`uitslag ${o.uitslag.goed ? 'goed' : 'fout'}`}>{o.uitslag.goed ? 'Goed!' : 'Helaas, fout'}</p>
-              <p className="onthul-jaar" id={`${id}-jaar`}>
-                <RollendJaar jaar={o.kaart.jaar} />
-              </p>
-              <p className="onthul-titel" id={`${id}-titel`}>
-                {o.kaart.titel}
-              </p>
-              <p className="onthul-artiest" id={`${id}-artiest`}>
-                {o.kaart.artiest}
-              </p>
-              {o.uitslag.stelers.map((st) => (
-                <p key={st.spelerId} className="klein-tekst" style={{ margin: 0 }}>
-                  {naamVan(staat.spelers.find((s) => s.id === st.spelerId) ?? { naam: '' })}:{' '}
-                  {st.spelerId === o.uitslag.kaartNaar ? 'steelt de kaart!' : st.goed ? 'lag ook goed' : 'lag fout, munt kwijt'}
-                </p>
-              ))}
-              {o.openRonde.map((r) => (
-                <p key={r.spelerId} className="klein-tekst" style={{ margin: 0 }}>
-                  Open ronde · {naamVan(staat.spelers.find((s) => s.id === r.spelerId) ?? { naam: '' })}:{' '}
-                  {r.goed ? 'goed, +1 munt' : 'fout'}
-                </p>
-              ))}
-            </section>
-            </div>
-          )}
-
-          {verzoekMag(staat, spelerId, 'buzz') && (
-            <button
-              type="button"
-              className="knop groot buzzer"
-              onClick={() => {
-                speel('buzzer');
-                void vraag('buzz');
-              }}
-              disabled={!!wacht && wacht.soort === 'buzz'}
-            >
-              Ik weet het!
-            </button>
-          )}
-          {wacht?.soort === 'buzz' && mijnPlekInRij >= 0 && (
-            <p className="gast-uitleg" role="status">
-              {mijnPlekInRij === 0 ? 'Jij was de eerste! Zeg artiest en titel.' : `Jij drukte als ${mijnPlekInRij + 1}e. Even wachten.`}
-            </p>
-          )}
-
-          {verzoekMag(staat, spelerId, 'steel') && !wacht && (
-            <div className="kaart paneel mikester knoppen">
-              {!stelen ? (
-                <button type="button" className="knop mikesterknop" onClick={() => setStelen(true)}>
-                  Mikester! (stelen, kost 1 munt)
-                </button>
-              ) : (
-                <>
-                  <TijdlijnKiezen
-                    tijdlijn={metSleutel(aanBeurt.tijdlijn)}
-                    plek={stelPlek}
-                    bezet={bezet}
-                    bijKiezen={setStelPlek}
-                    legend={`Waar hoort het nummer in de tijdlijn van ${naamVan(aanBeurt)}?`}
-                  />
+        </>
+      ) : (
+        o && (
+          <>
+            {onthulling}
+            {!o.antwoord ? (
+              mijnBeurt ? (
+                <section className="kaart knoppen" aria-labelledby={`${id}-vraag`}>
+                  <h2 id={`${id}-vraag`} className="paneelkop">
+                    {ik.leden ? 'Wisten jullie artiest én titel?' : 'Wist je artiest én titel?'}
+                  </h2>
                   <div className="rij">
-                    <button
-                      type="button"
-                      className="knop mikesterknop"
-                      onClick={() => (stelPlek === null ? setFout('Kies eerst een plek.') : vraag('steel', { plek: stelPlek }))}
-                    >
-                      Mikester!
+                    <button type="button" className="knop goedknop" disabled={bezig} onClick={() => vraag('antwoord', { waarde: 'goed' })}>
+                      Ja, +1 munt
                     </button>
-                    <button type="button" className="knop secundair" onClick={() => setStelen(false)}>
-                      Annuleren
+                    <button type="button" className="knop secundair" disabled={bezig} onClick={() => vraag('antwoord', { waarde: 'fout' })}>
+                      Nee
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {verzoekMag(staat, spelerId, 'joker') && !wacht && staat.hintKeuze.length > 0 && (
-            <details className="kaart paneel joker">
-              <summary>
-                Joker inzetten <span className="klein-tekst">· {meervoud(ik.jokers, 'joker', 'jokers')}</span>
-              </summary>
-              <div className="knoppen">
-                {staat.hintKeuze.map((h) => (
-                  <button key={h.id} type="button" className="knop secundair hintknop" onClick={() => vraag('joker', { hint: h.id })}>
-                    {h.naam}
-                    <span className="klein-tekst">{h.beschrijving}</span>
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
-
-          {wacht && wacht.soort !== 'buzz' && (
-            <p className="gast-uitleg" role="status">
-              {wacht.soort === 'steel' ? 'Mikester! verstuurd.' : 'Joker gevraagd.'} De host keurt het goed.
-            </p>
-          )}
-        </>
+                  {staat.regels.mikeDrop && o.uitslag.goed && (
+                    <button
+                      type="button"
+                      className="knop mikedropknop"
+                      disabled={bezig}
+                      onClick={() => vraag('antwoord', { waarde: 'mikedrop' })}
+                    >
+                      Ja, én het exacte jaar: Mike Drop!
+                    </button>
+                  )}
+                </section>
+              ) : (
+                <p className="klein-tekst gast-uitleg">Wist {naamVan(aanBeurt)} artiest én titel?</p>
+              )
+            ) : (
+              <section className="kaart knoppen" aria-labelledby={`${id}-antwoord`}>
+                <p id={`${id}-antwoord`} className="paneelkop" style={{ margin: 0 }}>
+                  {ANTWOORD_TEKST[o.antwoord]}
+                </p>
+                {o.openRonde.length > 0 && (
+                  <ul className="kale-lijst" role="list">
+                    {o.openRonde.map((r) => (
+                      <li key={r.spelerId}>
+                        Open ronde · {naam(r.spelerId)}: {r.goed ? 'goed, +1 munt' : 'fout, munt kwijt'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            {mijnBeurt && o.antwoord && (
+              <button type="button" className="knop groot" disabled={bezig || !!wacht} onClick={() => vraag('volgende')}>
+                Volgende
+              </button>
+            )}
+            {mijnBeurt && muziekKnoppen}
+            {uitslagTijdlijn}
+          </>
+        )
       )}
 
+      {wacht && !bezig && (
+        <p className="klein-tekst gast-uitleg" role="status">
+          Doorgeven aan de host…
+        </p>
+      )}
       <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
-      <MijnTijdlijn ik={ik} />
+      {!(mijnBeurt && (staat.fase === 'luisteren' || o)) && <MijnTijdlijn ik={ik} />}
     </div>
+  );
+}
+
+/** "Ik weet het!": typ artiest en titel. Het spel keurt het antwoord na het onthullen. */
+function Gok({ bezig, bijVersturen }: { bezig: boolean; bijVersturen: (artiest: string, titel: string) => Promise<boolean> }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
+  const titelRef = useRef<HTMLInputElement>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="knop groot buzzer"
+        aria-expanded="false"
+        aria-controls={`${id}-formulier`}
+        onClick={() => {
+          speel('buzzer');
+          setOpen(true);
+        }}
+      >
+        Ik weet het!
+      </button>
+    );
+  }
+
+  return (
+    <form
+      id={`${id}-formulier`}
+      className="kaart knoppen gokformulier"
+      aria-labelledby={`${id}-kop`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        const artiest = String(data.get('artiest') ?? '').trim();
+        const titel = String(data.get('titel') ?? '').trim();
+        if (!artiest || !titel) return setFout('Vul artiest én titel in.');
+        setFout(null);
+        void bijVersturen(artiest, titel);
+      }}
+    >
+      <h2 id={`${id}-kop`} className="paneelkop">
+        Wat is het?
+      </h2>
+      <p className="klein-tekst" style={{ margin: 0 }}>
+        Na het onthullen keurt het spel je antwoord (als de speler aan de beurt het niet wist). Goed = +1 munt, fout = 1
+        munt kwijt. Wie het eerst verstuurt, gaat voor.
+      </p>
+      <label htmlFor={`${id}-artiest`} className="label">
+        Artiest
+      </label>
+      <input
+        id={`${id}-artiest`}
+        name="artiest"
+        type="text"
+        required
+        maxLength={MAX_GOK}
+        autoComplete="off"
+        enterKeyHint="next"
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus
+        onKeyDown={(e) => {
+          if (isEnter(e)) {
+            e.preventDefault();
+            titelRef.current?.focus();
+          }
+        }}
+      />
+      <label htmlFor={`${id}-titel`} className="label">
+        Titel
+      </label>
+      <input
+        id={`${id}-titel`}
+        ref={titelRef}
+        name="titel"
+        type="text"
+        required
+        maxLength={MAX_GOK}
+        autoComplete="off"
+        enterKeyHint="send"
+        onKeyDown={(e) => {
+          if (isEnter(e)) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }}
+      />
+      <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
+      <div className="rij">
+        <button type="submit" className="knop buzzer" disabled={bezig}>
+          Versturen
+        </button>
+        <button type="button" className="knop secundair" onClick={() => setOpen(false)}>
+          Annuleren
+        </button>
+      </div>
+    </form>
   );
 }
 

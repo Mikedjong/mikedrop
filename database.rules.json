@@ -45,7 +45,7 @@
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
             },
             "soort": {
-              ".validate": "newData.isString() && newData.val().matches(/^(buzz|steel|joker)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(buzz|steel|joker|trek|plek|onthul|antwoord|muziek|volgende|winnaar)$/)"
             },
             "beurt": {
               ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -55,6 +55,15 @@
             },
             "hint": {
               ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "waarde": {
+              ".validate": "newData.isString() && newData.val().matches(/^(goed|fout|mikedrop|pauze|hervat|opnieuw|plus10)$/)"
+            },
+            "artiest": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "titel": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
             },
             "tijd": {
               ".validate": "newData.val() === now"

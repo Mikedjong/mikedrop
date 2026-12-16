@@ -73,8 +73,9 @@ export default function Privacy() {
           </li>
           <li>
             <strong>Firebase (Google)</strong>: alleen bij “Meespelen op eigen telefoon”. Dan gaan de spelstand,
-            de namen en de buzzer naar een online spel dat na 24 uur verloopt. Titel, artiest en jaar pas na het
-            onthullen. Inloggen gaat anoniem: geen naam, e-mail of wachtwoord.
+            de namen en wat gasten doen (ook een getypt antwoord bij de buzzer) naar een online spel dat na 24 uur
+            verloopt. Titel, artiest en jaar pas na het onthullen. Inloggen gaat anoniem: geen naam, e-mail of
+            wachtwoord.
           </li>
         </ul>
         <p>Alle andere verbindingen worden door de app geblokkeerd.</p>

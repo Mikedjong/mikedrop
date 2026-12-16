@@ -21,11 +21,25 @@ export function trillen(patroon: number | number[]) {
  * direct. `type` (bijv. "forward") stuurt de richting van de animatie in CSS.
  */
 export function metOvergang(update: () => void, type?: string) {
-  if (typeof document.startViewTransition !== 'function') {
+  // Op de achtergrond (bijv. een actie van een gast terwijl de host iets anders doet)
+  // tekent de browser niet: dan meteen bijwerken, anders blijft de update hangen.
+  if (typeof document.startViewTransition !== 'function' || document.visibilityState === 'hidden') {
     update();
     return;
   }
-  const doe = () => flushSync(update);
+  let gedaan = false;
+  const doe = () => {
+    if (gedaan) return;
+    gedaan = true;
+    flushSync(update);
+  };
+  // Tekent de browser even niet (energiebesparing, scherm bedekt), dan wacht de overgang
+  // op een volgend beeld. Een actie van een gast mag daar nooit op blijven hangen.
+  setTimeout(() => {
+    if (gedaan) return;
+    gedaan = true;
+    update();
+  }, 500);
   try {
     const overgang =
       type && typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype
