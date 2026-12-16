@@ -428,6 +428,20 @@ export default function Spelen({ stap }: { stap: number }) {
             <strong>Met kaarten (QR)</strong>
             <span className="klein-tekst">Scan geprinte kaarten. De stand houden jullie zelf bij.</span>
           </button>
+          <button
+            type="button"
+            className="modustegel"
+            style={{ '--k': kleurVar('lime') } as CSSProperties}
+            onClick={() => ga('/tournee/instellen/1')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 19c3-6 6 2 9-4s5-9 7-10" />
+              <circle cx="4" cy="19" r="2" />
+              <circle cx="20" cy="5" r="2" />
+            </svg>
+            <strong>Tournee</strong>
+            <span className="klein-tekst">Nieuw, in opbouw: gooi, reis over de tourkaart en verzamel gouden platen.</span>
+          </button>
         </nav>
 
         {sets.length === 0 && (

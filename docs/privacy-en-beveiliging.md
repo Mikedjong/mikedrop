@@ -21,6 +21,7 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Inlogcode bij inloggen op de iPhone (alleen als de terugkeer in een apart venster belandt) | Klembord van de telefoon, door jou gekopieerd | Jij; zonder de inlogsleutel van de app is de code waardeloos en hij verloopt na ca. 10 minuten |
 | Kaartsets | IndexedDB op het toestel | Alleen de app op dit toestel |
 | Lopend spel: gekozen sets, spelersnamen, tijdlijnen en gespeelde kaarten (als lijst acties) | IndexedDB (`mikester`, tabel `spel`) | Alleen de app op dit toestel |
+| Lopende Tournee: spelersnamen, gekozen tourkaart, worpen en stand (als lijst acties) | IndexedDB (`mikester`, tabel `spel`, sleutel `tournee`) | Alleen de app op dit toestel |
 | Spelersnamen van het vorige spel (zodat je ze niet opnieuw hoeft te typen) | `localStorage` (`mikester.spelers`) | Alleen de app op dit toestel |
 | Spelregels van het vorige spel (doelen, open ronde, stelen, jokers) | `localStorage` (`mikester.spelregels`) | Alleen de app op dit toestel |
 | Speelwijze en teamindeling van het vorige spel (teamnamen, wie in welk team) | `localStorage` (`mikester.teams`) | Alleen de app op dit toestel |

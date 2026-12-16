@@ -3416,3 +3416,227 @@ input[type='range'].volume:focus-visible {
 .versie-knoppen .knop {
   flex: 1 1 120px;
 }
+
+/* ---------- Tournee (feestbordspel) ---------- */
+
+.modustegel.uit {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.moeilijkheid {
+  margin-inline-start: 6px;
+  font: 600 12px var(--tekstfont);
+  color: var(--gedempt);
+  vertical-align: middle;
+}
+
+.rondetegels .modustegel {
+  grid-template-columns: 1fr;
+  min-block-size: 0;
+}
+
+.tournee-kop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tournee-titel {
+  display: grid;
+  margin: 0;
+  font: 800 20px var(--kop);
+  text-align: end;
+}
+
+.beurtpaneel {
+  display: grid;
+  gap: 10px;
+  border: 2px solid var(--spelerkleur);
+  box-shadow: 0 0 26px color-mix(in oklab, var(--spelerkleur) 30%, transparent);
+}
+
+.beurtnaam {
+  margin: 0;
+  font: 800 22px var(--kop);
+  color: var(--spelerkleur);
+}
+
+.beurtnaam .klein-tekst {
+  font: 500 15px var(--tekstfont);
+  color: var(--gedempt);
+}
+
+.beurttekst {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.beurtpaneel .klein-tekst {
+  margin: 0;
+}
+
+.worp {
+  display: flex;
+  justify-content: center;
+}
+
+.dobbelsteen {
+  inline-size: 64px;
+  block-size: 64px;
+}
+
+.dobbelsteen rect {
+  fill: var(--tekst);
+  stroke: var(--spelerkleur);
+  stroke-width: 3;
+}
+
+.dobbelsteen circle {
+  fill: var(--achtergrond);
+}
+
+.dobbelsteen.rolt {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: dobbel-rol 0.18s linear infinite;
+  }
+}
+
+@keyframes dobbel-rol {
+  50% {
+    rotate: 12deg;
+    scale: 1.08;
+  }
+}
+
+.knop.plaatknop {
+  background: var(--goud);
+  border-color: var(--goud);
+  color: var(--achtergrond);
+}
+
+.tourkaart-vlak {
+  border: 2px solid var(--rand);
+  border-radius: 22px;
+  background: #15122a;
+  overflow: hidden;
+}
+
+.tourkaart {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.tourkaart .pad {
+  fill: none;
+  stroke: var(--rand);
+  stroke-width: 12;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.tourkaart .pad.stippel {
+  stroke-dasharray: 14 10;
+}
+
+.tourkaart .plek rect {
+  fill: var(--vlak);
+  stroke: var(--k);
+  stroke-width: 2;
+}
+
+.tourkaart text {
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.tourkaart .plek-naam {
+  font: 800 22px var(--kop);
+  fill: var(--k);
+}
+
+.tourkaart .plek-uitleg {
+  font: 500 15px var(--tekstfont);
+  fill: var(--gedempt);
+}
+
+.tourkaart .vak circle {
+  fill: var(--k);
+  stroke: #15122a;
+  stroke-width: 3;
+}
+
+.tourkaart .vak-label {
+  font: 800 15px var(--kop);
+  fill: var(--achtergrond);
+}
+
+.tourkaart .vak-label.lang {
+  font-size: 10px;
+}
+
+.tourkaart .met-plaat circle {
+  stroke: var(--goud);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 10px rgb(255 201 79 / 0.8));
+}
+
+.tourkaart .gouden-plaat {
+  pointer-events: none;
+}
+
+.tourkaart .plaat-rand {
+  fill: var(--goud);
+  stroke: var(--achtergrond);
+  stroke-width: 2;
+}
+
+.tourkaart .plaat-midden {
+  fill: var(--achtergrond);
+}
+
+.tourkaart .pion {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 0.24s ease-out;
+  }
+}
+
+.tourkaart .pion path {
+  fill: var(--k);
+  stroke: var(--achtergrond);
+  stroke-width: 2.5;
+}
+
+.tourkaart .pion.aan-beurt path {
+  stroke: var(--tekst);
+  filter: drop-shadow(0 0 8px var(--k));
+}
+
+.tourkaart .pion-letter {
+  font: 800 12px var(--kop);
+  fill: var(--achtergrond);
+}
+
+.stand .getal-platen {
+  color: var(--goud);
+  font-weight: 700;
+}
+
+.tournee-voet {
+  margin-block-start: 8px;
+}
+
+.routeknop {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.routeknop .klein-tekst {
+  color: inherit;
+  opacity: 0.85;
+}

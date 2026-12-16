@@ -2,8 +2,9 @@
 import { openDB, type DBSchema } from 'idb';
 import type { KaartSet } from './model';
 import type { Actie } from '../spel/motor';
+import type { Actie as TourneeActie } from '../tournee/motor';
 
-export type BewaardSpel = { acties: Actie[]; gewijzigd: string };
+export type BewaardSpel = { acties: unknown[]; gewijzigd: string };
 
 interface MikesterDB extends DBSchema {
   sets: { key: string; value: KaartSet };
@@ -18,15 +19,22 @@ const db = openDB<MikesterDB>('mikester', 2, {
   },
 });
 
-export async function leesSpelActies(): Promise<Actie[] | null> {
-  return (await (await db).get('spel', 'huidig'))?.acties ?? null;
+async function leesActies(sleutel: string): Promise<unknown[] | null> {
+  return (await (await db).get('spel', sleutel))?.acties ?? null;
 }
 
-export async function bewaarSpelActies(acties: Actie[] | null): Promise<void> {
+async function bewaarActies(sleutel: string, acties: unknown[] | null): Promise<void> {
   const d = await db;
-  if (acties) await d.put('spel', { acties, gewijzigd: new Date().toISOString() }, 'huidig');
-  else await d.delete('spel', 'huidig');
+  if (acties) await d.put('spel', { acties, gewijzigd: new Date().toISOString() }, sleutel);
+  else await d.delete('spel', sleutel);
 }
+
+export const leesSpelActies = () => leesActies('huidig') as Promise<Actie[] | null>;
+export const bewaarSpelActies = (acties: Actie[] | null) => bewaarActies('huidig', acties);
+
+/** Het lopende Tournee-spel (sleutel "tournee"), los van het gewone spel. */
+export const leesTourneeActies = () => leesActies('tournee') as Promise<TourneeActie[] | null>;
+export const bewaarTourneeActies = (acties: TourneeActie[] | null) => bewaarActies('tournee', acties);
 
 export async function alleSets(): Promise<KaartSet[]> {
   const sets = await (await db).getAll('sets');
