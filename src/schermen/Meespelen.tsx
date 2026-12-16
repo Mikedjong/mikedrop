@@ -31,7 +31,10 @@ import Woordmerk from '../onderdelen/Woordmerk';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
-import { Confetti, Equalizer, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
+import { Confetti, Equalizer, metOvergang, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
+import { Tafel } from '../onderdelen/Tafel';
+import { tafelVanPubliek } from '../spel/tafel';
+import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
 import { speel } from '../onderdelen/geluid';
 import { useSpelGeluiden } from '../onderdelen/useSpelGeluiden';
 
@@ -424,6 +427,8 @@ function Gastscherm({
   const [stelen, setStelen] = useState(false);
   const [lokalePlek, setLokalePlek] = useState<number | null>(null);
   const [mikeDrop, setMikeDrop] = useState(false);
+  // Tafelweergave (zelfde instelling als bij de host, per toestel bewaard).
+  const [tafelAan, setTafelAan] = useState(() => leesInstellingen().tafel);
   const ik = staat.spelers.find((s) => s.id === spelerId);
   const aanBeurt = staat.spelers[staat.beurt];
   const mijnBeurt = aanBeurt?.id === spelerId;
@@ -445,6 +450,7 @@ function Gastscherm({
   });
   // De opbouw van het winnaarsscherm alleen als het hier in beeld komt (niet na herladen).
   const verseWinnaar = useVersWaar(staat.winnaarTonen, true);
+  const verseOnthulling = useVersWaar(staat.fase === 'onthuld', true);
 
   if (!ik || !aanBeurt) return null;
 
@@ -501,7 +507,7 @@ function Gastscherm({
     : null;
 
   const onthulling = o && (
-    <div className="onthul-podium">
+    <div className={`onthul-podium${tafelAan && !winnaar && verseOnthulling ? ' na-vlucht' : ''}`}>
       <section
         className="onthulling"
         style={{ '--jaarkleur': kleurVar(decenniumKleur(o.kaart.jaar)) } as CSSProperties}
@@ -596,19 +602,48 @@ function Gastscherm({
     );
   }
 
+  const alsTafel = tafelAan && !winnaar;
+  const tafel = alsTafel && (
+    <Tafel
+      stand={tafelVanPubliek(staat)}
+      bijStapel={mijnBeurt && !wacht ? () => void vraag('trek') : undefined}
+      bijKaart={mijnBeurt ? () => void vraag('muziek', { waarde: staat.speelt ? 'pauze' : 'hervat' }) : undefined}
+      bezig={bezig}
+    />
+  );
+
   return (
     <div style={{ display: 'contents', '--spelerkleur': kleur } as CSSProperties}>
-      <p className="klein-tekst" style={{ margin: 0 }}>
-        Je speelt als <strong>{ikNaam}</strong>
-        {ik.leden && (
-          <>
-            {' '}
-            in <SpelerNaam s={ik} />
-          </>
+      <div className="speelkop">
+        <p className="klein-tekst" style={{ margin: 0 }}>
+          Je speelt als <strong>{ikNaam}</strong>
+          {ik.leden && (
+            <>
+              {' '}
+              in <SpelerNaam s={ik} />
+            </>
+          )}
+        </p>
+        {!winnaar && (
+          <button
+            type="button"
+            className="weergaveknop"
+            aria-pressed={tafelAan}
+            onClick={() => {
+              speel('tik');
+              metOvergang(() => setTafelAan(wijzigInstellingen({ tafel: !tafelAan }).tafel));
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <ellipse cx="12" cy="12" rx="9" ry="6.5" />
+              <rect x="10" y="9.5" width="4" height="5" rx="1" />
+            </svg>
+            Tafel
+          </button>
         )}
-      </p>
+      </div>
 
-      <Stand staat={staat} />
+      {!alsTafel && <Stand staat={staat} />}
       <MuntEffect
         spelers={staat.spelers.map((s) => ({
           id: s.id,
@@ -633,7 +668,7 @@ function Gastscherm({
         )}
       </div>
 
-      <h1 className="beurtkop" key={aanBeurt.id}>
+      <h1 className={alsTafel ? 'visueel-verborgen' : 'beurtkop'} key={aanBeurt.id}>
         <span className="klein-tekst">
           {!mijnBeurt ? 'Aan de beurt' : ik.leden ? 'Jullie zijn aan de beurt' : 'Jij bent aan de beurt!'}
         </span>
@@ -667,19 +702,23 @@ function Gastscherm({
       ) : staat.fase === 'trekken' ? (
         mijnBeurt ? (
           <div className="speelmidden">
-            <div className="kaartrug" key={staat.beurtNr} aria-hidden="true">
-              ?
-            </div>
+            {tafel || (
+              <div className="kaartrug" key={staat.beurtNr} aria-hidden="true">
+                ?
+              </div>
+            )}
             <button type="button" className="knop groot" disabled={bezig || !!wacht} onClick={() => vraag('trek')}>
               Trek een kaart
             </button>
             <p className="klein-tekst gast-uitleg">Het nummer speelt op de telefoon van de host.</p>
           </div>
         ) : (
-          <p className="klein-tekst gast-uitleg">Wachten op het volgende nummer…</p>
+          tafel || <p className="klein-tekst gast-uitleg">Wachten op het volgende nummer…</p>
         )
       ) : staat.fase === 'luisteren' ? (
         <>
+          {tafel}
+          {!alsTafel && (
           <div className="speelmidden speelzone">
             <Equalizer aan={staat.speelt} kleuren={['violet', 'blauw', 'cyaan', 'lime', 'goud']} />
             {mijnBeurt ? (
@@ -706,6 +745,7 @@ function Gastscherm({
             )}
             <Equalizer aan={staat.speelt} kleuren={['oranje', 'roze', 'violet', 'cyaan', 'blauw']} />
           </div>
+          )}
           {mijnBeurt && muziekKnoppen}
 
           {staat.hints.length > 0 && (
@@ -877,6 +917,7 @@ function Gastscherm({
       ) : (
         o && (
           <>
+            {tafel}
             {onthulling}
             {!o.antwoord ? (
               mijnBeurt ? (
