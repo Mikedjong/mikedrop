@@ -110,7 +110,7 @@ function extraVan(t: Toestand, instellingen: Instellingen) {
 export type OpenVerzoek = Verzoek & { spelerId: string };
 
 /** Wat de host live meestuurt: de gekozen plek, of de muziek speelt, en of de winnaar in beeld is. */
-export type Live = { plek: number | null; speelt: boolean; winnaarTonen: boolean };
+export type Live = { plek: number | null; speelt: boolean; winnaarTonen: boolean; /** Kaarten nog in de stapel. */ stapel: number };
 
 export function useOnlineHost(t: Toestand | null, instellingen: Instellingen, live: Live) {
   const [host, setHost] = useState<HostOpslag | null>(() => (onlineBeschikbaar() ? leesHost() : null));
@@ -135,7 +135,7 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen, li
 
   const gokken = useMemo(() => (host && t ? host.gokken.filter((g) => g.beurt === t.beurten) : []), [host, t]);
 
-  const { plek, speelt, winnaarTonen } = live;
+  const { plek, speelt, winnaarTonen, stapel } = live;
   const publiek: PubliekeStaat | null = useMemo(() => {
     if (!t || !host) return null;
     return publiekeStaat(t, {
@@ -146,8 +146,9 @@ export function useOnlineHost(t: Toestand | null, instellingen: Instellingen, li
       speelt,
       winnaarTonen,
       buzzers: [...gokken].sort((a, b) => a.tijd - b.tijd).map((g) => g.spelerId),
+      stapel,
     });
-  }, [t, host, instellingen, koppelingen, plek, speelt, winnaarTonen, gokken]);
+  }, [t, host, instellingen, koppelingen, plek, speelt, winnaarTonen, gokken, stapel]);
 
   // Gasten en verzoeken live volgen.
   const code = host?.code ?? null;

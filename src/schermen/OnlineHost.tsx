@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Toestand } from '../spel/motor';
 import { naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
-import { meedoenLink } from '../online/config';
+import { meedoenLink, tafelLink } from '../online/config';
 import { toonCode, type Gast } from '../online/protocol';
 import type { useOnlineHost } from '../online/useOnlineHost';
 
@@ -98,6 +98,15 @@ export function OnlinePaneel({
             Scan met de camera van je telefoon, of open Mike Drop → Meedoen en typ de code.
           </p>
           <Kopieer tekst={meedoenLink(online.code)} wat="link" />
+          <div className="tafel-uitleg">
+            <h3 className="label">Groot scherm op tafel</h3>
+            <p className="klein-tekst" style={{ margin: 0 }}>
+              Open dit adres op een tablet, laptop of tv: dat scherm laat de tafel zien met de stapel, de kaarten en ieders
+              tijdlijn. Het kijkt alleen mee en speelt geen muziek.
+            </p>
+            <p className="tafel-adres">{tafelLink(online.code)}</p>
+            <Kopieer tekst={tafelLink(online.code)} wat="adres groot scherm" />
+          </div>
           <p className="klein-tekst" role="status" style={{ margin: 0 }}>
             {VERBINDING[online.verbinding]}
             {!online.verstuurd && ' · De stand kon niet worden verstuurd; ik probeer het opnieuw.'}

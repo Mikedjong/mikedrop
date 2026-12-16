@@ -13,6 +13,7 @@ import PdfMaken from './schermen/PdfMaken';
 import InlogOverzetten from './schermen/InlogOverzetten';
 import Installeren from './schermen/Installeren';
 import Meespelen from './schermen/Meespelen';
+import Tafelscherm from './schermen/Tafelscherm';
 
 // Buiten het component, zodat de login maar één keer verwerkt wordt
 // (React draait effecten in de ontwikkelmodus twee keer).
@@ -53,6 +54,8 @@ export default function App() {
       return <Installeren />;
     case 'mee':
       return <Meespelen code={route.code} />;
+    case 'tafel':
+      return <Tafelscherm code={route.code} />;
     case 'pdf':
       return <PdfMaken key={route.id} id={route.id} />;
     default:

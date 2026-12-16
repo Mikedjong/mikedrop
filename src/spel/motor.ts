@@ -475,3 +475,13 @@ export function laatsteActieTekst(acties: Actie[]): string | null {
       return null;
   }
 }
+
+/**
+ * Hoeveel kaarten er op de aflegstapel liggen: gespeeld, maar in niemands tijdlijn.
+ * De kaart die nu gespeeld wordt (vóór het onthullen) telt niet mee.
+ */
+export function afgelegdAantal(t: Toestand): number {
+  const inTijdlijnen = t.spelers.reduce((n, s) => n + s.tijdlijn.length, 0);
+  const inSpel = t.fase === 'luisteren' && t.kaart ? 1 : 0;
+  return Math.max(0, t.gespeeld.length - inTijdlijnen - inSpel);
+}

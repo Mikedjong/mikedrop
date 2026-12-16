@@ -52,6 +52,37 @@ export function metOvergang(update: () => void, type?: string) {
   }
 }
 
+/**
+ * Een overgang binnen één onderdeel (bijv. de tafel), zodat de rest van het scherm
+ * bedienbaar blijft. Kent de browser dat nog niet, dan een gewone overgang.
+ */
+export function metOvergangIn(scope: Element | null, update: () => void) {
+  type MetOvergang = Element & { startViewTransition?: (u: () => void) => { ready: Promise<void> } };
+  const el = scope as MetOvergang | null;
+  if (el && typeof el.startViewTransition === 'function' && document.visibilityState !== 'hidden') {
+    let gedaan = false;
+    const doe = () => {
+      if (gedaan) return;
+      gedaan = true;
+      flushSync(update);
+    };
+    // Net als bij metOvergang: tekent de browser even niet, dan toch bijwerken.
+    setTimeout(() => {
+      if (gedaan) return;
+      gedaan = true;
+      update();
+    }, 500);
+    try {
+      el.startViewTransition(doe).ready.catch(() => {});
+      return;
+    } catch {
+      gedaan = true;
+      // Valt terug op de gewone overgang hieronder.
+    }
+  }
+  metOvergang(update);
+}
+
 /** Geldige view-transition-name uit een kaartsleutel ("set:042" → "kaart-set-042"). */
 export const overgangNaam = (sleutel: string) => `kaart-${sleutel.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 

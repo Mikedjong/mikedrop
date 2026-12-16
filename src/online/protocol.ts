@@ -5,7 +5,7 @@
 // kaartcode NIET naar de gasten. Niet verbergen, maar echt niet versturen.
 // Alleen een hint die met een joker is gekozen, gaat mee (zoals op het scherm
 // van de host).
-import { aanvoerderVan, type Antwoord, type Fase, type Lid, type Modus, type Steel, type TeamKleur, type Toestand, type Uitslag, type Winnaar } from '../spel/motor';
+import { afgelegdAantal, aanvoerderVan, type Antwoord, type Fase, type Lid, type Modus, type Steel, type TeamKleur, type Toestand, type Uitslag, type Winnaar } from '../spel/motor';
 import type { HintWeergave } from '../spel/hints';
 
 export const SCHEMA = 1;
@@ -36,7 +36,7 @@ export function maakSpelcode(): string {
 export function leesCode(invoer: string): string | null {
   const schoon = invoer
     .toUpperCase()
-    .replace(/.*#\/MEE\//, '')
+    .replace(/.*#\/(MEE|TAFEL)\//, '')
     .replace(/[\s-]/g, '');
   return CODE_PATROON.test(schoon) ? schoon : null;
 }
@@ -105,6 +105,10 @@ export type PubliekeStaat = {
   winnaarTonen: boolean;
   /** Wie deze beurt op "Ik weet het!" drukte, in volgorde (zonder hun antwoord). */
   buzzers: string[];
+  /** Kaarten die nog in de stapel liggen (voor het tafelscherm; geen spoiler). */
+  stapel: number;
+  /** Kaarten op de aflegstapel: gespeeld, maar in niemands tijdlijn. */
+  afgelegd: number;
 };
 
 const kaartZonderCode = (k: { jaar: number; titel: string; artiest: string }): PubliekeKaart => ({
@@ -122,6 +126,7 @@ export type Extra = {
   speelt?: boolean;
   winnaarTonen?: boolean;
   buzzers?: string[];
+  stapel?: number;
 };
 
 /** De spelstand zoals de gasten hem mogen zien. */
@@ -175,6 +180,8 @@ export function publiekeStaat(t: Toestand, extra: Extra): PubliekeStaat {
     speelt: !!extra.speelt,
     winnaarTonen: !!t.winnaar && !!extra.winnaarTonen,
     buzzers: t.fase === 'luisteren' || t.fase === 'onthuld' ? (extra.buzzers ?? []) : [],
+    stapel: Math.max(0, extra.stapel ?? 0),
+    afgelegd: afgelegdAantal(t),
   };
 }
 
@@ -218,6 +225,8 @@ export function leesStaat(ruw: unknown): PubliekeStaat | null {
     speelt: s.speelt === true,
     winnaarTonen: s.winnaarTonen === true,
     buzzers: lijst<string>(s.buzzers),
+    stapel: typeof s.stapel === 'number' ? s.stapel : 0,
+    afgelegd: typeof s.afgelegd === 'number' ? s.afgelegd : 0,
   };
 }
 

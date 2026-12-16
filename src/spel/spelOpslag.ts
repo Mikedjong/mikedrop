@@ -14,6 +14,8 @@ export type Instellingen = {
   geluidAan: boolean;
   /** 0 tot 1. */
   geluidVolume: number;
+  /** Speelscherm als tafel (stapel in het midden, spelers eromheen) in plaats van als lijst. */
+  tafel: boolean;
 };
 
 const INSTELLINGEN = 'mikester.instellingen';
@@ -30,6 +32,7 @@ const STANDAARD: Instellingen = {
   hintOpties: {},
   geluidAan: true,
   geluidVolume: 0.7,
+  tafel: true,
 };
 
 function lees<T>(sleutel: string): T | null {

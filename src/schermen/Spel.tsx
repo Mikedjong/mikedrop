@@ -7,6 +7,8 @@ import { SpotifyFout } from '../spotify/api';
 import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
 import { kaartSleutel, maakStapel, naarKaartInfo, trekKaart, willekeurigStart, type SpelKaart } from '../spel/stapel';
+import { tafelVanToestand } from '../spel/tafel';
+import { Tafel } from '../onderdelen/Tafel';
 import {
   aanvoerderVan,
   laatsteActieTekst,
@@ -81,7 +83,10 @@ export default function Spel() {
   }, [t?.winnaar]);
   // Het winnaarsscherm staat in beeld (meteen, of na "Naar de winnaar"): muziek uit.
   const winnaarInBeeld = !!t?.winnaar && (!verseWinst || naarWinnaar);
-  const online = useOnlineHost(t, instellingen, { plek, speelt, winnaarTonen: winnaarInBeeld });
+  const nogOver = stapel && t ? stapel.filter((k) => !t.gespeeld.includes(kaartSleutel(k))).length : 0;
+  const online = useOnlineHost(t, instellingen, { plek, speelt, winnaarTonen: winnaarInBeeld, stapel: nogOver });
+  // Tafel: het antwoord eronder pas tonen als de kaart in het midden is weggevlogen.
+  const verseOnthulling = useVersWaar(t?.fase === 'onthuld', !!t);
   useEffect(() => {
     if (!winnaarInBeeld || !speeltRef.current) return;
     pauzeer(apparaatRef.current).catch(() => {});
@@ -497,7 +502,6 @@ export default function Spel() {
   const aanBeurt = t.spelers[t.beurt];
   const kaart = t.kaart;
   const huidig = spelKaart(kaart?.sleutel);
-  const nogOver = stapel.filter((k) => !t.gespeeld.includes(kaartSleutel(k))).length;
   const kaartenOp = t.fase === 'trekken' && nogOver === 0;
   const ongedaanTekst = laatsteActieTekst(acties);
   const winnaar = t.winnaar && t.spelers.find((s) => s.id === t.winnaar!.spelerId);
@@ -511,10 +515,29 @@ export default function Spel() {
   );
 
   const toonUitstel = !!winnaar && verseWinst && !naarWinnaar && !!kaart && !!t.uitslag;
+  const alsTafel = instellingen.tafel && !winnaar && !kaartenOp;
+  const tafel = alsTafel && (
+    <Tafel
+      stand={tafelVanToestand(t, {
+        stapel: nogOver,
+        speelt,
+        buzzers: [...online.gokken].sort((a, b) => a.tijd - b.tijd).map((g) => g.spelerId),
+      })}
+      bijStapel={apparaatId ? trekEerste : undefined}
+      bijKaart={pauzeHervat}
+      bezig={bezig}
+    />
+  );
+  const beurtkop = (
+    <h1 className={alsTafel ? 'visueel-verborgen' : 'beurtkop'} key={aanBeurt.id}>
+      <span className="klein-tekst">Aan de beurt</span>
+      <BeurtNaam s={aanBeurt} />
+    </h1>
+  );
 
   // Het omgedraaide antwoord: jaar, titel en artiest (pas na het onthullen in de pagina).
   const onthullingKaart = kaart && t.uitslag && (
-    <div className="onthul-podium">
+    <div className={`onthul-podium${alsTafel && verseOnthulling ? ' na-vlucht' : ''}`}>
       <section
         className="onthulling"
         style={{ '--jaarkleur': kleurVar(decenniumKleur(kaart.jaar)) } as CSSProperties}
@@ -553,6 +576,23 @@ export default function Spel() {
         <span className="klein-tekst">
           Doel: {t.instellingen.doelKaarten} kaarten of {t.instellingen.doelMunten} munten · nog {nogOver} nummers
         </span>
+        {!winnaar && !kaartenOp && (
+          <button
+            type="button"
+            className="weergaveknop"
+            aria-pressed={instellingen.tafel}
+            onClick={() => {
+              speel('tik');
+              metOvergang(() => setInstellingen(wijzigInstellingen({ tafel: !instellingen.tafel })));
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <ellipse cx="12" cy="12" rx="9" ry="6.5" />
+              <rect x="10" y="9.5" width="4" height="5" rx="1" />
+            </svg>
+            Tafel
+          </button>
+        )}
         <button type="button" className="menuknop" onClick={openMenu} aria-haspopup="dialog">
           {online.code && <span className="online-stip" aria-hidden="true" />}
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -563,7 +603,7 @@ export default function Spel() {
         </button>
       </div>
 
-      <Stand t={t} />
+      {!alsTafel && <Stand t={t} />}
       <MuntEffect
         spelers={t.spelers.map((s) => ({
           id: s.id,
@@ -697,13 +737,12 @@ export default function Spel() {
         </section>
       ) : t.fase === 'trekken' ? (
         <div className="speelmidden">
-          <h1 className="beurtkop" key={aanBeurt.id}>
-            <span className="klein-tekst">Aan de beurt</span>
-            <BeurtNaam s={aanBeurt} />
-          </h1>
-          <div className="kaartrug" key={t.gespeeld.length} aria-hidden="true">
-            ?
-          </div>
+          {beurtkop}
+          {tafel || (
+            <div className="kaartrug" key={t.gespeeld.length} aria-hidden="true">
+              ?
+            </div>
+          )}
           <button type="button" className="knop groot" onClick={trekEerste} disabled={bezig || !apparaatId}>
             Trek een kaart
           </button>
@@ -711,10 +750,8 @@ export default function Spel() {
         </div>
       ) : (
         <>
-          <h1 className="beurtkop" key={aanBeurt.id}>
-            <span className="klein-tekst">Aan de beurt</span>
-            <BeurtNaam s={aanBeurt} />
-          </h1>
+          {beurtkop}
+          {tafel}
 
           {t.fase === 'onthuld' && kaart && t.uitslag ? (
             <>
@@ -776,6 +813,7 @@ export default function Spel() {
             </>
           ) : (
             <>
+              {!alsTafel && (
               <div className="speelmidden speelzone">
                 <Equalizer aan={speelt} kleuren={['violet', 'blauw', 'cyaan', 'lime', 'goud']} />
                 <button
@@ -798,6 +836,7 @@ export default function Spel() {
                 </button>
                 <Equalizer aan={speelt} kleuren={['oranje', 'roze', 'violet', 'cyaan', 'blauw']} />
               </div>
+              )}
               <div className="rij bedieningsrij">
                 <button type="button" className="knop secundair klein" onClick={plusTien} disabled={bezig}>
                   +10 s

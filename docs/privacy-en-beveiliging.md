@@ -108,6 +108,9 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   onthullen staan daar geen titel, artiest, jaar, kaartcode of track-ID in, ook niet verborgen. Alleen
   een met een joker gekozen hint gaat mee, zoals op het scherm van de host. Getest met unittests en in
   de browser.
+- Het tafelscherm (`#/tafel/<code>`, een tablet of tv die meekijkt) leest alleen de openbare
+  spelstand en schrijft niets: geen aanmelding, geen naam. Er komt geen dienst en geen gegeven bij;
+  de openbare spelstand bevat alleen extra het aantal kaarten in de stapel en op de aflegstapel.
 - Wat gasten schrijven, controleert de app van de host voordat het iets doet (erzoekGeldig in
   src/online/protocol.ts): alleen de speler aan de beurt mag trekken, leggen, onthullen, zijn
   antwoord geven en de muziek bedienen, en alleen op het juiste moment. Geldige acties voert de host

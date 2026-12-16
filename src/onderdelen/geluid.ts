@@ -8,6 +8,8 @@ export type Geluid =
   | 'tik'
   | 'trek'
   | 'omdraai'
+  | 'landen'
+  | 'afleggen'
   | 'goed'
   | 'fout'
   | 'munt'
@@ -163,6 +165,20 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
   },
 
   omdraai: (c, uit, t) => ruisStoot(c, uit, t, { duur: 0.18, van: 3000, naar: 700, luid: 0.32, q: 1.2 }),
+
+  // Tafel: de kaart vliegt naar een tijdlijn en landt met een tik en een klein akkoordje.
+  landen: (c, uit, t) => {
+    ruisStoot(c, uit, t, { duur: 0.3, van: 1200, naar: 5000, luid: 0.22, q: 0.9 });
+    toon(c, uit, t, { start: 0.28, freq: 180, naar: 90, duur: 0.12, vorm: 'sine', luid: 0.45 });
+    toon(c, uit, t, { start: 0.3, freq: NOOT(79), duur: 0.22, vorm: 'triangle', luid: 0.2 });
+    toon(c, uit, t, { start: 0.38, freq: NOOT(84), duur: 0.3, vorm: 'triangle', luid: 0.2 });
+  },
+
+  // Tafel: de kaart zwiept weg naar de aflegstapel.
+  afleggen: (c, uit, t) => {
+    ruisStoot(c, uit, t, { duur: 0.38, van: 4000, naar: 400, luid: 0.3, q: 0.8 });
+    toon(c, uit, t, { start: 0.32, freq: 140, naar: 70, duur: 0.14, vorm: 'sine', luid: 0.4 });
+  },
 
   goed: (c, uit, t) => {
     [72, 76, 79, 84].forEach((n, i) =>

@@ -17,7 +17,8 @@ export type Route =
   | { naam: 'instellingen' }
   | { naam: 'scan' }
   | { naam: 'installeren' }
-  | { naam: 'mee'; code?: string };
+  | { naam: 'mee'; code?: string }
+  | { naam: 'tafel'; code?: string };
 
 const VASTE_ROUTES = ['sets', 'privacy', 'spel', 'instellingen', 'scan', 'installeren'] as const;
 
@@ -32,6 +33,7 @@ export function leesRoute(hash = location.hash): Route {
   if (delen[0] === 'set' && delen[1]) return { naam: 'set', id: decodeURIComponent(delen[1]) };
   if (delen[0] === 'pdf' && delen[1]) return { naam: 'pdf', id: decodeURIComponent(delen[1]) };
   if (delen[0] === 'mee') return { naam: 'mee', code: delen[1] ? decodeURIComponent(delen[1]) : undefined };
+  if (delen[0] === 'tafel') return { naam: 'tafel', code: delen[1] ? decodeURIComponent(delen[1]) : undefined };
   return { naam: 'start' };
 }
 

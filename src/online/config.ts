@@ -22,3 +22,8 @@ export const onlineBeschikbaar = () => firebaseConfig() !== null;
 export function meedoenLink(code: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}#/mee/${code}`;
 }
+
+/** Het adres voor het tafelscherm (tablet, laptop of tv die alleen meekijkt). */
+export function tafelLink(code: string): string {
+  return `${location.origin}${import.meta.env.BASE_URL}#/tafel/${code}`;
+}

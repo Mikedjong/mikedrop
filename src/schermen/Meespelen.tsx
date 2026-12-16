@@ -31,8 +31,9 @@ import Woordmerk from '../onderdelen/Woordmerk';
 import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { decenniumKleur, kleurVar, spelerKleur } from '../onderdelen/kleuren';
-import { Confetti, Equalizer, MuntEffect, RollendJaar, Tel, trillen, useVersWaar } from '../onderdelen/Effecten';
+import { Confetti, Equalizer, MuntEffect, RollendJaar, Tel, useVersWaar } from '../onderdelen/Effecten';
 import { speel } from '../onderdelen/geluid';
+import { useSpelGeluiden } from '../onderdelen/useSpelGeluiden';
 
 const LAATSTE = 'mikester.mee';
 
@@ -75,7 +76,9 @@ function CodeInvoeren() {
           const invoer = String(new FormData(e.currentTarget).get('spelcode') ?? '');
           const c = leesCode(invoer);
           if (!c) return setFout('Deze code klopt niet. Een spelcode heeft 12 letters en cijfers, zoals ABCD-EFGH-JKMN.');
-          ga(`/mee/${c}`);
+          // Tweede knop: dit toestel wordt het tafelscherm (alleen meekijken).
+          const knop = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          ga(knop?.value === 'tafel' ? `/tafel/${c}` : `/mee/${c}`);
         }}
       >
         <h2 id={`${id}-kop`} className="paneelkop">
@@ -107,6 +110,9 @@ function CodeInvoeren() {
         </div>
         <button type="submit" className="knop">
           Meedoen
+        </button>
+        <button type="submit" className="knop secundair" name="als" value="tafel">
+          Alleen meekijken als tafelscherm
         </button>
       </form>
       {laatste && leesCode(laatste) && (
@@ -396,43 +402,6 @@ const ANTWOORD_TEKST = {
   mikedrop: 'MIKE DROP! +1 munt en +1 joker',
 } as const;
 
-/**
- * Geluid (en trillen) op de telefoon van de gast, bij wat er in het spel gebeurt.
- * Bij het openen van het scherm niets afspelen: alleen bij veranderingen.
- */
-function useGastGeluiden(staat: PubliekeStaat, spelerId: string, mijnBeurt: boolean, bijMikeDrop: () => void) {
-  const vorige = useRef<PubliekeStaat | null>(null);
-  useEffect(() => {
-    const v = vorige.current;
-    vorige.current = staat;
-    if (!v) return;
-    const nieuweBeurt = v.beurtNr !== staat.beurtNr;
-    if (staat.fase === 'luisteren' && (v.fase !== 'luisteren' || nieuweBeurt)) speel('trek');
-    if (staat.onthuld && !v.onthuld) {
-      speel('omdraai');
-      speel(staat.onthuld.uitslag.goed ? 'goed' : 'fout', 0.25);
-      if (mijnBeurt) trillen(staat.onthuld.uitslag.goed ? 60 : [40, 60, 40]);
-    }
-    if (staat.onthuld?.antwoord === 'mikedrop' && v.onthuld?.antwoord !== 'mikedrop') {
-      speel('mikedrop');
-      trillen([80, 40, 80, 40, 200]);
-      bijMikeDrop();
-    }
-    if (!nieuweBeurt && staat.hints.length > v.hints.length) speel('joker');
-    if (!nieuweBeurt && staat.stelers.length > v.stelers.length) speel('stelen');
-    // Een ander drukte op "Ik weet het!" (je eigen buzzer klonk al bij het drukken).
-    if (!nieuweBeurt && staat.buzzers.slice(v.buzzers.length).some((b) => b !== spelerId)) speel('buzzer');
-    if (staat.winnaar && !v.winnaar) speel('doel', 0.8);
-    if (staat.winnaarTonen && !v.winnaarTonen) {
-      // Tromgeroffel bij "En de winnaar is…", fanfare zodra de naam verschijnt.
-      speel('tromgeroffel', 0.2);
-      speel('fanfare', 1.65);
-      setTimeout(() => trillen([90, 50, 90, 50, 250]), 1600);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staat]);
-}
-
 function Gastscherm({
   code,
   uid,
@@ -470,7 +439,7 @@ function Gastscherm({
   // De host heeft de plek doorgekregen (of zelf een andere gekozen): die geldt.
   useEffect(() => setLokalePlek(null), [staat.plek]);
 
-  useGastGeluiden(staat, spelerId, mijnBeurt, () => {
+  useSpelGeluiden(staat, { spelerId, mijnBeurt }, () => {
     setMikeDrop(true);
     setTimeout(() => setMikeDrop(false), 2800);
   });
