@@ -2,7 +2,7 @@
 // pionnen. De pionnen schuiven met `translate` (alleen bij "beweging mag").
 import type { CSSProperties } from 'react';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
-import { BORDEN, MUNTVAK, PECHVAK, type VakSoort } from './borden';
+import { BORDEN, MUNTVAK, PECHVAK, type Bord as BordData, type Vak, type VakSoort } from './borden';
 import { afstand, type Toestand } from './motor';
 
 export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: string }> = {
@@ -13,8 +13,17 @@ export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: st
   event: { kleur: 'var(--oranje)', label: '?', naam: 'verrassingsvak' },
   joker: { kleur: 'var(--cyaan)', label: 'J', naam: 'jokervak' },
   duel: { kleur: 'var(--lime)', label: 'VS', naam: 'duelvak' },
+  mikester: { kleur: 'var(--goud)', label: 'M!', naam: 'Mikester!-vak' },
   winkel: { kleur: 'var(--groen)', label: '€', naam: 'Platenzaak' },
+  plek: { kleur: 'var(--tekst)', label: '★', naam: 'plek' },
 };
+
+/** Kleur, teken en naam van een vak; een plekvak krijgt de kleur en naam van zijn plek. */
+export function vakInfo(bord: BordData, v: Vak) {
+  const plek = v.plek && bord.plekken.find((p) => p.id === v.plek);
+  if (plek) return { kleur: kleurVar(plek.kleur), label: '★', naam: plek.naam };
+  return VAK_INFO[v.soort];
+}
 
 export const spelerNeon = (index: number): Neon => SPELERKLEUREN[index % SPELERKLEUREN.length];
 
@@ -23,7 +32,8 @@ function beschrijving(t: Toestand, posities: Record<string, number>): string {
   const bord = BORDEN[t.bordId];
   const waar = t.spelers.map((s) => {
     const vak = posities[s.id] ?? s.vak;
-    return `${s.naam} op ${vak === bord.start ? 'Start' : `een ${VAK_INFO[bord.vakken[vak].soort].naam}`}`;
+    const v = bord.vakken[vak];
+    return `${s.naam} op ${vak === bord.start ? 'Start' : v.plek ? `de ${vakInfo(bord, v).naam}` : `een ${VAK_INFO[v.soort].naam}`}`;
   });
   const aan = t.spelers[t.aanBeurt];
   const tot = afstand(t.bordId, posities[aan.id] ?? aan.vak, t.plaatVak);
@@ -65,7 +75,7 @@ export default function Bord({ t, posities }: { t: Toestand; posities: Record<st
       ))}
 
       {bord.vakken.map((v, i) => {
-        const info = VAK_INFO[v.soort];
+        const info = vakInfo(bord, v);
         return (
           <g key={i} className={`vak vak-${v.soort}${i === t.plaatVak ? ' met-plaat' : ''}`} style={{ '--k': info.kleur } as CSSProperties}>
             <circle cx={v.x} cy={v.y} r={20} />

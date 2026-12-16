@@ -37,7 +37,7 @@ import { setOmschrijving } from './Kaartsets';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
 
 /** Checkbox voor een hele categorie: aan, uit of "deels" (indeterminate). */
-function CategorieVink({
+export function CategorieVink({
   naam,
   aantal,
   gekozen,
@@ -126,7 +126,7 @@ type Getal = keyof typeof GRENS;
 /** Hoeveel stappen er in deze sessie vooruit zijn gezet: dan kan "Terug" gewoon history.back(). */
 let stappenGezet = 0;
 
-const SetIcoon = () => (
+export const SetIcoon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <rect x="3" y="5" width="13" height="16" rx="2" />
     <path d="M8 3h11a2 2 0 0 1 2 2v13" />

@@ -4,7 +4,7 @@ Tournee is een nieuwe spelmodus naast het gewone spel. Je reist met je pion over
 
 - Ontwerp: [Mike Drop – Tournee (feestbordspel)](https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU), met de spelregels, de minigame, de telefoon, het grote scherm en de borden De Kroeg, Festivalterrein en Wereldtournee.
 - "Tournee" is een werktitel. Alles is eigen ontwerp: geen namen, figuren, vakken of uiterlijk uit Mario Party of andere bestaande spellen.
-- Stand: december 2026. **T1 is gebouwd.** De rest nog niet.
+- Stand: december 2026. **T1 en T2 zijn gebouwd.** De rest nog niet.
 
 ## Uitgangspunten
 
@@ -60,12 +60,13 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** je met 2 spelers een kort potje van 10 rondes kunt spelen tot de winnaar.
 
-### T2 · Muziek op het bord
+### T2 · Muziek op het bord (gebouwd)
 - **Muziekvak:** het nummer speelt en je legt het in je eigen tijdlijn. Goed is 5 munten, met artiest en titel erbij 2 extra. Op De Kroeg raad je alleen "vóór of na" een jaartal.
 - **Duelvak:** daag iemand uit. Wie het jaartal het dichtst raadt, krijgt 5 munten van de ander.
 - **Mikester!-vak:** steel 5 munten van een speler naar keuze.
 - **Verrassingsvak:** een stapel verrassingskaarten, zoals "Radiohit: iedereen 2 munten" of "Ruil van plek met de leider".
 - De plekken van De Kroeg: Bar, Jukebox, Karaoke en Biljart.
+- Gebouwd: kaartsets kiezen bij het instellen (stap 3), iedereen begint met één open kaart, jokers geven een hint op muziek- en karaokevakken, en bij het duel typen beide spelers hun jaartal (telefoon doorgeven). Een tour van vóór T2 heeft geen nummers: muziekvakken sla je dan over.
 
 **Klaar als:** alle vakken van De Kroeg werken.
 

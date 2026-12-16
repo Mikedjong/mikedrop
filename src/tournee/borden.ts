@@ -3,7 +3,14 @@
 // De posities komen uit het ontwerp (december 2026).
 import type { Neon } from '../onderdelen/kleuren';
 
-export type VakSoort = 'start' | 'plus' | 'min' | 'muziek' | 'event' | 'joker' | 'duel' | 'winkel';
+export type VakSoort = 'start' | 'plus' | 'min' | 'muziek' | 'event' | 'joker' | 'duel' | 'mikester' | 'winkel' | 'plek';
+
+/** Plekken met een eigen regel. "stop" = als je erop landt, "langs" = ook als je erlangs loopt. */
+export type PlekId = 'bar' | 'karaoke' | 'jukebox' | 'biljart';
+export const PLEK_REGEL: Record<PlekId, 'stop' | 'langs'> = { bar: 'stop', karaoke: 'stop', jukebox: 'langs', biljart: 'langs' };
+
+/** Hoe moeilijk de vraag op een muziekvak is. */
+export type MuziekVraag = 'voorNa' | 'tijdlijn';
 
 export type Vak = {
   soort: VakSoort;
@@ -11,10 +18,12 @@ export type Vak = {
   y: number;
   /** Het vak of de vakken waar je daarna heen loopt. Twee = splitsing. */
   volgende: number[];
+  /** Alleen bij soort "plek". */
+  plek?: PlekId;
 };
 
-/** Een plek op het bord met een eigen regel (de regels komen in stap T2). */
-export type Plek = { naam: string; uitleg: string; kleur: Neon; x: number; y: number; b: number; h: number };
+/** Een plek op het bord met een eigen regel; het vak ernaast (soort "plek") hoort erbij. */
+export type Plek = { id: PlekId; naam: string; uitleg: string; kleur: Neon; x: number; y: number; b: number; h: number };
 
 export type BordId = 'kroeg';
 
@@ -34,6 +43,7 @@ export type Bord = {
   plaatPrijs: number;
   /** Munten als je langs Start komt. */
   tourgeld: number;
+  muziekvraag: MuziekVraag;
   plekken: Plek[];
   /** Namen van de routes bij een splitsing: eerste vak van de route → naam. */
   routes: Record<number, string>;
@@ -70,10 +80,10 @@ function maakKroeg(): Bord {
   ];
   // Vak 24 is in het ontwerp de gouden plaat; die ligt hier bovenop een muntvak.
   const soorten: VakSoort[] = [
-    'start', 'plus', 'muziek', 'plus', 'joker', 'plus', 'muziek', 'plus', 'event', 'plus',
+    'start', 'plus', 'plus', 'muziek', 'joker', 'plus', 'muziek', 'plus', 'event', 'plus',
     'muziek', 'winkel', 'plus', 'muziek', 'plus', 'plus', 'muziek', 'min', 'plus', 'joker',
-    'muziek', 'plus', 'event', 'plus', 'plus', 'muziek', 'plus', 'duel', 'muziek', 'plus',
-    'min', 'muziek', 'plus', 'event', 'muziek', 'plus', 'winkel', 'muziek', 'min', 'plus',
+    'muziek', 'plus', 'plus', 'event', 'plus', 'muziek', 'plus', 'duel', 'muziek', 'plus',
+    'min', 'muziek', 'plus', 'event', 'muziek', 'mikester', 'winkel', 'muziek', 'min', 'plus',
   ];
   const posities = langsLijn(lus, soorten.length);
   const n = soorten.length;
@@ -93,6 +103,10 @@ function maakKroeg(): Bord {
   );
   vakken[13].volgende = [14, eerste];
 
+  // De vakken naast de plekken (2, 5, 22 en 26 zijn hierboven "plus" als opvulling).
+  const plekVakken: [number, PlekId][] = [[5, 'bar'], [2, 'karaoke'], [22, 'jukebox'], [26, 'biljart']];
+  for (const [vak, plek] of plekVakken) vakken[vak] = { ...vakken[vak], soort: 'plek', plek };
+
   return {
     id: 'kroeg',
     naam: 'De Kroeg',
@@ -108,11 +122,12 @@ function maakKroeg(): Bord {
     plaatStart: 24,
     plaatPrijs: 15,
     tourgeld: 5,
+    muziekvraag: 'voorNa',
     plekken: [
-      { naam: 'Bar', uitleg: 'Stoppen: 2 munten', kleur: 'oranje', x: 165, y: 205, b: 235, h: 125 },
-      { naam: 'Karaoke', uitleg: 'Stoppen: zing mee voor 5 munten', kleur: 'roze', x: 165, y: 380, b: 235, h: 175 },
-      { naam: 'Jukebox', uitleg: 'Langs lopen: kies het decennium', kleur: 'violet', x: 495, y: 205, b: 240, h: 125 },
-      { naam: 'Biljart', uitleg: 'Langs lopen: duel', kleur: 'lime', x: 495, y: 380, b: 265, h: 175 },
+      { id: 'bar', naam: 'Bar', uitleg: 'Stoppen: 2 munten', kleur: 'oranje', x: 165, y: 205, b: 235, h: 125 },
+      { id: 'karaoke', naam: 'Karaoke', uitleg: 'Stoppen: zing mee voor 5 munten', kleur: 'roze', x: 165, y: 380, b: 235, h: 175 },
+      { id: 'jukebox', naam: 'Jukebox', uitleg: 'Langs lopen: kies het decennium', kleur: 'violet', x: 495, y: 205, b: 240, h: 125 },
+      { id: 'biljart', naam: 'Biljart', uitleg: 'Langs lopen: daag iemand uit', kleur: 'lime', x: 495, y: 380, b: 265, h: 175 },
     ],
     routes: { 14: 'Hoofdroute', [eerste]: 'Over de dansvloer' },
   };

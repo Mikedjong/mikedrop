@@ -1,8 +1,12 @@
-// Tournee instellen in drie stappen: spelers, tourkaart en aantal rondes.
+// Tournee instellen in vier stappen: spelers, tourkaart, nummers en aantal rondes.
 // Zelfde opbouw als "Zonder kaarten" (forms multi-page: elke stap een eigen
 // adres, focus naar de stapkop).
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { bewaarTourneeActies, leesTourneeActies } from '../data/opslag';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { alleSets, bewaarTourneeActies, leesTourneeActies } from '../data/opslag';
+import type { KaartSet } from '../data/model';
+import { maakStapel, naarKaartInfo, trekKaarten } from '../spel/stapel';
+import { CategorieVink, SetIcoon } from '../schermen/Spelen';
+import { setOmschrijving } from '../schermen/Kaartsets';
 import { bewaarSpelersnamen, leesSpelersnamen } from '../spel/spelOpslag';
 import { useBevestig } from '../onderdelen/Bevestig';
 import { enterBevestigt } from '../onderdelen/toetsen';
@@ -14,6 +18,7 @@ import { MAX_SPELERS, MIN_SPELERS, RONDE_KEUZES, speelAf, type Actie, type Toest
 const STAPPEN: { titel: string; uitleg: string; kleur: Neon }[] = [
   { titel: 'Spelers', uitleg: 'In deze volgorde zijn jullie aan de beurt. Geef de telefoon door aan wie moet gooien.', kleur: 'cyaan' },
   { titel: 'Tourkaart', uitleg: 'Waar gaat de tour heen?', kleur: 'violet' },
+  { titel: 'Nummers', uitleg: 'Uit welke sets komen de nummers op de muziekvakken? Tik een hele categorie aan of losse sets.', kleur: 'roze' },
   { titel: 'Rondes', uitleg: 'Hoe lang duurt de tour? Na de laatste ronde wint wie de meeste gouden platen heeft.', kleur: 'goud' },
 ];
 
@@ -22,6 +27,9 @@ const LATER = [
   { naam: 'Festivalterrein', moeilijkheid: 'Gemiddeld', tekst: '56 vakken · backstage-route · 6 plekken met een eigen regel.' },
   { naam: 'Wereldtournee', moeilijkheid: 'Moeilijk', tekst: '72 vakken in 4 steden · 2 vluchten · veel valstrikken.' },
 ];
+
+/** Ongeveer hoeveel nummers een tour gebruikt (muziekvakken, karaoke, duels). */
+export const nodigeNummers = (spelers: number, rondes: number) => Math.ceil(spelers * rondes * 0.5) + spelers;
 
 type Naam = { id: number; naam: string };
 let volgendId = 0;
@@ -51,10 +59,37 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
   const [bord, setBord] = useState<BordId>('kroeg');
   const [rondes, setRondes] = useState<number>(15);
   const [fout, setFout] = useState<string | null>(null);
+  const [sets, setSets] = useState<KaartSet[] | null>(null);
+  const [gekozen, setGekozen] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    leesTourneeActies().then((a) => setLopend(a ? speelAf(a) : null));
+    Promise.all([alleSets(), leesTourneeActies()]).then(([alle, a]) => {
+      const t = a ? speelAf(a) : null;
+      setSets(alle);
+      setLopend(t);
+      // Dezelfde sets als de vorige tour.
+      if (t) setGekozen(new Set(t.setIds.filter((id) => alle.some((s) => s.id === id))));
+    });
   }, []);
+
+  const perCategorie = useMemo(() => {
+    const groepen = new Map<string, KaartSet[]>();
+    for (const s of sets ?? []) groepen.set(s.categorie, [...(groepen.get(s.categorie) ?? []), s]);
+    return [...groepen].sort(([a], [b]) => a.localeCompare(b, 'nl'));
+  }, [sets]);
+  const stapel = useMemo(() => (sets ? maakStapel(sets, gekozen) : null), [sets, gekozen]);
+
+  function zet(ids: string[], aan: boolean) {
+    setFout(null);
+    setGekozen((g) => {
+      const nieuw = new Set(g);
+      for (const id of ids) {
+        if (aan) nieuw.add(id);
+        else nieuw.delete(id);
+      }
+      return nieuw;
+    });
+  }
 
   // Nieuwe stap: focus naar de kop, zodat schermlezers horen waar je bent (niet bij het openen).
   const eerste = useRef(true);
@@ -87,7 +122,12 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       const dubbel = ingevuld.find((n, i) => ingevuld.findIndex((m) => m.toLowerCase() === n.toLowerCase()) !== i);
       if (dubbel) return toonFout(`De naam "${dubbel}" staat er twee keer in. Maak ze verschillend, bijvoorbeeld met een letter erachter.`);
     }
-    if (stap < 3) {
+    if (stap === 3) {
+      if (!stapel || gekozen.size === 0) return toonFout('Kies minstens één set.');
+      if (stapel.kaarten.length < ingevuld.length + 5)
+        return toonFout(`Er zijn te weinig nummers: kies meer sets (minstens ${ingevuld.length + 5}).`);
+    }
+    if (stap < 4) {
       setFout(null);
       stappenGezet++;
       ga(`/tournee/instellen/${stap + 1}`);
@@ -102,7 +142,16 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       });
       if (!ok) return;
     }
-    const start: Actie = { type: 'start', bord, namen: ingevuld, rondes };
+    const startKaarten = stapel ? trekKaarten(stapel.kaarten, [], ingevuld.length) : null;
+    if (!startKaarten) return toonFout('Er zijn te weinig nummers. Ga terug en kies meer sets.');
+    const start: Actie = {
+      type: 'start',
+      bord,
+      namen: ingevuld,
+      rondes,
+      setIds: [...gekozen],
+      startKaarten: startKaarten.map(naarKaartInfo),
+    };
     if (!speelAf([start])) return toonFout('Dit lukt niet: controleer de namen.');
     bewaarSpelersnamen(ingevuld);
     await bewaarTourneeActies([start]);
@@ -148,7 +197,7 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       >
         <div>
           <h1 ref={kopRef} tabIndex={-1} id={`${formId}-kop`} className="stapkop">
-            <span className="klein-tekst">Tournee · stap {stap} van 3</span>
+            <span className="klein-tekst">Tournee · stap {stap} van 4</span>
             {S.titel}
           </h1>
           <p className="stapuitleg">{S.uitleg}</p>
@@ -257,7 +306,54 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
           </fieldset>
         )}
 
-        {stap === 3 && (
+        {stap === 3 && sets?.length === 0 && (
+          <div className="melding info knoppen">
+            Je hebt nog geen kaartsets. Maak er eerst een van een Spotify-playlist.
+            <button type="button" className="knop klein" onClick={() => ga('/sets')}>
+              Naar Kaartsets
+            </button>
+          </div>
+        )}
+
+        {stap === 3 && sets && sets.length > 0 && (
+          <>
+            <button type="button" className="knop secundair klein" onClick={() => zet(sets.map((s) => s.id), true)}>
+              Alles mixen
+            </button>
+            {perCategorie.map(([categorie, inCategorie]) => (
+              <fieldset key={categorie} className="kaart setgroep">
+                <legend className="visueel-verborgen">{categorie}</legend>
+                <CategorieVink
+                  naam={categorie}
+                  aantal={inCategorie.length}
+                  gekozen={inCategorie.filter((s) => gekozen.has(s.id)).length}
+                  bijWijziging={(aan) => zet(inCategorie.map((s) => s.id), aan)}
+                />
+                {inCategorie.map((s) => (
+                  <label key={s.id} className="keuze">
+                    <input
+                      type="checkbox"
+                      name="set"
+                      value={s.id}
+                      checked={gekozen.has(s.id)}
+                      onChange={(e) => zet([s.id], e.target.checked)}
+                    />
+                    <span>
+                      {s.naam}
+                      <span className="klein-tekst"> · {setOmschrijving(s)}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+            <p className="telpil" role="status">
+              <SetIcoon />
+              {stapel && gekozen.size > 0 ? `${stapel.kaarten.length} nummers` : 'Nog geen sets gekozen'}
+            </p>
+          </>
+        )}
+
+        {stap === 4 && (
           <fieldset className="kale-groep modustegels rondetegels">
             <legend className="visueel-verborgen">Aantal rondes</legend>
             {RONDE_KEUZES.map((n, i) => (
@@ -271,7 +367,9 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
                   onChange={() => setRondes(n)}
                 />
                 <strong>{n} rondes</strong>
-                <span className="klein-tekst">{['Een kort potje', 'De gewone lengte', 'Een lange avond'][i]}</span>
+                <span className="klein-tekst">
+                  {['Een kort potje', 'De gewone lengte', 'Een lange avond'][i]} · ongeveer {nodigeNummers(ingevuld.length, n)} nummers
+                </span>
               </label>
             ))}
           </fieldset>
@@ -282,13 +380,19 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
         </div>
 
         <div className="stapvoet">
-          {stap === 3 && (
+          {stap === 4 && (
             <p className="klein-tekst" style={{ margin: 0 }}>
-              {BORDEN[bord].naam} · {ingevuld.length} spelers · {rondes} rondes
+              {BORDEN[bord].naam} · {ingevuld.length} spelers · {rondes} rondes · {stapel?.kaarten.length ?? 0} nummers
+            </p>
+          )}
+          {stap === 4 && stapel && stapel.kaarten.length < nodigeNummers(ingevuld.length, rondes) && (
+            <p className="melding info" style={{ margin: 0 }}>
+              Let op: deze tour gebruikt ongeveer {nodigeNummers(ingevuld.length, rondes)} nummers en je sets hebben er{' '}
+              {stapel.kaarten.length}. Zijn ze op, dan doen de muziekvakken niets meer.
             </p>
           )}
           <button type="submit" className="knop groot">
-            {stap < 3 ? `Volgende: ${STAPPEN[stap].titel}` : 'Start de tour'}
+            {stap < 4 ? `Volgende: ${STAPPEN[stap].titel}` : 'Start de tour'}
           </button>
         </div>
       </form>

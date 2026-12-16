@@ -3640,3 +3640,79 @@ input[type='range'].volume:focus-visible {
   color: inherit;
   opacity: 0.85;
 }
+
+/* Tournee T2: muziekvakken, duel, plekken en verrassingen. */
+.beurtpaneel.knoppen {
+  gap: 0.75rem;
+}
+
+.voorna {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.decenniumknoppen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.5rem;
+}
+
+.spelerknoppen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.knop.spelerknop {
+  border-color: var(--k);
+  color: var(--tekst);
+  box-shadow: inset 4px 0 0 var(--k);
+}
+
+.knop.spelerknop:disabled {
+  opacity: 0.45;
+}
+
+.tour-afspelen {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tour-onthulling {
+  margin: 0;
+}
+
+.verrassingskaart {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  border: 2px solid var(--oranje);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--oranje) 12%, var(--vlak));
+  box-shadow: 0 0 18px color-mix(in oklab, var(--oranje) 35%, transparent);
+}
+
+.verrassingskaart strong {
+  font-family: Unbounded, sans-serif;
+  color: var(--oranje);
+}
+
+.gokformulier input {
+  font-family: Unbounded, sans-serif;
+  font-size: 1.6rem;
+  text-align: center;
+  letter-spacing: 0.1em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .verrassingskaart {
+    transition:
+      opacity 0.3s,
+      scale 0.3s;
+    @starting-style {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+}

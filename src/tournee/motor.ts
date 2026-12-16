@@ -1,12 +1,24 @@
 // Spelmotor van Tournee: pure functies (toestand + actie → nieuwe toestand),
-// los van de schermen. Het toeval (worp, nieuwe plek van de gouden plaat) wordt
-// buiten de motor geloot en staat in de actie zelf. Zo geeft het opnieuw
-// afspelen van de acties altijd hetzelfde spel (ongedaan maken, herstellen).
-import { BORDEN, MUNTVAK, PECHVAK, type BordId, type VakSoort } from './borden';
+// los van de schermen. Het toeval (worp, kaart, verrassing, nieuwe plek van de
+// gouden plaat) wordt buiten de motor geloot en staat in de actie zelf. Zo geeft
+// het opnieuw afspelen van de acties altijd hetzelfde spel (ongedaan maken, herstellen).
+import type { KaartInfo } from '../spel/motor';
+import { BORDEN, MUNTVAK, PECHVAK, type BordId, type PlekId, type VakSoort } from './borden';
+import { zoekVerrassing, type VerrassingId } from './verrassingen';
+
+export type { KaartInfo };
 
 export const MIN_SPELERS = 2;
 export const MAX_SPELERS = 8;
 export const RONDE_KEUZES = [10, 15, 20] as const;
+
+/** Munten op het muziekvak: goed in je tijdlijn, en artiest + titel erbij. */
+export const MUZIEK_GOED = 5;
+export const MUZIEK_TITEL = 2;
+export const BAR = 2;
+export const KARAOKE = 5;
+export const DUEL = 5;
+export const MIKESTER = 5;
 
 export type Speler = {
   id: string;
@@ -15,6 +27,8 @@ export type Speler = {
   munten: number;
   platen: number;
   jokers: number;
+  /** Op jaartal gesorteerd. Begint met één open kaart. */
+  tijdlijn: KaartInfo[];
 };
 
 /** Wat er tijdens een beurt gebeurt, op volgorde (voor animaties en uitleg). */
@@ -23,20 +37,43 @@ export type Gebeurtenis =
   | { soort: 'tourgeld'; bedrag: number }
   | { soort: 'plaat'; prijs: number; naar: number }
   | { soort: 'teWeinig'; prijs: number }
-  | { soort: 'nietGekocht' };
+  | { soort: 'nietGekocht' }
+  | { soort: 'jukebox'; decennium: number | null }
+  | { soort: 'uitdaging'; tegen: string | null };
+
+/** Muziekvak: "vóór of na" een kaart uit je tijdlijn, of een plek in je hele tijdlijn. */
+export type Vraag = { soort: 'voorNa'; ref: KaartInfo } | { soort: 'tijdlijn' };
 
 /** Wat het vak doet waarop je landt. */
 export type Uitkomst =
-  | { soort: 'munten'; bedrag: number }
+  | { soort: 'munten'; bedrag: number; plek?: PlekId }
   | { soort: 'joker' }
   | { soort: 'start' }
-  /** Vak waarvan de regel in een latere stap komt (muziek, verrassing, duel, Platenzaak). */
+  | { soort: 'niets'; plek?: PlekId }
+  | { soort: 'geenMuziek' }
+  | { soort: 'muziek'; kaart: KaartInfo; goed: boolean; titel: boolean; bedrag: number }
+  | { soort: 'karaoke'; kaart: KaartInfo; titel: boolean; bedrag: number }
+  | { soort: 'duel'; kaart: KaartInfo; gokken: Record<string, number>; winnaar: string | null; bedrag: number }
+  | { soort: 'mikester'; van: string | null; bedrag: number }
+  | { soort: 'verrassing'; id: VerrassingId; bedrag: number; ruilMet?: string }
+  /** Vak waarvan de regel in een latere stap komt (Platenzaak). */
   | { soort: 'later'; vakSoort: VakSoort };
+
+type MetKaart = { kaart: KaartInfo | null; startMs: number };
 
 export type Fase =
   | { soort: 'gooien' }
   | { soort: 'route'; rest: number; opties: number[] }
   | { soort: 'plaat'; rest: number }
+  | { soort: 'jukebox'; rest: number }
+  | { soort: 'biljart'; rest: number }
+  | ({ soort: 'muziek'; vraag: Vraag; hints: string[] } & MetKaart)
+  | { soort: 'muziekUitslag'; kaart: KaartInfo; vraag: Vraag; hints: string[]; goed: boolean; plek: number }
+  | ({ soort: 'karaoke'; hints: string[] } & MetKaart)
+  | { soort: 'karaokeUitslag'; kaart: KaartInfo; hints: string[] }
+  | ({ soort: 'duel'; tegen: string; gokken: Record<string, number> } & MetKaart)
+  | { soort: 'mikester' }
+  | { soort: 'verrassing' }
   | { soort: 'geland'; vak: number; uitkomst: Uitkomst }
   | { soort: 'einde' };
 
@@ -54,14 +91,37 @@ export type Toestand = {
   beurt: Gebeurtenis[];
   /** Ids; meer dan één bij een gedeelde winst. */
   winnaars: string[];
+  /** Kaartsets waaruit de nummers komen (leeg bij een tour van vóór T2). */
+  setIds: string[];
+  /** Sleutels van alle kaarten die al op tafel kwamen. */
+  gespeeld: string[];
+  /** Gekozen bij de Jukebox: het decennium van het volgende nummer (bijv. 1980). */
+  jukebox: number | null;
+  /** Uitgedaagd bij het Biljart: na het landen volgt een duel met deze speler. */
+  duelTegen: string | null;
 };
 
 export type Actie =
-  | { type: 'start'; bord: BordId; namen: string[]; rondes: number }
+  | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[] }
   | { type: 'gooi'; worp: number }
   | { type: 'route'; naar: number }
   /** `naar` = de nieuwe plek van de gouden plaat (alleen bij kopen). */
   | { type: 'koop'; ja: boolean; naar?: number }
+  | { type: 'decennium'; decennium: number | null }
+  | { type: 'uitdagen'; tegen: string | null }
+  /** Een nummer voor het muziekvak, karaoke of duel. Nog een keer = vervangen (nummer speelt niet). */
+  | { type: 'trek'; kaart: KaartInfo; startMs: number }
+  /** Geen nummers (meer) beschikbaar: het vak overslaan. */
+  | { type: 'overslaan' }
+  | { type: 'joker'; hint: string }
+  /** Muziekvak: plek in de tijdlijn, of bij "vóór of na": 0 = vóór, 1 = na. */
+  | { type: 'leg'; plek: number }
+  | { type: 'onthul' }
+  /** Wist je artiest én titel? */
+  | { type: 'titel'; ja: boolean }
+  | { type: 'gok'; speler: string; jaar: number }
+  | { type: 'steel'; van: string | null }
+  | { type: 'verrassing'; id: VerrassingId }
   | { type: 'volgende' };
 
 export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
@@ -69,9 +129,19 @@ export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
   const namen = a.namen.map((n) => n.trim()).filter(Boolean);
   if (!bord || namen.length < MIN_SPELERS || namen.length > MAX_SPELERS) return null;
   if (!Number.isInteger(a.rondes) || a.rondes < 1 || a.rondes > 30) return null;
+  const start = a.startKaarten ?? [];
+  if (start.length && start.length !== namen.length) return null;
   return {
     bordId: a.bord,
-    spelers: namen.map((naam, i) => ({ id: `p${i}`, naam, vak: bord.start, munten: 0, platen: 0, jokers: 0 })),
+    spelers: namen.map((naam, i) => ({
+      id: `p${i}`,
+      naam,
+      vak: bord.start,
+      munten: 0,
+      platen: 0,
+      jokers: 0,
+      tijdlijn: start[i] ? [start[i]] : [],
+    })),
     aanBeurt: 0,
     ronde: 1,
     rondes: a.rondes,
@@ -80,6 +150,10 @@ export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
     worp: null,
     beurt: [],
     winnaars: [],
+    setIds: a.setIds ?? [],
+    gespeeld: start.map((k) => k.sleutel),
+    jukebox: null,
+    duelTegen: null,
   };
 }
 
@@ -89,61 +163,120 @@ export function plaatKandidaten(t: Toestand): number[] {
   const bezet = new Set(t.spelers.map((s) => s.vak));
   return bord.vakken
     .map((v, i) => ({ v, i }))
-    .filter(({ v, i }) => v.soort !== 'start' && v.soort !== 'winkel' && i !== t.plaatVak && !bezet.has(i))
+    .filter(({ v, i }) => !['start', 'winkel', 'plek'].includes(v.soort) && i !== t.plaatVak && !bezet.has(i))
     .map(({ i }) => i);
 }
 
-function metSpeler(t: Toestand, wijzig: (s: Speler) => Speler): Toestand {
-  return { ...t, spelers: t.spelers.map((s, i) => (i === t.aanBeurt ? wijzig(s) : s)) };
+/** Wie leidt: meeste gouden platen, dan meeste munten. Null bij gelijkspel. */
+export function leider(t: Toestand): string | null {
+  const volgorde = [...t.spelers].sort((a, b) => b.platen - a.platen || b.munten - a.munten);
+  const [eerste, tweede] = volgorde;
+  if (tweede && tweede.platen === eerste.platen && tweede.munten === eerste.munten) return null;
+  return eerste.id;
 }
 
-/** Zet de speler aan de beurt op vak `naar`: tourgeld bij Start, stoppen bij de gouden plaat. */
+/** De kaart uit je tijdlijn waar je bij "vóór of na" omheen raadt: de middelste. */
+export function referentie(tijdlijn: KaartInfo[]): KaartInfo | null {
+  return tijdlijn.length ? tijdlijn[Math.floor((tijdlijn.length - 1) / 2)] : null;
+}
+
+/** De plek van een jaartal in een tijdlijn (na kaarten met hetzelfde jaar). */
+export function juistePlek(tijdlijn: KaartInfo[], jaar: number): number {
+  const i = tijdlijn.findIndex((k) => k.jaar > jaar);
+  return i === -1 ? tijdlijn.length : i;
+}
+
+/** Zit `jaar` goed op `plek`? Een gelijk jaartal telt als goed. */
+export function plekKlopt(tijdlijn: KaartInfo[], plek: number, jaar: number): boolean {
+  const voor = tijdlijn[plek - 1];
+  const na = tijdlijn[plek];
+  return (!voor || voor.jaar <= jaar) && (!na || na.jaar >= jaar);
+}
+
+const voegToe = (tijdlijn: KaartInfo[], k: KaartInfo) => {
+  const plek = juistePlek(tijdlijn, k.jaar);
+  return [...tijdlijn.slice(0, plek), k, ...tijdlijn.slice(plek)];
+};
+
+function metSpeler(t: Toestand, wijzig: (s: Speler) => Speler, id = t.spelers[t.aanBeurt].id): Toestand {
+  return { ...t, spelers: t.spelers.map((s) => (s.id === id ? wijzig(s) : s)) };
+}
+
+const munten = (bedrag: number) => (s: Speler) => ({ ...s, munten: Math.max(0, s.munten + bedrag) });
+
+/** Zet de speler aan de beurt op vak `naar`: tourgeld bij Start, stoppen bij de plaat en plekken. */
 function stap(t: Toestand, naar: number, rest: number): Toestand {
   const bord = BORDEN[t.bordId];
   let n = metSpeler(t, (s) => ({ ...s, vak: naar }));
   n = { ...n, beurt: [...n.beurt, { soort: 'stap', vak: naar }] };
   if (naar === bord.start) {
-    n = metSpeler(n, (s) => ({ ...s, munten: s.munten + bord.tourgeld }));
+    n = metSpeler(n, munten(bord.tourgeld));
     n = { ...n, beurt: [...n.beurt, { soort: 'tourgeld', bedrag: bord.tourgeld }] };
   }
   if (naar === n.plaatVak) {
     if (n.spelers[n.aanBeurt].munten >= bord.plaatPrijs) return { ...n, fase: { soort: 'plaat', rest } };
     n = { ...n, beurt: [...n.beurt, { soort: 'teWeinig', prijs: bord.plaatPrijs }] };
   }
+  const plek = bord.vakken[naar].plek;
+  if (plek === 'jukebox') return { ...n, fase: { soort: 'jukebox', rest } };
+  if (plek === 'biljart' && n.duelTegen === null) return { ...n, fase: { soort: 'biljart', rest } };
   return loop(n, rest);
 }
 
 /** Loopt verder tot de stappen op zijn of er iets te kiezen is. */
 function loop(t: Toestand, rest: number): Toestand {
-  if (t.fase.soort === 'plaat') return t;
   const bord = BORDEN[t.bordId];
   if (rest <= 0) return land(t);
   const opties = bord.vakken[t.spelers[t.aanBeurt].vak].volgende;
   if (opties.length > 1) return { ...t, fase: { soort: 'route', rest, opties } };
-  return stap({ ...t, fase: { soort: 'gooien' } }, opties[0], rest - 1);
+  return stap(t, opties[0], rest - 1);
 }
 
+const geland = (t: Toestand, uitkomst: Uitkomst): Toestand => ({
+  ...t,
+  fase: { soort: 'geland', vak: t.spelers[t.aanBeurt].vak, uitkomst },
+});
+
 function land(t: Toestand): Toestand {
-  const vak = t.spelers[t.aanBeurt].vak;
-  const soort = BORDEN[t.bordId].vakken[vak].soort;
-  let uitkomst: Uitkomst;
-  let n = t;
-  if (soort === 'plus') {
-    uitkomst = { soort: 'munten', bedrag: MUNTVAK };
-    n = metSpeler(t, (s) => ({ ...s, munten: s.munten + MUNTVAK }));
-  } else if (soort === 'min') {
-    const kwijt = Math.min(PECHVAK, t.spelers[t.aanBeurt].munten);
-    uitkomst = { soort: 'munten', bedrag: -kwijt };
-    n = metSpeler(t, (s) => ({ ...s, munten: s.munten - kwijt }));
-  } else if (soort === 'joker') {
-    uitkomst = { soort: 'joker' };
-    n = metSpeler(t, (s) => ({ ...s, jokers: s.jokers + 1 }));
-  } else if (soort === 'start') {
-    uitkomst = { soort: 'start' };
-  } else {
-    uitkomst = { soort: 'later', vakSoort: soort };
+  const speler = t.spelers[t.aanBeurt];
+  const vak = BORDEN[t.bordId].vakken[speler.vak];
+  switch (vak.soort) {
+    case 'plus':
+      return geland(metSpeler(t, munten(MUNTVAK)), { soort: 'munten', bedrag: MUNTVAK });
+    case 'min': {
+      const kwijt = Math.min(PECHVAK, speler.munten);
+      return geland(metSpeler(t, munten(-kwijt)), { soort: 'munten', bedrag: -kwijt });
+    }
+    case 'joker':
+      return geland(metSpeler(t, (s) => ({ ...s, jokers: s.jokers + 1 })), { soort: 'joker' });
+    case 'start':
+      return geland(t, { soort: 'start' });
+    case 'muziek': {
+      const ref = referentie(speler.tijdlijn);
+      const vraag: Vraag = BORDEN[t.bordId].muziekvraag === 'voorNa' && ref ? { soort: 'voorNa', ref } : { soort: 'tijdlijn' };
+      return { ...t, fase: { soort: 'muziek', vraag, hints: [], kaart: null, startMs: 0 } };
+    }
+    case 'duel':
+      return { ...t, fase: { soort: 'duel', tegen: '', gokken: {}, kaart: null, startMs: 0 } };
+    case 'mikester':
+      return { ...t, fase: { soort: 'mikester' } };
+    case 'event':
+      return { ...t, fase: { soort: 'verrassing' } };
+    case 'plek':
+      if (vak.plek === 'bar') return geland(metSpeler(t, munten(BAR)), { soort: 'munten', bedrag: BAR, plek: 'bar' });
+      if (vak.plek === 'karaoke') return { ...t, fase: { soort: 'karaoke', hints: [], kaart: null, startMs: 0 } };
+      return geland(t, { soort: 'niets', plek: vak.plek });
+    default:
+      return geland(t, { soort: 'later', vakSoort: vak.soort });
   }
-  return { ...n, fase: { soort: 'geland', vak, uitkomst } };
+}
+
+/** Meeste gouden platen; bij gelijkspel de meeste munten. Daarna gedeeld. */
+export function bepaalWinnaars(spelers: Speler[]): string[] {
+  const beste = Math.max(...spelers.map((s) => s.platen));
+  const kandidaten = spelers.filter((s) => s.platen === beste);
+  const meesteMunten = Math.max(...kandidaten.map((s) => s.munten));
+  return kandidaten.filter((s) => s.munten === meesteMunten).map((s) => s.id);
 }
 
 /** Kleinste aantal stappen van vak `van` naar vak `naar` (over elke route). */
@@ -163,40 +296,174 @@ export function afstand(bordId: BordId, van: number, naar: number): number {
   return Infinity;
 }
 
-/** Meeste gouden platen; bij gelijkspel de meeste munten. Daarna gedeeld. */
-export function bepaalWinnaars(spelers: Speler[]): string[] {
-  const beste = Math.max(...spelers.map((s) => s.platen));
-  const kandidaten = spelers.filter((s) => s.platen === beste);
-  const meesteMunten = Math.max(...kandidaten.map((s) => s.munten));
-  return kandidaten.filter((s) => s.munten === meesteMunten).map((s) => s.id);
+/** Wie meedoet aan het duel dat nu loopt (uitdager eerst). */
+export function duellisten(t: Toestand): string[] {
+  return t.fase.soort === 'duel' ? [t.spelers[t.aanBeurt].id, t.fase.tegen] : [];
+}
+
+function verrassing(t: Toestand, id: VerrassingId): Toestand {
+  const ik = t.spelers[t.aanBeurt];
+  switch (id) {
+    case 'radiohit':
+      return geland({ ...t, spelers: t.spelers.map(munten(2)) }, { soort: 'verrassing', id, bedrag: 2 });
+    case 'fooi':
+      return geland(metSpeler(t, munten(5)), { soort: 'verrassing', id, bedrag: 5 });
+    case 'gitaar': {
+      const kwijt = Math.min(4, ik.munten);
+      return geland(metSpeler(t, munten(-kwijt)), { soort: 'verrassing', id, bedrag: -kwijt });
+    }
+    case 'royalty':
+      return geland(metSpeler(t, munten(ik.tijdlijn.length)), { soort: 'verrassing', id, bedrag: ik.tijdlijn.length });
+    case 'feest': {
+      const betalers = t.spelers.filter((s) => s.id !== ik.id && s.munten > 0).map((s) => s.id);
+      const n = {
+        ...t,
+        spelers: t.spelers.map((s) =>
+          s.id === ik.id ? { ...s, munten: s.munten + betalers.length } : betalers.includes(s.id) ? { ...s, munten: s.munten - 1 } : s,
+        ),
+      };
+      return geland(n, { soort: 'verrassing', id, bedrag: betalers.length });
+    }
+    case 'joker':
+      return geland(metSpeler(t, (s) => ({ ...s, jokers: s.jokers + 1 })), { soort: 'verrassing', id, bedrag: 0 });
+    case 'ruil': {
+      const l = leider(t);
+      if (!l || l === ik.id) return geland(t, { soort: 'verrassing', id, bedrag: 0 });
+      const zijnVak = t.spelers.find((s) => s.id === l)!.vak;
+      let n = metSpeler(t, (s) => ({ ...s, vak: ik.vak }), l);
+      n = metSpeler(n, (s) => ({ ...s, vak: zijnVak }));
+      return geland(n, { soort: 'verrassing', id, bedrag: 0, ruilMet: l });
+    }
+  }
 }
 
 export function pasToe(t: Toestand, a: Actie): Toestand {
   const bord = BORDEN[t.bordId];
+  const f = t.fase;
+  const ik = t.spelers[t.aanBeurt];
   switch (a.type) {
     case 'gooi': {
-      if (t.fase.soort !== 'gooien' || !Number.isInteger(a.worp) || a.worp < 1 || a.worp > 6) return t;
+      if (f.soort !== 'gooien' || !Number.isInteger(a.worp) || a.worp < 1 || a.worp > 6) return t;
       return loop({ ...t, worp: a.worp, beurt: [] }, a.worp);
     }
     case 'route': {
-      if (t.fase.soort !== 'route' || !t.fase.opties.includes(a.naar)) return t;
-      return stap({ ...t, fase: { soort: 'gooien' } }, a.naar, t.fase.rest - 1);
+      if (f.soort !== 'route' || !f.opties.includes(a.naar)) return t;
+      return stap(t, a.naar, f.rest - 1);
     }
     case 'koop': {
-      if (t.fase.soort !== 'plaat') return t;
-      const rest = t.fase.rest;
-      const verder = { ...t, fase: { soort: 'gooien' } } as Toestand;
-      if (!a.ja) return loop({ ...verder, beurt: [...t.beurt, { soort: 'nietGekocht' }] }, rest);
+      if (f.soort !== 'plaat') return t;
+      if (!a.ja) return loop({ ...t, beurt: [...t.beurt, { soort: 'nietGekocht' }] }, f.rest);
       if (a.naar === undefined || !plaatKandidaten(t).includes(a.naar)) return t;
-      if (t.spelers[t.aanBeurt].munten < bord.plaatPrijs) return t;
-      const n = metSpeler(verder, (s) => ({ ...s, munten: s.munten - bord.plaatPrijs, platen: s.platen + 1 }));
-      return loop(
-        { ...n, plaatVak: a.naar, beurt: [...t.beurt, { soort: 'plaat', prijs: bord.plaatPrijs, naar: a.naar }] },
-        rest,
-      );
+      if (ik.munten < bord.plaatPrijs) return t;
+      const n = metSpeler(t, (s) => ({ ...s, munten: s.munten - bord.plaatPrijs, platen: s.platen + 1 }));
+      return loop({ ...n, plaatVak: a.naar, beurt: [...t.beurt, { soort: 'plaat', prijs: bord.plaatPrijs, naar: a.naar }] }, f.rest);
+    }
+    case 'decennium': {
+      if (f.soort !== 'jukebox') return t;
+      if (a.decennium !== null && (!Number.isInteger(a.decennium) || a.decennium % 10 !== 0 || a.decennium < 1900 || a.decennium > 2090))
+        return t;
+      return loop({ ...t, jukebox: a.decennium, beurt: [...t.beurt, { soort: 'jukebox', decennium: a.decennium }] }, f.rest);
+    }
+    case 'uitdagen': {
+      const geldig = a.tegen !== null && a.tegen !== ik.id && t.spelers.some((s) => s.id === a.tegen);
+      // Biljart (langs lopen): uitdagen mag, overslaan ook.
+      if (f.soort === 'biljart') {
+        if (a.tegen !== null && !geldig) return t;
+        return loop({ ...t, duelTegen: a.tegen, beurt: [...t.beurt, { soort: 'uitdaging', tegen: a.tegen }] }, f.rest);
+      }
+      // Duelvak: kies je tegenstander.
+      if (f.soort === 'duel' && !f.tegen && geldig) return { ...t, fase: { ...f, tegen: a.tegen! } };
+      return t;
+    }
+    case 'trek': {
+      if (f.soort !== 'muziek' && f.soort !== 'karaoke' && f.soort !== 'duel') return t;
+      if (f.soort === 'duel' && (!f.tegen || Object.keys(f.gokken).length)) return t;
+      if (t.gespeeld.includes(a.kaart.sleutel)) return t;
+      const hints = f.soort === 'duel' ? {} : { hints: [] };
+      return {
+        ...t,
+        fase: { ...f, ...hints, kaart: a.kaart, startMs: a.startMs } as Fase,
+        gespeeld: [...t.gespeeld, a.kaart.sleutel],
+        jukebox: null,
+      };
+    }
+    case 'overslaan': {
+      if ((f.soort === 'muziek' || f.soort === 'karaoke' || f.soort === 'duel') && f.kaart === null) return geland(t, { soort: 'geenMuziek' });
+      return t;
+    }
+    case 'joker': {
+      if ((f.soort !== 'muziek' && f.soort !== 'karaoke') || !f.kaart || ik.jokers < 1 || f.hints.includes(a.hint)) return t;
+      const n = metSpeler(t, (s) => ({ ...s, jokers: s.jokers - 1 }));
+      return { ...n, fase: { ...f, hints: [...f.hints, a.hint] } };
+    }
+    case 'leg': {
+      if (f.soort !== 'muziek' || !f.kaart || !Number.isInteger(a.plek)) return t;
+      const kaart = f.kaart;
+      let goed: boolean;
+      if (f.vraag.soort === 'voorNa') {
+        if (a.plek !== 0 && a.plek !== 1) return t;
+        goed = a.plek === 0 ? kaart.jaar <= f.vraag.ref.jaar : kaart.jaar >= f.vraag.ref.jaar;
+      } else {
+        if (a.plek < 0 || a.plek > ik.tijdlijn.length) return t;
+        goed = plekKlopt(ik.tijdlijn, a.plek, kaart.jaar);
+      }
+      const n = goed ? metSpeler(t, (s) => ({ ...s, tijdlijn: voegToe(s.tijdlijn, kaart), munten: s.munten + MUZIEK_GOED })) : t;
+      return { ...n, fase: { soort: 'muziekUitslag', kaart, vraag: f.vraag, hints: f.hints, goed, plek: a.plek } };
+    }
+    case 'onthul': {
+      if (f.soort !== 'karaoke' || !f.kaart) return t;
+      return { ...t, fase: { soort: 'karaokeUitslag', kaart: f.kaart, hints: f.hints } };
+    }
+    case 'titel': {
+      if (f.soort === 'muziekUitslag') {
+        const extra = a.ja ? MUZIEK_TITEL : 0;
+        return geland(metSpeler(t, munten(extra)), {
+          soort: 'muziek',
+          kaart: f.kaart,
+          goed: f.goed,
+          titel: a.ja,
+          bedrag: (f.goed ? MUZIEK_GOED : 0) + extra,
+        });
+      }
+      if (f.soort === 'karaokeUitslag') {
+        const bedrag = a.ja ? KARAOKE : 0;
+        return geland(metSpeler(t, munten(bedrag)), { soort: 'karaoke', kaart: f.kaart, titel: a.ja, bedrag });
+      }
+      return t;
+    }
+    case 'gok': {
+      if (f.soort !== 'duel' || !f.kaart || !Number.isInteger(a.jaar) || a.jaar < 1900 || a.jaar > 2100) return t;
+      if (!duellisten(t).includes(a.speler) || a.speler in f.gokken) return t;
+      const gokken = { ...f.gokken, [a.speler]: a.jaar };
+      if (Object.keys(gokken).length < 2) return { ...t, fase: { ...f, gokken } };
+      // Allebei gegokt: wie het dichtst bij zit, krijgt munten van de ander.
+      const [x, y] = duellisten(t);
+      const dx = Math.abs(gokken[x] - f.kaart.jaar);
+      const dy = Math.abs(gokken[y] - f.kaart.jaar);
+      const winnaar = dx === dy ? null : dx < dy ? x : y;
+      const verliezer = winnaar === x ? y : x;
+      const bedrag = winnaar ? Math.min(DUEL, t.spelers.find((s) => s.id === verliezer)!.munten) : 0;
+      let n = t;
+      if (winnaar && bedrag) n = metSpeler(metSpeler(n, munten(bedrag), winnaar), munten(-bedrag), verliezer);
+      return geland(n, { soort: 'duel', kaart: f.kaart, gokken, winnaar, bedrag });
+    }
+    case 'steel': {
+      if (f.soort !== 'mikester') return t;
+      if (a.van === null) return geland(t, { soort: 'mikester', van: null, bedrag: 0 });
+      const slachtoffer = t.spelers.find((s) => s.id === a.van);
+      if (!slachtoffer || slachtoffer.id === ik.id) return t;
+      const bedrag = Math.min(MIKESTER, slachtoffer.munten);
+      const n = metSpeler(metSpeler(t, munten(bedrag)), munten(-bedrag), slachtoffer.id);
+      return geland(n, { soort: 'mikester', van: slachtoffer.id, bedrag });
+    }
+    case 'verrassing': {
+      if (f.soort !== 'verrassing' || !zoekVerrassing(a.id)) return t;
+      return verrassing(t, a.id);
     }
     case 'volgende': {
-      if (t.fase.soort !== 'geland') return t;
+      if (f.soort !== 'geland') return t;
+      // Uitgedaagd bij het Biljart: eerst het duel.
+      if (t.duelTegen) return { ...t, duelTegen: null, fase: { soort: 'duel', tegen: t.duelTegen, gokken: {}, kaart: null, startMs: 0 } };
       const volgende = (t.aanBeurt + 1) % t.spelers.length;
       const ronde = volgende === 0 ? t.ronde + 1 : t.ronde;
       if (ronde > t.rondes) {
@@ -226,8 +493,30 @@ export function laatsteActieTekst(a: Actie | undefined): string | null {
       return 'route kiezen';
     case 'koop':
       return a.ja ? 'gouden plaat kopen' : 'plaat niet kopen';
+    case 'decennium':
+      return 'decennium kiezen';
+    case 'uitdagen':
+      return 'uitdagen';
+    case 'trek':
+      return 'nummer afspelen';
+    case 'overslaan':
+      return 'overslaan';
+    case 'joker':
+      return 'joker';
+    case 'leg':
+      return 'antwoord';
+    case 'onthul':
+      return 'onthullen';
+    case 'titel':
+      return 'artiest en titel';
+    case 'gok':
+      return 'jaartal raden';
+    case 'steel':
+      return 'Mikester!';
+    case 'verrassing':
+      return 'verrassingskaart';
     case 'volgende':
-      return 'volgende speler';
+      return 'volgende';
     default:
       return null;
   }

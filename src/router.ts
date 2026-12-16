@@ -35,7 +35,7 @@ export function leesRoute(hash = location.hash): Route {
   if (delen[0] === 'tournee') {
     if (delen[1] !== 'instellen') return { naam: 'tournee' };
     const stap = Number(delen[2]);
-    return { naam: 'tourneeInstellen', stap: Number.isInteger(stap) && stap >= 1 && stap <= 3 ? stap : 1 };
+    return { naam: 'tourneeInstellen', stap: Number.isInteger(stap) && stap >= 1 && stap <= 4 ? stap : 1 };
   }
   if (delen[0] === 'set' && delen[1]) return { naam: 'set', id: decodeURIComponent(delen[1]) };
   if (delen[0] === 'pdf' && delen[1]) return { naam: 'pdf', id: decodeURIComponent(delen[1]) };

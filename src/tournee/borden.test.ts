@@ -65,3 +65,26 @@ describe('De Kroeg', () => {
     expect(lengte(dans)).toBeLessThan(lengte(hoofd));
   });
 });
+
+describe('plekken', () => {
+  it('elke plek heeft precies één vak, en dat vak ligt naast de plek', () => {
+    for (const bord of Object.values(BORDEN)) {
+      for (const p of bord.plekken) {
+        const vakken = bord.vakken.filter((v) => v.plek === p.id);
+        expect(vakken, p.naam).toHaveLength(1);
+        const [v] = vakken;
+        // Afstand van het vak tot de rand van de plek.
+        const dx = Math.max(p.x - v.x, 0, v.x - (p.x + p.b));
+        const dy = Math.max(p.y - v.y, 0, v.y - (p.y + p.h));
+        expect(Math.hypot(dx, dy), p.naam).toBeLessThan(70);
+      }
+    }
+  });
+
+  it('De Kroeg heeft een Mikester!-vak, een duelvak en verrassingen', () => {
+    const soorten = BORDEN.kroeg.vakken.map((v) => v.soort);
+    expect(soorten).toContain('mikester');
+    expect(soorten).toContain('duel');
+    expect(soorten.filter((s) => s === 'event').length).toBeGreaterThanOrEqual(3);
+  });
+});
