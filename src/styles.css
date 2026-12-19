@@ -4166,12 +4166,13 @@ html:has(.tour-spelersbalk) {
 
 .fragmentknoppen {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .knop.fragmentknop {
   min-height: 48px;
+  font-size: 15px;
   padding: 8px;
   border: 2px solid var(--cyaan);
 }
@@ -4308,4 +4309,177 @@ html:has(.tour-spelersbalk) {
       animation-delay: calc(0.3s + sibling-index() * 0.18s);
     }
   }
+}
+
+/* Tournee T5: de Platenzaak, de rugzak en de valstrik. */
+.worp {
+  gap: 0.75rem;
+}
+
+.spul-icoon {
+  inline-size: 26px;
+  block-size: 26px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spullenlijst {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spul {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--rand);
+}
+
+.spul > .spul-icoon {
+  color: var(--groen);
+}
+
+.spul-tekst {
+  display: grid;
+  gap: 2px;
+  line-height: 1.3;
+  min-inline-size: 0;
+}
+
+.spul-actie {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-inline-size: 7.5rem;
+  text-align: center;
+}
+
+.knop.koopknop,
+.knop.gebruikknop {
+  inline-size: auto;
+  min-block-size: 48px;
+  padding: 8px 14px;
+}
+
+.knop.koopknop {
+  background: var(--goud);
+  color: var(--achtergrond);
+}
+
+.knop.koopknop[aria-disabled='true'] {
+  background: transparent;
+  border: 1px solid var(--rand);
+  color: var(--gedempt);
+  cursor: not-allowed;
+}
+
+.paneel.rugzak {
+  border-color: rgb(61 220 151 / 0.5);
+}
+
+.rugzak-icoontjes {
+  display: flex;
+  gap: 4px;
+  color: var(--groen);
+}
+
+.rugzak-icoontjes .spul-icoon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.valstrik-blader {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.valstrik-blader p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+/* Het bord blijft bij het in beeld schuiven onder de korte stand en boven de onderrand. */
+.bordplek {
+  scroll-margin-block: 90px 12px;
+}
+
+.tourkaart .valstrik {
+  pointer-events: none;
+}
+
+.tourkaart .valstrik path {
+  fill: var(--achtergrond);
+  stroke: var(--k);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.tourkaart .valstrik text {
+  font: 800 13px var(--kop);
+  fill: var(--k);
+}
+
+.tourkaart .valstrik-lijf {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: valstrik-neer 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+}
+
+@keyframes valstrik-neer {
+  from {
+    scale: 2;
+    opacity: 0;
+  }
+}
+
+/* Een vak aanwijzen: vakken waar het niet mag, worden gedempt; pionnen en plaat houden geen tik tegen. */
+.kiest .vak:not(.mag) {
+  opacity: 0.3;
+}
+
+.kiest .vak.mag {
+  cursor: pointer;
+}
+
+.kiest .vak circle.tikvlak {
+  fill: transparent;
+  stroke: none;
+  filter: none;
+}
+
+.kiest :is(.pion, .gouden-plaat) {
+  pointer-events: none;
+}
+
+.tourkaart .gekozen-vak {
+  fill: none;
+  stroke: var(--tekst);
+  stroke-width: 4;
+  stroke-dasharray: 10 6;
+  pointer-events: none;
+}
+
+/* Vijf kolommen op een smalle telefoon: minder ruimte ertussen. */
+.tournee .stand :is(th, td) {
+  padding-inline: 5px;
+}
+
+.tournee .stand :is(th, td):first-child {
+  padding-inline-start: 10px;
+}
+
+.tournee .stand thead th {
+  letter-spacing: 0;
 }

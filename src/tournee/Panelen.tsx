@@ -293,11 +293,11 @@ export function Spelersbalk({ spelers, aanId }: { spelers: BalkSpeler[]; aanId: 
 }
 
 /**
- * Feest als iemand de gouden plaat koopt: een draaiende gouden plaat met de
+ * Feest als iemand de gouden plaat koopt (of steelt met een platenroof): een draaiende gouden plaat met de
  * naam, confetti eromheen. Verdwijnt vanzelf (of tik erop). Alleen versiering:
  * de statusregel meldt de aankoop ook.
  */
-export function PlaatFeest({ naam, kleur, bijWeg }: { naam: string; kleur: Neon; bijWeg: () => void }) {
+export function PlaatFeest({ titel, naam, kleur, bijWeg }: { titel: string; naam: string; kleur: Neon; bijWeg: () => void }) {
   return (
     <div className="plaatfeest-plek" aria-hidden="true">
       <Confetti aantal={40} />
@@ -310,7 +310,7 @@ export function PlaatFeest({ naam, kleur, bijWeg }: { naam: string; kleur: Neon;
           <circle r="18" className="label" />
           <circle r="3" className="gat" />
         </svg>
-        <span className="plaatfeest-titel">Gouden plaat!</span>
+        <span className="plaatfeest-titel">{titel}</span>
         <span className="plaatfeest-naam">{naam}</span>
       </p>
     </div>

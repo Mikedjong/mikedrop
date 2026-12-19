@@ -2,11 +2,12 @@
 // fragmenten spelen, de antwoorden intikken (iedereen zegt het hardop) en de
 // uitslag met de munten. Titel, artiest en jaar staan pas na het onthullen in de pagina.
 import { useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import type { Instellingen } from '../spel/spelOpslag';
 import { decenniumKleur, kleurVar } from '../onderdelen/kleuren';
 import { spelerNeon } from './Bord';
 import { juisteVolgorde, VOLGORDES, volgordeKlopt, volgordeTekst, zoekMinigame, SNELSTE } from './minigames';
-import type { Fase, Toestand } from './motor';
-import { Onthulling, SpelerKnoppen } from './Panelen';
+import { aantalJokers, type Fase, type Toestand } from './motor';
+import { Jokers, Onthulling, SpelerKnoppen } from './Panelen';
 
 type MinigameFase = Extract<Fase, { soort: 'minigame' }>;
 
@@ -26,6 +27,8 @@ export default function Minigame({
   afspelen,
   voet,
   volgendeTekst,
+  instellingen,
+  bijJoker,
   bijDraaien,
   bijStart,
   bijFragment,
@@ -47,6 +50,9 @@ export default function Minigame({
   /** Meldingen en fouten onderaan het paneel. */
   voet: ReactNode;
   volgendeTekst: string;
+  instellingen: Instellingen;
+  /** Een speler zet een joker in voor een hint bij nummer `nr`. */
+  bijJoker: (speler: string, hint: string, nr: number) => void;
   bijDraaien: () => void;
   bijStart: () => void;
   bijFragment: (i: number) => void;
@@ -124,6 +130,7 @@ export default function Minigame({
               ))}
             </div>
           )}
+          <MinigameJokers t={t} fase={f} nr={f.id === 'sprint' ? fragment : 0} instellingen={instellingen} bijJoker={bijJoker} />
           {f.id === 'snelste' ? (
             <>
               <p className="beurttekst">Weet je het? Roep het meteen en zeg artiest en titel!</p>
@@ -208,6 +215,65 @@ export default function Minigame({
 
       {voet}
     </section>
+  );
+}
+
+/**
+ * Jokers bij een minigame: kies eerst wie, dan krijgt die de telefoon en kiest
+ * een hint. "Klaar" verbergt de hint weer, zodat de anderen hem niet zien.
+ */
+function MinigameJokers({
+  t,
+  fase: f,
+  nr,
+  instellingen,
+  bijJoker,
+}: {
+  t: Toestand;
+  fase: MinigameFase;
+  nr: number;
+  instellingen: Instellingen;
+  bijJoker: (speler: string, hint: string, nr: number) => void;
+}) {
+  const [wie, setWie] = useState<string | null>(null);
+  const speler = t.spelers.find((s) => s.id === wie);
+  const heeftIets = (id: string) => {
+    const s = t.spelers.find((x) => x.id === id)!;
+    return aantalJokers(s) > 0 || f.hints.some((h) => h.speler === id);
+  };
+  if (speler) {
+    return (
+      <div className="kaart paneel joker knoppen">
+        <p className="beurttekst" role="status">
+          Geef de telefoon aan <strong>{speler.naam}</strong>. De anderen kijken niet mee.
+          {f.id === 'sprint' && ` De hint gaat over fragment ${LETTERS[nr]}.`}
+        </p>
+        <Jokers
+          key={nr}
+          kaart={f.kaarten[nr]}
+          jokers={aantalJokers(speler)}
+          hints={f.hints.filter((h) => h.speler === speler.id && h.nr === nr).map((h) => h.hint)}
+          instellingen={instellingen}
+          bijKiezen={(hint) => bijJoker(speler.id, hint, nr)}
+        />
+        <button type="button" className="knop secundair" onClick={() => setWie(null)}>
+          Klaar, hints verbergen
+        </button>
+      </div>
+    );
+  }
+  if (!t.spelers.some((s) => heeftIets(s.id))) return null;
+  return (
+    <details className="kaart paneel joker">
+      <summary>Joker inzetten</summary>
+      <p className="klein-tekst">Wie wil een hint? Alleen die speler krijgt hem te zien.</p>
+      <SpelerKnoppen
+        spelers={t.spelers}
+        extra={(s) => `${aantalJokers(s)} ${aantalJokers(s) === 1 ? 'joker' : 'jokers'}`}
+        uit={(s) => !heeftIets(s.id)}
+        bijKiezen={setWie}
+      />
+    </details>
   );
 }
 

@@ -5,6 +5,7 @@
 import type { KaartInfo } from '../spel/motor';
 import { BORDEN, MUNTVAK, PECHVAK, type BordId, type PlekId, type VakSoort } from './borden';
 import { dichtstMunten, sprintMunten, VOLGORDES, zoekMinigame, SNELSTE, type MinigameId } from './minigames';
+import { GOEDKOOPSTE, MAX_SPULLEN, VALSTRIK, zoekSpul, type SpulId } from './spullen';
 import { zoekVerrassing, type VerrassingId } from './verrassingen';
 
 export type { KaartInfo };
@@ -28,9 +29,17 @@ export type Speler = {
   munten: number;
   platen: number;
   jokers: number;
+  /** De rugzak: gekocht in de Platenzaak, hooguit MAX_SPULLEN. Een hint-joker werkt als een gewone joker. */
+  spullen: SpulId[];
   /** Op jaartal gesorteerd. Begint met één open kaart. */
   tijdlijn: KaartInfo[];
 };
+
+/** Een valstrik op het bord: wie erop landt, betaalt de eigenaar. Blijft de hele tour liggen. */
+export type Valstrik = { vak: number; van: string };
+
+/** Een hint die één speler koos bij een duel of minigame; `nr` = het hoeveelste nummer (sprint: 0–2). */
+export type SpelerHint = { speler: string; hint: string; nr: number };
 
 /** Wat er tijdens een beurt gebeurt, op volgorde (voor animaties en uitleg). */
 export type Gebeurtenis =
@@ -40,7 +49,11 @@ export type Gebeurtenis =
   | { soort: 'teWeinig'; prijs: number }
   | { soort: 'nietGekocht' }
   | { soort: 'jukebox'; decennium: number | null }
-  | { soort: 'uitdaging'; tegen: string | null };
+  | { soort: 'uitdaging'; tegen: string | null }
+  /** Langs de Platenzaak, maar er valt niets te kopen: te weinig munten of een volle rugzak. */
+  | { soort: 'winkelVoorbij'; reden: 'munten' | 'vol' }
+  | { soort: 'gekocht'; spul: SpulId }
+  | { soort: 'valstrik'; van: string; bedrag: number };
 
 /** Muziekvak: "vóór of na" een kaart uit je tijdlijn, of een plek in je hele tijdlijn. */
 export type Vraag = { soort: 'voorNa'; ref: KaartInfo } | { soort: 'tijdlijn' };
@@ -57,7 +70,8 @@ export type Uitkomst =
   | { soort: 'duel'; kaart: KaartInfo; gokken: Record<string, number>; winnaar: string | null; bedrag: number }
   | { soort: 'mikester'; van: string | null; bedrag: number }
   | { soort: 'verrassing'; id: VerrassingId; bedrag: number; ruilMet?: string }
-  /** Vak waarvan de regel in een latere stap komt (Platenzaak). */
+  | { soort: 'winkel' }
+  /** Vak dat niets doet (de Platenzaak in een tour van vóór T5). */
   | { soort: 'later'; vakSoort: VakSoort };
 
 type MetKaart = { kaart: KaartInfo | null; startMs: number };
@@ -68,11 +82,12 @@ export type Fase =
   | { soort: 'plaat'; rest: number }
   | { soort: 'jukebox'; rest: number }
   | { soort: 'biljart'; rest: number }
+  | { soort: 'winkel'; rest: number }
   | ({ soort: 'muziek'; vraag: Vraag; hints: string[] } & MetKaart)
   | { soort: 'muziekUitslag'; kaart: KaartInfo; vraag: Vraag; hints: string[]; goed: boolean; plek: number }
   | ({ soort: 'karaoke'; hints: string[] } & MetKaart)
   | { soort: 'karaokeUitslag'; kaart: KaartInfo; hints: string[] }
-  | ({ soort: 'duel'; tegen: string; gokken: Record<string, number> } & MetKaart)
+  | ({ soort: 'duel'; tegen: string; gokken: Record<string, number>; hints: SpelerHint[] } & MetKaart)
   | { soort: 'mikester' }
   | { soort: 'verrassing' }
   | { soort: 'geland'; vak: number; uitkomst: Uitkomst }
@@ -85,6 +100,7 @@ export type Fase =
       id: MinigameId | null;
       kaarten: KaartInfo[];
       startMs: number[];
+      hints: SpelerHint[];
       antwoorden: Record<string, number> | null;
       munten: Record<string, number> | null;
     }
@@ -100,6 +116,13 @@ export type Toestand = {
   plaatVak: number;
   fase: Fase;
   worp: number | null;
+  /** De dobbelstenen van deze worp: één, of twee met de dubbele dobbelsteen. */
+  stenen: number[];
+  /** De dubbele dobbelsteen is ingezet voor de volgende worp. */
+  dubbel: boolean;
+  valstrikken: Valstrik[];
+  /** Is de Platenzaak open? (tours van vóór T5: nee) */
+  winkel: boolean;
   /** Gebeurtenissen van de huidige beurt. */
   beurt: Gebeurtenis[];
   /** Ids; meer dan één bij een gedeelde winst. */
@@ -119,8 +142,14 @@ export type Toestand = {
 };
 
 export type Actie =
-  | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[]; minigames?: boolean }
-  | { type: 'gooi'; worp: number }
+  | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[]; minigames?: boolean; winkel?: boolean }
+  /** `stenen` = de twee losse dobbelstenen bij de dubbele dobbelsteen (samen de worp). */
+  | { type: 'gooi'; worp: number; stenen?: [number, number] }
+  /** Een spul uit je rugzak, vóór het gooien. Valstrik: `vak`. Platenroof: `van`. */
+  | { type: 'gebruik'; spul: SpulId; vak?: number; van?: string }
+  | { type: 'winkelKoop'; spul: SpulId }
+  /** Klaar in de Platenzaak: verder lopen. */
+  | { type: 'winkelUit' }
   | { type: 'route'; naar: number }
   /** `naar` = de nieuwe plek van de gouden plaat (alleen bij kopen). */
   | { type: 'koop'; ja: boolean; naar?: number }
@@ -130,7 +159,8 @@ export type Actie =
   | { type: 'trek'; kaart: KaartInfo; startMs: number }
   /** Geen nummers (meer) beschikbaar: het vak overslaan. */
   | { type: 'overslaan' }
-  | { type: 'joker'; hint: string }
+  /** Bij een duel of minigame: `speler` zet hem in, voor nummer `nr`. */
+  | { type: 'joker'; hint: string; speler?: string; nr?: number }
   /** Muziekvak: plek in de tijdlijn, of bij "vóór of na": 0 = vóór, 1 = na. */
   | { type: 'leg'; plek: number }
   | { type: 'onthul' }
@@ -165,6 +195,7 @@ export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
       munten: 0,
       platen: 0,
       jokers: 0,
+      spullen: [],
       tijdlijn: start[i] ? [start[i]] : [],
     })),
     aanBeurt: 0,
@@ -173,6 +204,10 @@ export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
     plaatVak: bord.plaatStart,
     fase: { soort: 'gooien' },
     worp: null,
+    stenen: [],
+    dubbel: false,
+    valstrikken: [],
+    winkel: a.winkel ?? false,
     beurt: [],
     winnaars: [],
     setIds: a.setIds ?? [],
@@ -205,6 +240,49 @@ export function plaatKandidaten(t: Toestand): number[] {
     .map((v, i) => ({ v, i }))
     .filter(({ v, i }) => !['start', 'winkel', 'plek'].includes(v.soort) && i !== t.plaatVak && !bezet.has(i))
     .map(({ i }) => i);
+}
+
+/** Alle jokers van een speler: van het jokervak en hint-jokers uit de rugzak. */
+export const aantalJokers = (s: Speler) => s.jokers + s.spullen.filter((x) => x === 'hint').length;
+
+const zonderSpul = (s: Speler, id: SpulId): Speler => {
+  const i = s.spullen.indexOf(id);
+  return { ...s, spullen: s.spullen.filter((_, k) => k !== i) };
+};
+
+/** Eén joker eraf; eerst een hint-joker uit de rugzak, want dan komt daar plek vrij. */
+const zonderJoker = (s: Speler): Speler => (s.spullen.includes('hint') ? zonderSpul(s, 'hint') : { ...s, jokers: s.jokers - 1 });
+
+/** Vakken waar een valstrik mag liggen: gewone vakken waar er nog geen ligt. */
+export function valstrikKandidaten(t: Toestand): number[] {
+  return BORDEN[t.bordId].vakken
+    .map((v, i) => ({ v, i }))
+    .filter(({ v, i }) => !['start', 'winkel', 'plek'].includes(v.soort) && !t.valstrikken.some((x) => x.vak === i))
+    .map(({ i }) => i);
+}
+
+/** Waar de tourbus heen rijdt: het vak vóór de gouden plaat (bij twee routes het dichtstbijzijnde). */
+export function vakVoorPlaat(t: Toestand): number {
+  const hier = t.spelers[t.aanBeurt].vak;
+  const voor = BORDEN[t.bordId].vakken.flatMap((v, i) => (v.volgende.includes(t.plaatVak) ? [i] : []));
+  return voor.sort((a, b) => afstand(t.bordId, hier, a) - afstand(t.bordId, hier, b))[0];
+}
+
+/** Waarom de speler aan de beurt dit spul nu niet kan gebruiken; null = het kan. */
+export function waaromNiet(t: Toestand, spul: SpulId): string | null {
+  const ik = t.spelers[t.aanBeurt];
+  switch (spul) {
+    case 'hint':
+      return 'Inzetten kan zodra er een nummer speelt.';
+    case 'dubbel':
+      return t.dubbel ? 'Je gooit al met twee dobbelstenen.' : null;
+    case 'tourbus':
+      return vakVoorPlaat(t) === ik.vak ? 'Je staat al vlak voor de gouden plaat.' : null;
+    case 'roof':
+      return t.spelers.some((s) => s.id !== ik.id && s.platen > 0) ? null : 'Niemand anders heeft een gouden plaat.';
+    case 'valstrik':
+      return valstrikKandidaten(t).length ? null : 'Er is geen vrij vak meer.';
+  }
 }
 
 /** Wie leidt: meeste gouden platen, dan meeste munten. Null bij gelijkspel. */
@@ -257,6 +335,12 @@ function stap(t: Toestand, naar: number, rest: number): Toestand {
     if (n.spelers[n.aanBeurt].munten >= bord.plaatPrijs) return { ...n, fase: { soort: 'plaat', rest } };
     n = { ...n, beurt: [...n.beurt, { soort: 'teWeinig', prijs: bord.plaatPrijs }] };
   }
+  if (n.winkel && bord.vakken[naar].soort === 'winkel') {
+    const ik = n.spelers[n.aanBeurt];
+    const reden = ik.spullen.length >= MAX_SPULLEN ? 'vol' : ik.munten < GOEDKOOPSTE ? 'munten' : null;
+    if (!reden) return { ...n, fase: { soort: 'winkel', rest } };
+    n = { ...n, beurt: [...n.beurt, { soort: 'winkelVoorbij', reden }] };
+  }
   const plek = bord.vakken[naar].plek;
   if (plek === 'jukebox') return { ...n, fase: { soort: 'jukebox', rest } };
   if (plek === 'biljart' && n.duelTegen === null) return { ...n, fase: { soort: 'biljart', rest } };
@@ -277,7 +361,18 @@ const geland = (t: Toestand, uitkomst: Uitkomst): Toestand => ({
   fase: { soort: 'geland', vak: t.spelers[t.aanBeurt].vak, uitkomst },
 });
 
-function land(t: Toestand): Toestand {
+/** Ligt hier een valstrik van een ander, dan betaal je eerst (hooguit wat je hebt). */
+function inValstrik(t: Toestand): Toestand {
+  const ik = t.spelers[t.aanBeurt];
+  const val = t.valstrikken.find((v) => v.vak === ik.vak && v.van !== ik.id);
+  if (!val) return t;
+  const bedrag = Math.min(VALSTRIK, ik.munten);
+  const n = metSpeler(metSpeler(t, munten(-bedrag)), munten(bedrag), val.van);
+  return { ...n, beurt: [...n.beurt, { soort: 'valstrik', van: val.van, bedrag }] };
+}
+
+function land(aangekomen: Toestand): Toestand {
+  const t = inValstrik(aangekomen);
   const speler = t.spelers[t.aanBeurt];
   const vak = BORDEN[t.bordId].vakken[speler.vak];
   switch (vak.soort) {
@@ -297,7 +392,7 @@ function land(t: Toestand): Toestand {
       return { ...t, fase: { soort: 'muziek', vraag, hints: [], kaart: null, startMs: 0 } };
     }
     case 'duel':
-      return { ...t, fase: { soort: 'duel', tegen: '', gokken: {}, kaart: null, startMs: 0 } };
+      return { ...t, fase: { soort: 'duel', tegen: '', gokken: {}, hints: [], kaart: null, startMs: 0 } };
     case 'mikester':
       return { ...t, fase: { soort: 'mikester' } };
     case 'event':
@@ -306,8 +401,8 @@ function land(t: Toestand): Toestand {
       if (vak.plek === 'bar') return geland(metSpeler(t, munten(BAR)), { soort: 'munten', bedrag: BAR, plek: 'bar' });
       if (vak.plek === 'karaoke') return { ...t, fase: { soort: 'karaoke', hints: [], kaart: null, startMs: 0 } };
       return geland(t, { soort: 'niets', plek: vak.plek });
-    default:
-      return geland(t, { soort: 'later', vakSoort: vak.soort });
+    case 'winkel':
+      return geland(t, t.winkel ? { soort: 'winkel' } : { soort: 'later', vakSoort: 'winkel' });
   }
 }
 
@@ -383,8 +478,43 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
   const ik = t.spelers[t.aanBeurt];
   switch (a.type) {
     case 'gooi': {
-      if (f.soort !== 'gooien' || !Number.isInteger(a.worp) || a.worp < 1 || a.worp > 6) return t;
-      return loop({ ...t, worp: a.worp, beurt: [] }, a.worp);
+      if (f.soort !== 'gooien') return t;
+      const stenen = a.stenen ?? [a.worp];
+      if (stenen.length !== (t.dubbel ? 2 : 1)) return t;
+      if (!stenen.every((x) => Number.isInteger(x) && x >= 1 && x <= 6)) return t;
+      if (stenen.reduce((som, x) => som + x, 0) !== a.worp) return t;
+      return loop({ ...t, worp: a.worp, stenen, dubbel: false, beurt: [] }, a.worp);
+    }
+    case 'gebruik': {
+      if (f.soort !== 'gooien' || !ik.spullen.includes(a.spul) || waaromNiet(t, a.spul) !== null) return t;
+      const n = metSpeler(t, (s) => zonderSpul(s, a.spul));
+      switch (a.spul) {
+        case 'dubbel':
+          return { ...n, dubbel: true };
+        case 'tourbus':
+          return metSpeler(n, (s) => ({ ...s, vak: vakVoorPlaat(t) }));
+        case 'valstrik':
+          if (a.vak === undefined || !valstrikKandidaten(t).includes(a.vak)) return t;
+          return { ...n, valstrikken: [...n.valstrikken, { vak: a.vak, van: ik.id }] };
+        case 'roof': {
+          const van = t.spelers.find((s) => s.id === a.van);
+          if (!van || van.id === ik.id || van.platen < 1) return t;
+          const m = metSpeler(n, (s) => ({ ...s, platen: s.platen + 1 }));
+          return metSpeler(m, (s) => ({ ...s, platen: s.platen - 1 }), van.id);
+        }
+        default:
+          return t;
+      }
+    }
+    case 'winkelKoop': {
+      const spul = zoekSpul(a.spul);
+      if (f.soort !== 'winkel' || !spul || ik.munten < spul.prijs || ik.spullen.length >= MAX_SPULLEN) return t;
+      const n = metSpeler(t, (s) => ({ ...s, munten: s.munten - spul.prijs, spullen: [...s.spullen, spul.id] }));
+      return { ...n, beurt: [...n.beurt, { soort: 'gekocht', spul: spul.id }] };
+    }
+    case 'winkelUit': {
+      if (f.soort !== 'winkel') return t;
+      return loop(t, f.rest);
     }
     case 'route': {
       if (f.soort !== 'route' || !f.opties.includes(a.naar)) return t;
@@ -419,10 +549,9 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
       if (f.soort !== 'muziek' && f.soort !== 'karaoke' && f.soort !== 'duel') return t;
       if (f.soort === 'duel' && (!f.tegen || Object.keys(f.gokken).length)) return t;
       if (t.gespeeld.includes(a.kaart.sleutel)) return t;
-      const hints = f.soort === 'duel' ? {} : { hints: [] };
       return {
         ...t,
-        fase: { ...f, ...hints, kaart: a.kaart, startMs: a.startMs } as Fase,
+        fase: { ...f, hints: [], kaart: a.kaart, startMs: a.startMs },
         gespeeld: [...t.gespeeld, a.kaart.sleutel],
         jukebox: null,
       };
@@ -434,9 +563,22 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
       return t;
     }
     case 'joker': {
-      if ((f.soort !== 'muziek' && f.soort !== 'karaoke') || !f.kaart || ik.jokers < 1 || f.hints.includes(a.hint)) return t;
-      const n = metSpeler(t, (s) => ({ ...s, jokers: s.jokers - 1 }));
-      return { ...n, fase: { ...f, hints: [...f.hints, a.hint] } };
+      if (f.soort === 'muziek' || f.soort === 'karaoke') {
+        if (!f.kaart || aantalJokers(ik) < 1 || f.hints.includes(a.hint)) return t;
+        return { ...metSpeler(t, zonderJoker), fase: { ...f, hints: [...f.hints, a.hint] } };
+      }
+      if (f.soort !== 'duel' && f.soort !== 'minigame') return t;
+      // Duel en minigame: iedereen die nog moet antwoorden, mag zijn eigen joker inzetten.
+      const wie = t.spelers.find((s) => s.id === a.speler);
+      const nr = a.nr ?? 0;
+      if (!wie || aantalJokers(wie) < 1) return t;
+      if (f.hints.some((h) => h.speler === wie.id && h.hint === a.hint && h.nr === nr)) return t;
+      const kan =
+        f.soort === 'duel'
+          ? f.kaart !== null && nr === 0 && duellisten(t).includes(wie.id) && !(wie.id in f.gokken)
+          : f.antwoorden === null && f.kaarten[nr] !== undefined;
+      if (!kan) return t;
+      return { ...metSpeler(t, zonderJoker, wie.id), fase: { ...f, hints: [...f.hints, { speler: wie.id, hint: a.hint, nr }] } };
     }
     case 'leg': {
       if (f.soort !== 'muziek' || !f.kaart || !Number.isInteger(a.plek)) return t;
@@ -506,7 +648,7 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
       if (f.soort === 'minigame') return f.munten === null ? t : volgendeRonde(t);
       if (f.soort !== 'geland') return t;
       // Uitgedaagd bij het Biljart: eerst het duel.
-      if (t.duelTegen) return { ...t, duelTegen: null, fase: { soort: 'duel', tegen: t.duelTegen, gokken: {}, kaart: null, startMs: 0 } };
+      if (t.duelTegen) return { ...t, duelTegen: null, fase: { soort: 'duel', tegen: t.duelTegen, gokken: {}, hints: [], kaart: null, startMs: 0 } };
       const volgende = (t.aanBeurt + 1) % t.spelers.length;
       if (volgende !== 0) return { ...t, aanBeurt: volgende, fase: { soort: 'gooien' }, worp: null, beurt: [] };
       // Iedereen is geweest: eerst de minigame van deze ronde.
@@ -515,7 +657,7 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
           ...t,
           worp: null,
           beurt: [],
-          fase: { soort: 'minigame', id: null, kaarten: [], startMs: [], antwoorden: null, munten: null },
+          fase: { soort: 'minigame', id: null, kaarten: [], startMs: [], hints: [], antwoorden: null, munten: null },
         };
       }
       return volgendeRonde(t);
@@ -530,7 +672,7 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
       const sleutels = a.kaarten.map((k) => k.sleutel);
       if (a.kaarten.length !== nodig || a.startMs.length !== nodig || new Set(sleutels).size !== nodig) return t;
       if (sleutels.some((k) => t.gespeeld.includes(k))) return t;
-      return { ...t, fase: { ...f, kaarten: a.kaarten, startMs: a.startMs }, gespeeld: [...t.gespeeld, ...sleutels] };
+      return { ...t, fase: { ...f, kaarten: a.kaarten, startMs: a.startMs, hints: [] }, gespeeld: [...t.gespeeld, ...sleutels] };
     }
     case 'mgOnthul': {
       if (f.soort !== 'minigame' || !f.id || !f.kaarten.length || f.antwoorden !== null) return t;
@@ -572,6 +714,12 @@ export function laatsteActieTekst(a: Actie | undefined): string | null {
   switch (a?.type) {
     case 'gooi':
       return 'gooien';
+    case 'gebruik':
+      return `${zoekSpul(a.spul)?.naam ?? 'spul'} gebruiken`;
+    case 'winkelKoop':
+      return `${zoekSpul(a.spul)?.naam ?? 'spul'} kopen`;
+    case 'winkelUit':
+      return 'Platenzaak uit';
     case 'route':
       return 'route kiezen';
     case 'koop':

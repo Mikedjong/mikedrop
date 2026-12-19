@@ -23,7 +23,9 @@ export type Geluid =
   | 'buzzer'
   | 'dobbel'
   | 'stap'
-  | 'kassa';
+  | 'kassa'
+  | 'toeter'
+  | 'klap';
 
 type AudioSessie = { type: string };
 
@@ -278,6 +280,22 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
     toon(c, uit, t, { start: 0.1, freq: NOOT(96), duur: 0.5, vorm: 'square', luid: 0.18, filter: 6000 });
     toon(c, uit, t, { start: 0.16, freq: NOOT(100), duur: 0.6, vorm: 'square', luid: 0.18, filter: 6000 });
     toon(c, uit, t, { start: 0.16, freq: NOOT(108), duur: 0.4, vorm: 'sine', luid: 0.1 });
+  },
+
+  // Tournee: de tourbus toetert twee keer en rijdt weg.
+  toeter: (c, uit, t) => {
+    for (const start of [0, 0.2]) {
+      toon(c, uit, t, { start, freq: NOOT(65), duur: 0.15, vorm: 'sawtooth', luid: 0.2, filter: 1800 });
+      toon(c, uit, t, { start, freq: NOOT(69), duur: 0.15, vorm: 'sawtooth', luid: 0.2, filter: 1800 });
+    }
+    ruisStoot(c, uit, t, { start: 0.4, duur: 0.7, van: 300, naar: 1400, luid: 0.22, q: 0.8 });
+  },
+
+  // Tournee: een valstrik klapt dicht.
+  klap: (c, uit, t) => {
+    toon(c, uit, t, { freq: 1800, naar: 600, duur: 0.06, vorm: 'square', luid: 0.22, filter: 4000 });
+    ruisStoot(c, uit, t, { start: 0.04, duur: 0.1, van: 3500, naar: 900, luid: 0.4, q: 0.7 });
+    toon(c, uit, t, { start: 0.04, freq: 240, naar: 90, duur: 0.16, vorm: 'triangle', luid: 0.45 });
   },
 
   buzzer: (c, uit, t) => {

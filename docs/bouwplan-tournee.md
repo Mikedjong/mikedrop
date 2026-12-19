@@ -4,7 +4,7 @@ Tournee is een nieuwe spelmodus naast het gewone spel. Je reist met je pion over
 
 - Ontwerp: [Mike Drop – Tournee (feestbordspel)](https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU), met de spelregels, de minigame, de telefoon, het grote scherm en de borden De Kroeg, Festivalterrein en Wereldtournee.
 - "Tournee" is een werktitel. Alles is eigen ontwerp: geen namen, figuren, vakken of uiterlijk uit Mario Party of andere bestaande spellen.
-- Stand: december 2026. **T1 tot en met T4 zijn gebouwd.** De rest nog niet.
+- Stand: december 2026. **T1 tot en met T5 zijn gebouwd.** De rest nog niet.
 
 ## Uitgangspunten
 
@@ -91,10 +91,11 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** na elke ronde een minigame volgt en de munten kloppen.
 
-### T5 · De Platenzaak en spullen
+### T5 · De Platenzaak en spullen (gebouwd)
 - De Platenzaak: stoppen als je erlangs loopt, en spullen kopen. Je draagt maximaal 3 spullen.
 - De spullen: dubbele dobbelsteen, hint-joker, valstrik, tourbus en platenroof.
 - Spullen gebruiken aan het begin van je beurt.
+- Gebouwd: winkel als je op of langs een Platenzaak komt (hint-joker 5, valstrik 6, dubbele dobbelsteen 8, tourbus 12, platenroof 30 munten), een rugzak onder de knop Gooien, de valstrik leggen door een vak op de tourkaart aan te tikken (of te bladeren), en hint-jokers ook bij duels en minigames (telefoon doorgeven, hint daarna verbergen). Een valstrik blijft de hele tour liggen; de tourbus geeft geen tourgeld.
 
 **Klaar als:** alle spullen werken en "Ongedaan maken" ze netjes terugdraait.
 

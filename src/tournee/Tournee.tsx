@@ -22,6 +22,7 @@ import { BORDEN } from './borden';
 import Minigame from './Minigame';
 import { MINIGAMES, zoekMinigame, type MinigameId } from './minigames';
 import {
+  aantalJokers,
   afstand,
   DUEL,
   duellisten,
@@ -33,12 +34,15 @@ import {
   pasToe,
   plaatKandidaten,
   speelAf,
+  valstrikKandidaten,
   type Actie,
   type KaartInfo,
   type Toestand,
   type Uitkomst,
 } from './motor';
 import { Afspelen, decenniumNaam, Jokers, Onthulling, PlaatFeest, SpelerKnoppen, Spelersbalk } from './Panelen';
+import { Platenzaak, Rugzak, RugzakIcoontjes, ValstrikKiezen } from './Platenzaak';
+import { MAX_SPULLEN, zoekSpul, type SpulId } from './spullen';
 import { VERRASSINGEN, zoekVerrassing } from './verrassingen';
 
 /** Tijd per stap van de pion (ms). */
@@ -91,6 +95,8 @@ function uitkomstTekst(t: Toestand, u: Uitkomst): string {
       return 'Je staat op Start.';
     case 'niets':
       return u.plek === 'jukebox' ? 'Je staat bij de Jukebox.' : u.plek === 'biljart' ? 'Je staat bij het Biljart.' : '';
+    case 'winkel':
+      return 'Je staat bij de Platenzaak.';
     case 'geenMuziek':
       return 'Er zijn geen nummers meer over. Dit vak doet nu niets.';
     case 'muziek':
@@ -125,7 +131,7 @@ function uitkomstTekst(t: Toestand, u: Uitkomst): string {
     }
     case 'later': {
       const n = VAK_INFO[u.vakSoort].naam;
-      return `${n.charAt(0).toUpperCase()}${n.slice(1)}: dit vak doet nog niets. Dat komt in een volgende stap.`;
+      return `${n.charAt(0).toUpperCase()}${n.slice(1)}: in deze tour is hij nog dicht. Start een nieuwe tour om spullen te kopen.`;
     }
   }
 }
@@ -138,6 +144,17 @@ function onderwegTekst(t: Toestand): string[] {
       if (g.soort === 'tourgeld') return [`Langs Start: ${munten(g.bedrag)} tourgeld.`];
       if (g.soort === 'plaat') return ['Gouden plaat gekocht! Hij verhuist naar een ander vak.'];
       if (g.soort === 'teWeinig') return [`Langs de gouden plaat, maar te weinig munten (${g.prijs} nodig).`];
+      if (g.soort === 'gekocht') return [`${zoekSpul(g.spul)?.naam} gekocht.`];
+      if (g.soort === 'winkelVoorbij')
+        return [
+          g.reden === 'vol'
+            ? `Langs de Platenzaak, maar je rugzak zit vol (${MAX_SPULLEN} spullen).`
+            : 'Langs de Platenzaak, maar je hebt te weinig munten.',
+        ];
+      if (g.soort === 'valstrik')
+        return [
+          g.bedrag ? `Klap! Valstrik van ${naam(g.van)}: ${munten(g.bedrag)} betaald.` : `Klap! Valstrik van ${naam(g.van)}, maar je had geen munten.`,
+        ];
       if (g.soort === 'jukebox') return [g.decennium ? `Jukebox: het volgende nummer is uit de ${decenniumNaam(g.decennium)}.` : ''];
       if (g.soort === 'uitdaging') return [g.tegen ? `${naam(g.tegen)} is uitgedaagd voor een duel.` : ''];
       return [];
@@ -161,7 +178,10 @@ export default function Tournee() {
   /** Tijdens het lopen: de stand van vóór de actie (munten tellen pas bij aankomst). */
   const [vorige, setVorige] = useState<Toestand | null>(null);
   const [loper, setLoper] = useState<{ id: string; vak: number } | null>(null);
-  const [rolt, setRolt] = useState<number | null>(null);
+  const [rolt, setRolt] = useState<number[] | null>(null);
+  /** Een spul dat nog een keuze vraagt: een vak voor de valstrik, of van wie je een plaat steelt. */
+  const [kiest, setKiest] = useState<{ soort: 'valstrik'; vak: number } | { soort: 'roof' } | null>(null);
+  const bordRef = useRef<HTMLDivElement>(null);
   const [speelt, setSpeelt] = useState(false);
   const [bezigMuziek, setBezigMuziek] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -171,8 +191,8 @@ export default function Tournee() {
   const [gokFout, setGokFout] = useState<string | null>(null);
   const gokRef = useRef<HTMLInputElement>(null);
   const [instellingen] = useState(leesInstellingen);
-  /** Feest in beeld: iemand kocht de gouden plaat. */
-  const [feest, setFeest] = useState<{ sleutel: number; naam: string; kleur: Neon } | null>(null);
+  /** Feest in beeld: iemand kocht (of stal) een gouden plaat. */
+  const [feest, setFeest] = useState<{ sleutel: number; titel: string; naam: string; kleur: Neon } | null>(null);
   /** Minigame kiezen: de naam die nu op het rad staat. */
   const [draait, setDraait] = useState<string | null>(null);
   /** Tijdlijn-sprint: welk fragment er speelt (0 = A). */
@@ -227,6 +247,7 @@ export default function Tournee() {
     setRolt(null);
     setFeest(null);
     setDraait(null);
+    setKiest(null);
   }
 
   function later(ms: number, doe: () => void) {
@@ -254,20 +275,22 @@ export default function Tournee() {
     if (nieuw === oud) return null;
     zetActies([...oudLijst, a]);
     setPlek(null);
+    setKiest(null);
 
     const vanaf = a.type === 'gooi' ? 0 : oud.beurt.length;
     const stappen = nieuw.beurt.slice(vanaf).flatMap((g) => (g.soort === 'stap' ? [g.vak] : []));
     const id = nieuw.spelers[nieuw.aanBeurt].id;
     // De gouden plaat gekocht: meteen feest (de pion loopt daarna gewoon verder).
     if (a.type === 'koop' && nieuw.beurt.slice(vanaf).some((g) => g.soort === 'plaat')) {
-      const i = nieuw.aanBeurt;
       speel('kassa');
-      speel('fanfare', 0.35);
-      trillen([60, 40, 120]);
-      setFeest({ sleutel: Date.now(), naam: nieuw.spelers[i].naam, kleur: spelerNeon(i) });
-      later(3000, () => setFeest(null));
+      vierPlaat('Gouden plaat!', nieuw);
     }
+    const inVal = nieuw.beurt.slice(vanaf).some((g) => g.soort === 'valstrik');
     const klaar = () => {
+      if (inVal) {
+        speel('klap');
+        trillen([80, 40, 80]);
+      }
       setVorige(null);
       setLoper(null);
       naAankomst(nieuw);
@@ -285,6 +308,15 @@ export default function Tournee() {
     );
     later(stappen.length * STAPTIJD + 120, klaar);
     return nieuw;
+  }
+
+  /** Feestmoment voor wie er een gouden plaat bij krijgt. */
+  function vierPlaat(titel: string, nieuw: Toestand) {
+    const i = nieuw.aanBeurt;
+    speel('fanfare', 0.35);
+    trillen([60, 40, 120]);
+    setFeest({ sleutel: Date.now(), titel, naam: nieuw.spelers[i].naam, kleur: spelerNeon(i) });
+    later(3000, () => setFeest(null));
   }
 
   // ---------- Muziek (Spotify) ----------
@@ -504,17 +536,60 @@ export default function Tournee() {
     if (!t || bezig) return;
     setMelding(null);
     stopMuziek();
-    const worp = toeval(6) + 1;
+    const steen = () => toeval(6) + 1;
+    const stenen: [number, number] | null = t.dubbel ? [steen(), steen()] : null;
+    const actie: Actie = stenen ? { type: 'gooi', worp: stenen[0] + stenen[1], stenen } : { type: 'gooi', worp: steen() };
+    setKiest(null);
     if (!beweging()) {
-      doe({ type: 'gooi', worp });
+      doe(actie);
       return;
     }
     speel('dobbel');
-    for (let k = 0; k < 6; k++) later(k * 90, () => setRolt(toeval(6) + 1));
+    for (let k = 0; k < 6; k++) later(k * 90, () => setRolt(stenen ? [steen(), steen()] : [steen()]));
     later(600, () => {
       setRolt(null);
-      doe({ type: 'gooi', worp });
+      doe(actie);
     });
+  }
+
+  /** Een spul uit de rugzak. Valstrik en platenroof vragen eerst nog een keuze. */
+  function gebruikSpul(spul: SpulId) {
+    if (!t || bezig) return;
+    setMelding(null);
+    if (spul === 'roof') return setKiest({ soort: 'roof' });
+    if (spul === 'valstrik') {
+      // Begin bij het eerste vrije vak vóór de speler: daar komen de anderen achter hem langs.
+      const hier = t.spelers[t.aanBeurt].vak;
+      const vrij = valstrikKandidaten(t);
+      const vak = [...vrij].sort((x, y) => (afstand(t.bordId, hier, x) || Infinity) - (afstand(t.bordId, hier, y) || Infinity))[0];
+      setKiest({ soort: 'valstrik', vak });
+      // De tourkaart hoort bij deze keuze: zorg dat hij in beeld is.
+      requestAnimationFrame(() => bordRef.current?.scrollIntoView({ block: 'nearest', behavior: beweging() ? 'smooth' : 'auto' }));
+      return;
+    }
+    if (!doe({ type: 'gebruik', spul })) return;
+    if (spul === 'tourbus') {
+      speel('toeter');
+      setMelding(`${t.spelers[t.aanBeurt].naam} rijdt met de tourbus tot vlak voor de gouden plaat.`);
+    } else speel('joker');
+  }
+
+  function legValstrik(vak: number) {
+    if (!t || !doe({ type: 'gebruik', spul: 'valstrik', vak })) return;
+    speel('klap');
+    setMelding('De valstrik ligt klaar.');
+  }
+
+  function steelPlaat(van: string) {
+    const n = doe({ type: 'gebruik', spul: 'roof', van });
+    if (!n) return;
+    speel('stelen');
+    vierPlaat('Platenroof!', n);
+    setMelding(`${n.spelers[n.aanBeurt].naam} steelt een gouden plaat van ${n.spelers.find((s) => s.id === van)?.naam}.`);
+  }
+
+  function koopSpul(spul: SpulId) {
+    if (doe({ type: 'winkelKoop', spul })) speel('kassa');
   }
 
   function koop(ja: boolean) {
@@ -636,6 +711,7 @@ export default function Tournee() {
   else if (f.soort === 'gooien') tekst = `${aan.naam} is aan de beurt.`;
   else if (f.soort === 'route') tekst = `Welke kant op? Nog ${f.rest} ${f.rest === 1 ? 'stap' : 'stappen'}.`;
   else if (f.soort === 'plaat') tekst = `De gouden plaat! Koop je hem voor ${bord.plaatPrijs} munten?`;
+  else if (f.soort === 'winkel') tekst = 'De Platenzaak! Wil je iets kopen?';
   else if (f.soort === 'jukebox') tekst = 'Jukebox! Kies het decennium van het volgende nummer.';
   else if (f.soort === 'biljart')
     tekst = `Biljart! Daag iemand uit voor een duel na je beurt: wie het dichtst bij het jaartal zit, krijgt ${munten(DUEL)} van de ander.`;
@@ -715,7 +791,7 @@ export default function Tournee() {
 
       <MuntEffect spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten }))} />
 
-      {feest && <PlaatFeest key={feest.sleutel} naam={feest.naam} kleur={feest.kleur} bijWeg={() => setFeest(null)} />}
+      {feest && <PlaatFeest key={feest.sleutel} titel={feest.titel} naam={feest.naam} kleur={feest.kleur} bijWeg={() => setFeest(null)} />}
 
       {muziekFase && lijst?.length === 0 && (
         <div className="melding info knoppen">
@@ -769,6 +845,10 @@ export default function Tournee() {
           afspelen={<Afspelen speelt={speelt} bezig={bezigMuziek} bijPauze={pauzeHervat} bijPlusTien={plusTien} bijOpnieuw={opnieuw} />}
           voet={meldingen}
           volgendeTekst={naMinigameTekst}
+          instellingen={instellingen}
+          bijJoker={(speler, hint, nr) => {
+            if (doe({ type: 'joker', hint, speler, nr })) speel('joker');
+          }}
           bijDraaien={draaiMinigame}
           bijStart={() => void trekMinigame()}
           bijFragment={(i) => void speelFragment(i)}
@@ -786,7 +866,9 @@ export default function Tournee() {
 
           {(rolt !== null || (vorige && t.worp)) && (
             <div className="worp">
-              <Dobbelsteen ogen={rolt ?? t.worp ?? 1} rolt={rolt !== null} />
+              {(rolt ?? t.stenen).map((ogen, i) => (
+                <Dobbelsteen key={i} ogen={ogen} rolt={rolt !== null} />
+              ))}
             </div>
           )}
 
@@ -796,15 +878,48 @@ export default function Tournee() {
             </p>
           )}
 
-          {!bezig && f.soort === 'gooien' && (
+          {!bezig && f.soort === 'gooien' && kiest?.soort === 'valstrik' && (
+            <ValstrikKiezen
+              t={getoond}
+              kandidaten={valstrikKandidaten(getoond)}
+              vak={kiest.vak}
+              bijVak={(vak) => setKiest({ soort: 'valstrik', vak })}
+              bijLeg={() => legValstrik(kiest.vak)}
+              bijTerug={() => setKiest(null)}
+            />
+          )}
+
+          {!bezig && f.soort === 'gooien' && kiest?.soort === 'roof' && (
+            <>
+              <p className="label">Van wie steel je een gouden plaat?</p>
+              <SpelerKnoppen
+                spelers={getoond.spelers}
+                behalve={aan.id}
+                extra={(s) => `${s.platen} ${s.platen === 1 ? 'plaat' : 'platen'}`}
+                uit={(s) => s.platen === 0}
+                bijKiezen={steelPlaat}
+              />
+              <button type="button" className="knop secundair" onClick={() => setKiest(null)}>
+                Toch niet
+              </button>
+            </>
+          )}
+
+          {!bezig && f.soort === 'gooien' && !kiest && (
             <>
               <p className="klein-tekst">
                 De gouden plaat ligt {tot} {tot === 1 ? 'vak' : 'vakken'} verder · je hebt {aan.munten} van de {bord.plaatPrijs} munten.
               </p>
               <button type="button" className="knop groot" onClick={gooi}>
-                Gooien
+                {getoond.dubbel ? 'Dubbel gooien' : 'Gooien'}
               </button>
+              {/* Na elke actie opnieuw dicht (key), zodat "Gooien" weer de hoofdzaak is. */}
+              <Rugzak key={acties?.length} t={getoond} bijGebruik={gebruikSpul} />
             </>
+          )}
+
+          {!bezig && f.soort === 'winkel' && (
+            <Platenzaak speler={aan} rest={f.rest} bijKopen={koopSpul} bijKlaar={() => doe({ type: 'winkelUit' })} />
           )}
 
           {!bezig && f.soort === 'route' && (
@@ -881,7 +996,7 @@ export default function Tournee() {
           {!bezig && (f.soort === 'muziek' || f.soort === 'karaoke') && f.kaart && (
             <Jokers
               kaart={f.kaart}
-              jokers={aan.jokers}
+              jokers={aantalJokers(aan)}
               hints={f.hints}
               instellingen={instellingen}
               bijKiezen={(hint) => {
@@ -965,6 +1080,19 @@ export default function Tournee() {
                 </button>
               </div>
             </>
+          )}
+
+          {!bezig && f.soort === 'duel' && f.kaart && nogGokken.length > 0 && (
+            <Jokers
+              key={nogGokken[0]}
+              kaart={f.kaart}
+              jokers={aantalJokers(getoond.spelers.find((s) => s.id === nogGokken[0])!)}
+              hints={f.hints.filter((h) => h.speler === nogGokken[0]).map((h) => h.hint)}
+              instellingen={instellingen}
+              bijKiezen={(hint) => {
+                if (doe({ type: 'joker', hint, speler: nogGokken[0] })) speel('joker');
+              }}
+            />
           )}
 
           {!bezig && f.soort === 'duel' && f.kaart && nogGokken.length > 0 && (
@@ -1058,7 +1186,17 @@ export default function Tournee() {
         {tekst}
       </p>
 
-      <Bord t={getoond} posities={posities} />
+      <div ref={bordRef} className="bordplek">
+        <Bord
+          t={getoond}
+          posities={posities}
+          kies={
+            !bezig && kiest?.soort === 'valstrik'
+              ? { kandidaten: valstrikKandidaten(getoond), vak: kiest.vak, bijKiezen: (vak) => setKiest({ soort: 'valstrik', vak }) }
+              : null
+          }
+        />
+      </div>
 
       <table className="stand" aria-labelledby="tour-stand">
         <caption id="tour-stand" className="visueel-verborgen">
@@ -1080,7 +1218,10 @@ export default function Tournee() {
               className={!einde && i === getoond.aanBeurt ? 'aan-beurt' : undefined}
               style={{ '--rijkleur': kleurVar(spelerNeon(i)) } as CSSProperties}
             >
-              <th scope="row">{s.naam}</th>
+              <th scope="row">
+                {s.naam}
+                <RugzakIcoontjes spullen={s.spullen} />
+              </th>
               <td className="getal-platen">
                 <Tel n={s.platen} />
               </td>
@@ -1091,7 +1232,7 @@ export default function Tournee() {
                 <Tel n={s.tijdlijn.length} />
               </td>
               <td>
-                <Tel n={s.jokers} />
+                <Tel n={aantalJokers(s)} />
               </td>
             </tr>
           ))}

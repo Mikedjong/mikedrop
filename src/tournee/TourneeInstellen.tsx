@@ -152,6 +152,7 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       namen: ingevuld,
       rondes,
       minigames,
+      winkel: true,
       setIds: [...gekozen],
       startKaarten: startKaarten.map(naarKaartInfo),
     };

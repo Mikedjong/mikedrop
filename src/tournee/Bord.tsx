@@ -67,7 +67,14 @@ function beschrijving(t: Toestand, posities: Record<string, number>): string {
   });
   const aan = t.spelers[t.aanBeurt];
   const tot = afstand(t.bordId, posities[aan.id] ?? aan.vak, t.plaatVak);
-  return `Tourkaart ${bord.naam}. ${waar.join(', ')}. De gouden plaat ligt ${tot} vakken voor ${aan.naam}.`;
+  const vallen = t.valstrikken.map((v) => {
+    const eigenaar = t.spelers.find((s) => s.id === v.van)?.naam;
+    const af = afstand(t.bordId, posities[aan.id] ?? aan.vak, v.vak);
+    return `valstrik van ${eigenaar} ${af} vakken voor ${aan.naam}`;
+  });
+  return `Tourkaart ${bord.naam}. ${waar.join(', ')}. De gouden plaat ligt ${tot} vakken voor ${aan.naam}.${
+    vallen.length ? ` Ook op het bord: ${vallen.join(', ')}.` : ''
+  }`;
 }
 
 /** Waar elke pion staat; pionnen op hetzelfde vak naast elkaar, wie aan de beurt is vooraan. */
@@ -89,7 +96,10 @@ function pionPlekken(t: Toestand, posities: Record<string, number>, aanId: strin
   return pionnen;
 }
 
-export default function Bord({ t, posities }: { t: Toestand; posities: Record<string, number> }) {
+/** Een vak aanwijzen op het bord (valstrik leggen); de camera volgt het gekozen vak. */
+export type VakKiezen = { kandidaten: number[]; vak: number; bijKiezen: (vak: number) => void };
+
+export default function Bord({ t, posities, kies }: { t: Toestand; posities: Record<string, number>; kies?: VakKiezen | null }) {
   const bord = BORDEN[t.bordId];
   const einde = t.fase.soort === 'einde';
   const aanId = einde ? null : t.spelers[t.aanBeurt].id;
@@ -115,14 +125,14 @@ export default function Bord({ t, posities }: { t: Toestand; posities: Record<st
 
   // De camera volgt wie aan de beurt is (ook tijdens het lopen), zonder buiten het bord te kijken.
   const aan = t.spelers[t.aanBeurt];
-  const midden = cameraMidden(bord.viewBox, zoom, bord.vakken[posities[aan.id] ?? aan.vak]);
+  const midden = cameraMidden(bord.viewBox, zoom, bord.vakken[kies?.vak ?? posities[aan.id] ?? aan.vak]);
   const camera = {
     translate: `${x0 + w / 2 - zoom * midden.x}px ${y0 + h / 2 - zoom * midden.y}px`,
     scale: `${zoom}`,
   } as CSSProperties;
 
   return (
-    <div className="tourkaart-vlak" ref={vlak}>
+    <div className={kies ? 'tourkaart-vlak kiest' : 'tourkaart-vlak'} ref={vlak}>
       <svg className="tourkaart" viewBox={bord.viewBox.join(' ')} role="img" aria-label={beschrijving(t, posities)}>
         <g className="camera" style={camera}>
           {bord.lijnen.map((l, i) => (
@@ -143,12 +153,16 @@ export default function Bord({ t, posities }: { t: Toestand; posities: Record<st
 
           {bord.vakken.map((v, i) => {
             const info = vakInfo(bord, v);
+            const mag = kies?.kandidaten.includes(i);
             return (
               <g
                 key={i}
-                className={`vak vak-${v.soort}${i === t.plaatVak ? ' met-plaat' : ''}`}
+                className={`vak vak-${v.soort}${i === t.plaatVak ? ' met-plaat' : ''}${mag ? ' mag' : ''}`}
                 style={{ '--k': info.kleur } as CSSProperties}
+                onClick={mag ? () => kies!.bijKiezen(i) : undefined}
               >
+                {/* Ruim tikvlak om het vak heen. */}
+                {mag && <circle cx={v.x} cy={v.y} r={30} className="tikvlak" />}
                 <circle cx={v.x} cy={v.y} r={20} />
                 <text x={v.x} y={v.y} className={info.label.length > 2 ? 'vak-label lang' : 'vak-label'}>
                   {info.label}
@@ -156,6 +170,25 @@ export default function Bord({ t, posities }: { t: Toestand; posities: Record<st
               </g>
             );
           })}
+
+          {/* Valstrikken: een klem in de kleur van de eigenaar, linksonder op het vak. */}
+          {t.valstrikken.map((val) => {
+            const v = bord.vakken[val.vak];
+            const i = t.spelers.findIndex((s) => s.id === val.van);
+            return (
+              <g
+                key={val.vak}
+                className="valstrik"
+                style={{ '--k': kleurVar(spelerNeon(Math.max(0, i))), translate: `${v.x - 10}px ${v.y + 14}px` } as CSSProperties}
+              >
+                <g className="valstrik-lijf">
+                  <path d="M0 -14 L14 11 H-14 Z" />
+                  <text y={4}>!</text>
+                </g>
+              </g>
+            );
+          })}
+          {kies && <circle className="gekozen-vak" r={28} style={{ translate: `${bord.vakken[kies.vak].x}px ${bord.vakken[kies.vak].y}px` }} />}
 
           {/* De gouden plaat: een plaatje met gloed bovenop zijn vak. Verhuist hij, dan zweeft hij erheen. */}
           <g className="gouden-plaat" style={{ translate: `${plaat.x + 17}px ${plaat.y + 17}px` }}>

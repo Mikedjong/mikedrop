@@ -257,7 +257,8 @@ Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen. ✅ = geb
    - ✅ T2 muziek op het bord: instellen in 4 stappen (`TourneeInstellen.tsx`), muziekvak, duel, Mikester!-vak, verrassingen (`verrassingen.ts`), Bar, Karaoke, Jukebox, Biljart, jokers (`Panelen.tsx`).
    - ✅ T3 animaties en geluid: camera en minikaart (`Bord.tsx`, getest), korte stand met vliegende munten, plaatfeest, winnaar met opbouw; geluiden `dobbel`, `stap`, `kassa`.
    - ✅ T4 minigames na elke ronde (Wie zit het dichtst bij?, Snelste vinger, Tijdlijn-sprint), gekozen met een rad, aan/uit bij het instellen: `minigames.ts` (getest), `Minigame.tsx`.
-   - T5 Platenzaak en spullen (de Platenzaak doet nu nog niets), T6 Festivalterrein, Wereldtournee en finale, T7 Tournee online.
+   - ✅ T5 Platenzaak en spullen: stoppen als je erlangs loopt, rugzak met hooguit 3 spullen, gebruiken vóór het gooien (hint-jokers zodra er een nummer speelt, ook bij duel en minigame). Een valstrik blijft de hele tour liggen. `spullen.ts` (prijzen), `Platenzaak.tsx`, regels in `motor.ts` (getest in `spullen.test.ts`).
+   - T6 Festivalterrein, Wereldtournee en finale, T7 Tournee online.
 
 **Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed.
 

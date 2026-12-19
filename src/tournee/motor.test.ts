@@ -100,7 +100,7 @@ describe('Tournee: lopen en eenvoudige vakken', () => {
     expect(t.spelers[0].munten).toBe(5 + 3);
   });
 
-  it('de Platenzaak doet nog niets', () => {
+  it('een tour van vóór T5: de Platenzaak doet niets', () => {
     expect(gooiVanaf(speel(), 10).fase).toMatchObject({ soort: 'geland', uitkomst: { soort: 'later', vakSoort: 'winkel' } });
   });
 
@@ -376,7 +376,7 @@ describe('Tournee: rondes en winnaar', () => {
   });
 
   it('meeste platen wint; gelijk = meeste munten; nog gelijk = gedeeld', () => {
-    const s = (id: string, platen: number, munten: number) => ({ id, naam: id, vak: 0, jokers: 0, platen, munten, tijdlijn: [] });
+    const s = (id: string, platen: number, munten: number) => ({ id, naam: id, vak: 0, jokers: 0, platen, munten, spullen: [], tijdlijn: [] });
     expect(bepaalWinnaars([s('a', 2, 1), s('b', 1, 40)])).toEqual(['a']);
     expect(bepaalWinnaars([s('a', 1, 10), s('b', 1, 12)])).toEqual(['b']);
     expect(bepaalWinnaars([s('a', 1, 10), s('b', 1, 10), s('c', 0, 99)])).toEqual(['a', 'b']);
