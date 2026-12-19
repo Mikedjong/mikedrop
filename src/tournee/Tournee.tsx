@@ -19,6 +19,8 @@ import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpAppa
 import { useApparaat } from '../spotify/useApparaat';
 import Bord, { spelerNeon, VAK_INFO } from './Bord';
 import { BORDEN } from './borden';
+import Minigame from './Minigame';
+import { MINIGAMES, zoekMinigame, type MinigameId } from './minigames';
 import {
   afstand,
   DUEL,
@@ -171,8 +173,14 @@ export default function Tournee() {
   const [instellingen] = useState(leesInstellingen);
   /** Feest in beeld: iemand kocht de gouden plaat. */
   const [feest, setFeest] = useState<{ sleutel: number; naam: string; kleur: Neon } | null>(null);
+  /** Minigame kiezen: de naam die nu op het rad staat. */
+  const [draait, setDraait] = useState<string | null>(null);
+  /** Tijdlijn-sprint: welk fragment er speelt (0 = A). */
+  const [fragment, setFragment] = useState(0);
+  const fragmentRef = useRef(0);
+  fragmentRef.current = fragment;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const bezig = vorige !== null || rolt !== null;
+  const bezig = vorige !== null || rolt !== null || draait !== null;
   const getoond = vorige ?? t;
 
   const setKey = t?.setIds.join(',') ?? '';
@@ -218,6 +226,7 @@ export default function Tournee() {
     setLoper(null);
     setRolt(null);
     setFeest(null);
+    setDraait(null);
   }
 
   function later(ms: number, doe: () => void) {
@@ -347,12 +356,115 @@ export default function Tournee() {
 
   const huidigeSpelKaart = () => {
     const nu = actiesRef.current && speelAf(actiesRef.current);
-    const k = nu && kaartVan(nu);
+    const mg = nu?.fase.soort === 'minigame' ? nu.fase : null;
+    const k = mg ? mg.kaarten[fragmentRef.current] : nu && kaartVan(nu);
+    const start = mg ? mg.startMs[fragmentRef.current] : nu && 'startMs' in nu.fase ? nu.fase.startMs : 0;
     return {
       kaart: stapelRef.current.find((s) => kaartSleutel(s) === k?.sleutel) ?? null,
-      startMs: nu && 'startMs' in nu.fase ? nu.fase.startMs : 0,
+      startMs: typeof start === 'number' ? start : 0,
     };
   };
+
+  // ---------- Minigame ----------
+
+  /** Minigames die nu kunnen: genoeg nummers, en niet dezelfde als de vorige keer. */
+  function mogelijkeMinigames(nu: Toestand, over: number): MinigameId[] {
+    const kan = MINIGAMES.filter((m) => m.nummers <= over).map((m) => m.id);
+    const anders = kan.filter((id) => id !== nu.vorigeMinigame);
+    return anders.length ? anders : kan;
+  }
+
+  /** Het rad draait langs de namen en stopt op de minigame die al geloot is. */
+  function draaiMinigame() {
+    const nu = actiesRef.current && speelAf(actiesRef.current);
+    if (!nu || bezig) return;
+    const over = stapelRef.current.filter((k) => !nu.gespeeld.includes(kaartSleutel(k))).length;
+    const kan = mogelijkeMinigames(nu, over);
+    if (!kan.length) return;
+    const keus = kan[toeval(kan.length)];
+    if (!beweging()) {
+      if (doe({ type: 'minigame', id: keus })) speel('doel');
+      return;
+    }
+    const namen = MINIGAMES.map((m) => m.naam);
+    const eind = namen.indexOf(zoekMinigame(keus)!.naam);
+    const rondjes = namen.length * 2 + eind;
+    for (let k = 0; k <= rondjes; k++) {
+      // Steeds iets trager, zoals een rad dat uitdraait.
+      later(60 * k + 4 * k * k, () => {
+        setDraait(namen[k % namen.length]);
+        speel('tik');
+      });
+    }
+    later(60 * rondjes + 4 * rondjes * rondjes + 650, () => {
+      setDraait(null);
+      if (doe({ type: 'minigame', id: keus })) speel('doel');
+    });
+  }
+
+  /** Trekt de nummers voor de minigame en speelt het eerste af. */
+  async function trekMinigame(): Promise<void> {
+    await metMuziek(async () => {
+      for (let poging = 0; poging < MAX_POGINGEN; poging++) {
+        const nu = actiesRef.current && speelAf(actiesRef.current);
+        if (!nu || nu.fase.soort !== 'minigame' || !nu.fase.id) return;
+        const nodig = zoekMinigame(nu.fase.id)!.nummers;
+        const over = [...stapelRef.current.filter((k) => !nu.gespeeld.includes(kaartSleutel(k)))];
+        if (over.length < nodig) {
+          stopMuziek();
+          doe({ type: 'overslaan' });
+          return;
+        }
+        const gekozen: SpelKaart[] = [];
+        while (gekozen.length < nodig) {
+          // Bij de sprint liefst drie verschillende jaartallen.
+          const anders = over.filter((k) => !gekozen.some((g) => g.kaart.jaar === k.kaart.jaar));
+          const uit = anders.length ? anders : over;
+          const k = uit[toeval(uit.length)];
+          gekozen.push(k);
+          over.splice(over.indexOf(k), 1);
+        }
+        const startMs = gekozen.map(() => (leesInstellingen().willekeurigStart ? willekeurigStart() : 0));
+        if (!doe({ type: 'mgKaarten', kaarten: gekozen.map(naarKaartInfo), startMs })) return;
+        setFragment(0);
+        fragmentRef.current = 0;
+        if (await speelKaart(gekozen[0], startMs[0])) return;
+        setMelding('Dat nummer is niet (meer) beschikbaar op Spotify. Er zijn andere nummers gekozen.');
+      }
+      setFout('Een paar nummers konden niet worden afgespeeld. Controleer of Spotify werkt en tik op ▶.');
+    });
+  }
+
+  /** Tijdlijn-sprint: een ander fragment laten horen. */
+  const speelFragment = (i: number) =>
+    metMuziek(async () => {
+      setFragment(i);
+      fragmentRef.current = i;
+      const { kaart, startMs } = huidigeSpelKaart();
+      if (kaart && !(await speelKaart(kaart, startMs))) {
+        setMelding('Dit fragment speelt niet (meer) op Spotify. Er worden nieuwe fragmenten gekozen.');
+        void trekMinigame();
+      }
+    });
+
+  function onthulMinigame(antwoorden: Record<string, number>) {
+    const n = doe({ type: 'mgOnthul', antwoorden });
+    if (n?.fase.soort !== 'minigame') return;
+    speel(n.fase.id === 'snelste' ? 'buzzer' : 'omdraai');
+    if (n.fase.munten) uitslagGeluid(n.fase.munten);
+  }
+
+  function winnaarMinigame(id: string | null) {
+    const n = doe({ type: 'mgWinnaar', speler: id });
+    if (n?.fase.soort === 'minigame' && n.fase.munten) uitslagGeluid(n.fase.munten);
+  }
+
+  function uitslagGeluid(uit: Record<string, number>) {
+    if (Object.keys(uit).length) {
+      speel('munt', 0.3);
+      trillen(60);
+    } else speel('fout', 0.3);
+  }
 
   const pauzeHervat = () =>
     metMuziek(async () => {
@@ -460,7 +572,7 @@ export default function Tournee() {
     setMelding(null);
     setFout(null);
     const weg = nu[nu.length - 1];
-    if (weg.type === 'trek' || weg.type === 'volgende') stopMuziek();
+    if (weg.type === 'trek' || weg.type === 'volgende' || weg.type === 'mgKaarten') stopMuziek();
     zetActies(nu.slice(0, -1));
     if (weg.type === 'leg') setPlek(weg.plek);
   }
@@ -512,7 +624,9 @@ export default function Tournee() {
   const naam = (id: string) => getoond.spelers.find((s) => s.id === id)?.naam ?? '';
   const nogOver = stapel.filter((k) => !getoond.gespeeld.includes(kaartSleutel(k)));
   const decennia = [...new Set(nogOver.map((k) => Math.floor(k.kaart.jaar / 10) * 10))].sort((a, b) => a - b);
-  const muziekFase = f.soort === 'muziek' || f.soort === 'karaoke' || f.soort === 'duel';
+  const minigame = f.soort === 'minigame' ? f : null;
+  const muziekFase = f.soort === 'muziek' || f.soort === 'karaoke' || f.soort === 'duel' || (minigame !== null && minigame.antwoorden === null);
+  const nodigVoorMinigame = minigame?.id ? zoekMinigame(minigame.id)!.nummers : Math.min(...MINIGAMES.map((m) => m.nummers));
 
   // Wat er gemeld wordt (zichtbaar in het paneel, en voorgelezen via de statusregel).
   const gooide = getoond.worp ? [`${aan.naam} gooide ${getoond.worp}.`, ...onderwegTekst(getoond)] : [];
@@ -542,6 +656,13 @@ export default function Tournee() {
   else if (f.soort === 'mikester') tekst = [...gooide, `Mikester! Steel ${munten(MIKESTER)} van iemand anders.`].join(' ');
   else if (f.soort === 'verrassing') tekst = [...gooide, 'Verrassingsvak! Trek een kaart.'].join(' ');
   else if (f.soort === 'geland') tekst = [...gooide, uitkomstTekst(getoond, f.uitkomst)].join(' ');
+  else if (draait !== null) tekst = `Het rad draait: ${draait}`;
+  else if (minigame && !minigame.id) tekst = 'Tijd voor een minigame!';
+  else if (minigame?.id && minigame.antwoorden === null) tekst = `Minigame: ${zoekMinigame(minigame.id)!.naam}.`;
+  else if (minigame?.antwoorden && minigame.munten) {
+    const winst = Object.entries(minigame.munten);
+    tekst = winst.length ? winst.map(([id, n]) => `${naam(id)} +${n}`).join(', ') : 'Niemand krijgt munten.';
+  }
 
   const winnaars = getoond.spelers.filter((s) => getoond.winnaars.includes(s.id));
   const eindstand = [...getoond.spelers].sort((a, b) => b.platen - a.platen || b.munten - a.munten);
@@ -557,11 +678,21 @@ export default function Tournee() {
   const verrassing = f.soort === 'geland' && f.uitkomst.soort === 'verrassing' ? zoekVerrassing(f.uitkomst.id) : null;
   const tegen = f.soort === 'duel' ? f.tegen : '';
   const nogGokken = f.soort === 'duel' && f.kaart ? duellisten(getoond).filter((id) => !(id in f.gokken)) : [];
+  const rondeKlaar = getoond.aanBeurt === getoond.spelers.length - 1;
   const volgendeTekst = getoond.duelTegen
     ? `Duel: ${aan.naam} tegen ${naam(getoond.duelTegen)}`
-    : laatsteBeurt
-      ? 'Naar de uitslag'
-      : `Volgende: ${volgendeSpeler.naam}`;
+    : rondeKlaar && getoond.minigames
+      ? 'Naar de minigame'
+      : laatsteBeurt
+        ? 'Naar de uitslag'
+        : `Volgende: ${volgendeSpeler.naam}`;
+  const naMinigameTekst = getoond.ronde === getoond.rondes ? 'Naar de uitslag' : `Volgende ronde: ${getoond.spelers[0].naam}`;
+  const meldingen = (
+    <>
+      <div role="status">{melding && <p className="melding info">{melding}</p>}</div>
+      <div role="alert">{fout && <p className="melding fout">{fout}</p>}</div>
+    </>
+  );
 
   return (
     <main className="scherm tournee" style={{ '--spelerkleur': aanKleur } as CSSProperties}>
@@ -571,13 +702,15 @@ export default function Tournee() {
         </button>
         <h1 className="tournee-titel">
           {bord.naam}
-          <span className="klein-tekst">{einde ? 'Tour voorbij' : `Ronde ${getoond.ronde} van ${getoond.rondes}`}</span>
+          <span className="klein-tekst">
+            {einde ? 'Tour voorbij' : `Ronde ${getoond.ronde} van ${getoond.rondes}${minigame ? ' · minigame' : ''}`}
+          </span>
         </h1>
       </div>
 
       <Spelersbalk
         spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten, platen: s.platen }))}
-        aanId={einde ? null : aan.id}
+        aanId={einde || minigame ? null : aan.id}
       />
 
       <MuntEffect spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten }))} />
@@ -625,6 +758,25 @@ export default function Tournee() {
             Naar start
           </button>
         </section>
+      ) : minigame ? (
+        <Minigame
+          t={getoond}
+          fase={minigame}
+          draait={draait}
+          genoegNummers={sets === null || nogOver.length >= nodigVoorMinigame}
+          kanAfspelen={!bezigMuziek && !!apparaatId}
+          fragment={fragment}
+          afspelen={<Afspelen speelt={speelt} bezig={bezigMuziek} bijPauze={pauzeHervat} bijPlusTien={plusTien} bijOpnieuw={opnieuw} />}
+          voet={meldingen}
+          volgendeTekst={naMinigameTekst}
+          bijDraaien={draaiMinigame}
+          bijStart={() => void trekMinigame()}
+          bijFragment={(i) => void speelFragment(i)}
+          bijOnthul={onthulMinigame}
+          bijWinnaar={winnaarMinigame}
+          bijOverslaan={() => doe({ type: 'overslaan' })}
+          bijVolgende={volgende}
+        />
       ) : (
         <section className="kaart beurtpaneel knoppen" aria-labelledby="tour-beurt">
           <h2 id="tour-beurt" className="beurtnaam">
@@ -898,8 +1050,7 @@ export default function Tournee() {
             </button>
           )}
 
-          <div role="status">{melding && <p className="melding info">{melding}</p>}</div>
-          <div role="alert">{fout && <p className="melding fout">{fout}</p>}</div>
+          {meldingen}
         </section>
       )}
 

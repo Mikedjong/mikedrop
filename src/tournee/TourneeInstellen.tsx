@@ -28,8 +28,9 @@ const LATER = [
   { naam: 'Wereldtournee', moeilijkheid: 'Moeilijk', tekst: '72 vakken in 4 steden · 2 vluchten · veel valstrikken.' },
 ];
 
-/** Ongeveer hoeveel nummers een tour gebruikt (muziekvakken, karaoke, duels). */
-export const nodigeNummers = (spelers: number, rondes: number) => Math.ceil(spelers * rondes * 0.5) + spelers;
+/** Ongeveer hoeveel nummers een tour gebruikt (muziekvakken, karaoke, duels, en minigames: gemiddeld 5/3 per ronde). */
+export const nodigeNummers = (spelers: number, rondes: number, minigames = true) =>
+  Math.ceil(spelers * rondes * 0.5) + spelers + (minigames ? Math.ceil((rondes * 5) / 3) : 0);
 
 type Naam = { id: number; naam: string };
 let volgendId = 0;
@@ -58,6 +59,7 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
   const [namen, setNamen] = useState<Naam[]>(beginNamen);
   const [bord, setBord] = useState<BordId>('kroeg');
   const [rondes, setRondes] = useState<number>(15);
+  const [minigames, setMinigames] = useState(true);
   const [fout, setFout] = useState<string | null>(null);
   const [sets, setSets] = useState<KaartSet[] | null>(null);
   const [gekozen, setGekozen] = useState<Set<string>>(new Set());
@@ -149,6 +151,7 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       bord,
       namen: ingevuld,
       rondes,
+      minigames,
       setIds: [...gekozen],
       startKaarten: startKaarten.map(naarKaartInfo),
     };
@@ -368,11 +371,21 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
                 />
                 <strong>{n} rondes</strong>
                 <span className="klein-tekst">
-                  {['Een kort potje', 'De gewone lengte', 'Een lange avond'][i]} · ongeveer {nodigeNummers(ingevuld.length, n)} nummers
+                  {['Een kort potje', 'De gewone lengte', 'Een lange avond'][i]} · ongeveer {nodigeNummers(ingevuld.length, n, minigames)} nummers
                 </span>
               </label>
             ))}
           </fieldset>
+        )}
+
+        {stap === 4 && (
+          <label className="keuze">
+            <input type="checkbox" name="minigames" checked={minigames} onChange={(e) => setMinigames(e.target.checked)} />
+            <span>
+              Minigame na elke ronde
+              <span className="klein-tekst"> · de hele groep speelt mee om munten</span>
+            </span>
+          </label>
         )}
 
         <div role="alert" ref={foutRef}>
@@ -382,13 +395,13 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
         <div className="stapvoet">
           {stap === 4 && (
             <p className="klein-tekst" style={{ margin: 0 }}>
-              {BORDEN[bord].naam} · {ingevuld.length} spelers · {rondes} rondes · {stapel?.kaarten.length ?? 0} nummers
+              {BORDEN[bord].naam} · {ingevuld.length} spelers · {rondes} rondes{minigames ? ' met minigames' : ''} · {stapel?.kaarten.length ?? 0} nummers
             </p>
           )}
-          {stap === 4 && stapel && stapel.kaarten.length < nodigeNummers(ingevuld.length, rondes) && (
+          {stap === 4 && stapel && stapel.kaarten.length < nodigeNummers(ingevuld.length, rondes, minigames) && (
             <p className="melding info" style={{ margin: 0 }}>
-              Let op: deze tour gebruikt ongeveer {nodigeNummers(ingevuld.length, rondes)} nummers en je sets hebben er{' '}
-              {stapel.kaarten.length}. Zijn ze op, dan doen de muziekvakken niets meer.
+              Let op: deze tour gebruikt ongeveer {nodigeNummers(ingevuld.length, rondes, minigames)} nummers en je sets hebben er{' '}
+              {stapel.kaarten.length}. Zijn ze op, dan doen de muziekvakken en minigames niets meer.
             </p>
           )}
           <button type="submit" className="knop groot">

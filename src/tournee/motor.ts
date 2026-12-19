@@ -4,6 +4,7 @@
 // het opnieuw afspelen van de acties altijd hetzelfde spel (ongedaan maken, herstellen).
 import type { KaartInfo } from '../spel/motor';
 import { BORDEN, MUNTVAK, PECHVAK, type BordId, type PlekId, type VakSoort } from './borden';
+import { dichtstMunten, sprintMunten, VOLGORDES, zoekMinigame, SNELSTE, type MinigameId } from './minigames';
 import { zoekVerrassing, type VerrassingId } from './verrassingen';
 
 export type { KaartInfo };
@@ -75,6 +76,18 @@ export type Fase =
   | { soort: 'mikester' }
   | { soort: 'verrassing' }
   | { soort: 'geland'; vak: number; uitkomst: Uitkomst }
+  /**
+   * Minigame na een ronde. `antwoorden` is null tot het onthullen; `munten` is
+   * null tot de uitslag bekend is (bij Snelste vinger pas na het kiezen van de winnaar).
+   */
+  | {
+      soort: 'minigame';
+      id: MinigameId | null;
+      kaarten: KaartInfo[];
+      startMs: number[];
+      antwoorden: Record<string, number> | null;
+      munten: Record<string, number> | null;
+    }
   | { soort: 'einde' };
 
 export type Toestand = {
@@ -99,10 +112,14 @@ export type Toestand = {
   jukebox: number | null;
   /** Uitgedaagd bij het Biljart: na het landen volgt een duel met deze speler. */
   duelTegen: string | null;
+  /** Na elke ronde een minigame (tours van vóór T4: nee). */
+  minigames: boolean;
+  /** De minigame van de vorige ronde (niet twee keer achter elkaar dezelfde). */
+  vorigeMinigame: MinigameId | null;
 };
 
 export type Actie =
-  | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[] }
+  | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[]; minigames?: boolean }
   | { type: 'gooi'; worp: number }
   | { type: 'route'; naar: number }
   /** `naar` = de nieuwe plek van de gouden plaat (alleen bij kopen). */
@@ -122,6 +139,14 @@ export type Actie =
   | { type: 'gok'; speler: string; jaar: number }
   | { type: 'steel'; van: string | null }
   | { type: 'verrassing'; id: VerrassingId }
+  /** Welke minigame er na deze ronde gespeeld wordt (geloot buiten de motor). */
+  | { type: 'minigame'; id: MinigameId }
+  /** De nummers voor de minigame. Nog een keer = vervangen (een nummer speelt niet). */
+  | { type: 'mgKaarten'; kaarten: KaartInfo[]; startMs: number[] }
+  /** Onthullen met ieders antwoord: jaartal (dichtst bij) of volgorde 0–5 (sprint); leeg bij Snelste vinger. */
+  | { type: 'mgOnthul'; antwoorden: Record<string, number> }
+  /** Snelste vinger: wie het als eerste goed had (of niemand). */
+  | { type: 'mgWinnaar'; speler: string | null }
   | { type: 'volgende' };
 
 export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
@@ -154,7 +179,22 @@ export function begin(a: Extract<Actie, { type: 'start' }>): Toestand | null {
     gespeeld: start.map((k) => k.sleutel),
     jukebox: null,
     duelTegen: null,
+    minigames: a.minigames ?? false,
+    vorigeMinigame: null,
   };
+}
+
+/** Munten erbij voor iedereen in `uit` (id → bedrag). */
+const metMunten = (t: Toestand, uit: Record<string, number>): Toestand => ({
+  ...t,
+  spelers: t.spelers.map((s) => (uit[s.id] ? { ...s, munten: s.munten + uit[s.id] } : s)),
+});
+
+/** Na de minigame (of zonder minigames): de volgende ronde, of het einde van de tour. */
+function volgendeRonde(t: Toestand): Toestand {
+  const ronde = t.ronde + 1;
+  if (ronde > t.rondes) return { ...t, fase: { soort: 'einde' }, worp: null, beurt: [], winnaars: bepaalWinnaars(t.spelers) };
+  return { ...t, aanBeurt: 0, ronde, fase: { soort: 'gooien' }, worp: null, beurt: [] };
 }
 
 /** Vakken waar de gouden plaat heen mag verhuizen: gewone vakken waar niemand staat. */
@@ -389,6 +429,8 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
     }
     case 'overslaan': {
       if ((f.soort === 'muziek' || f.soort === 'karaoke' || f.soort === 'duel') && f.kaart === null) return geland(t, { soort: 'geenMuziek' });
+      // Minigame zonder (genoeg) nummers: overslaan, niemand krijgt munten.
+      if (f.soort === 'minigame' && !f.kaarten.length && f.antwoorden === null) return { ...t, fase: { ...f, antwoorden: {}, munten: {} } };
       return t;
     }
     case 'joker': {
@@ -461,15 +503,56 @@ export function pasToe(t: Toestand, a: Actie): Toestand {
       return verrassing(t, a.id);
     }
     case 'volgende': {
+      if (f.soort === 'minigame') return f.munten === null ? t : volgendeRonde(t);
       if (f.soort !== 'geland') return t;
       // Uitgedaagd bij het Biljart: eerst het duel.
       if (t.duelTegen) return { ...t, duelTegen: null, fase: { soort: 'duel', tegen: t.duelTegen, gokken: {}, kaart: null, startMs: 0 } };
       const volgende = (t.aanBeurt + 1) % t.spelers.length;
-      const ronde = volgende === 0 ? t.ronde + 1 : t.ronde;
-      if (ronde > t.rondes) {
-        return { ...t, fase: { soort: 'einde' }, worp: null, beurt: [], winnaars: bepaalWinnaars(t.spelers) };
+      if (volgende !== 0) return { ...t, aanBeurt: volgende, fase: { soort: 'gooien' }, worp: null, beurt: [] };
+      // Iedereen is geweest: eerst de minigame van deze ronde.
+      if (t.minigames) {
+        return {
+          ...t,
+          worp: null,
+          beurt: [],
+          fase: { soort: 'minigame', id: null, kaarten: [], startMs: [], antwoorden: null, munten: null },
+        };
       }
-      return { ...t, aanBeurt: volgende, ronde, fase: { soort: 'gooien' }, worp: null, beurt: [] };
+      return volgendeRonde(t);
+    }
+    case 'minigame': {
+      if (f.soort !== 'minigame' || f.id !== null || !zoekMinigame(a.id)) return t;
+      return { ...t, fase: { ...f, id: a.id }, vorigeMinigame: a.id };
+    }
+    case 'mgKaarten': {
+      if (f.soort !== 'minigame' || !f.id || f.antwoorden !== null) return t;
+      const nodig = zoekMinigame(f.id)!.nummers;
+      const sleutels = a.kaarten.map((k) => k.sleutel);
+      if (a.kaarten.length !== nodig || a.startMs.length !== nodig || new Set(sleutels).size !== nodig) return t;
+      if (sleutels.some((k) => t.gespeeld.includes(k))) return t;
+      return { ...t, fase: { ...f, kaarten: a.kaarten, startMs: a.startMs }, gespeeld: [...t.gespeeld, ...sleutels] };
+    }
+    case 'mgOnthul': {
+      if (f.soort !== 'minigame' || !f.id || !f.kaarten.length || f.antwoorden !== null) return t;
+      const ids = t.spelers.map((s) => s.id);
+      const antwoorden = a.antwoorden;
+      if (f.id === 'snelste') {
+        if (Object.keys(antwoorden).length) return t;
+        return { ...t, fase: { ...f, antwoorden: {} } };
+      }
+      // Iedereen moet een (geldig) antwoord hebben, en niemand anders.
+      if (Object.keys(antwoorden).length !== ids.length || !ids.every((id) => id in antwoorden)) return t;
+      const geldig = (x: number) =>
+        Number.isInteger(x) && (f.id === 'dichtst' ? x >= 1900 && x <= 2100 : x >= 0 && x < VOLGORDES.length);
+      if (!ids.every((id) => geldig(antwoorden[id]))) return t;
+      const uit = f.id === 'dichtst' ? dichtstMunten(f.kaarten[0].jaar, antwoorden) : sprintMunten(f.kaarten, antwoorden);
+      return { ...metMunten(t, uit), fase: { ...f, antwoorden, munten: uit } };
+    }
+    case 'mgWinnaar': {
+      if (f.soort !== 'minigame' || f.id !== 'snelste' || f.antwoorden === null || f.munten !== null) return t;
+      if (a.speler !== null && !t.spelers.some((s) => s.id === a.speler)) return t;
+      const uit = a.speler ? { [a.speler]: SNELSTE } : {};
+      return { ...metMunten(t, uit), fase: { ...f, munten: uit } };
     }
     default:
       return t;
@@ -517,6 +600,14 @@ export function laatsteActieTekst(a: Actie | undefined): string | null {
       return 'verrassingskaart';
     case 'volgende':
       return 'volgende';
+    case 'minigame':
+      return 'minigame kiezen';
+    case 'mgKaarten':
+      return 'nummers afspelen';
+    case 'mgOnthul':
+      return 'onthullen';
+    case 'mgWinnaar':
+      return 'winnaar kiezen';
     default:
       return null;
   }

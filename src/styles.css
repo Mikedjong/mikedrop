@@ -4119,3 +4119,193 @@ html:has(.tour-spelersbalk) {
     }
   }
 }
+
+/* ---------- Tournee T4: minigames ---------- */
+
+.beurtpaneel.minigame {
+  border-color: var(--violet);
+  box-shadow: 0 0 28px rgb(166 115 255 / 0.25);
+}
+
+.minigame-label {
+  margin: 0;
+  color: var(--violet);
+  font: 800 13px / 1 var(--kop);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.minigame-naam {
+  margin: 0;
+  font: 800 clamp(22px, 7vw, 30px) / 1.1 var(--kop);
+  text-wrap: balance;
+}
+
+.minigame-rad {
+  margin: 8px 0;
+  padding: 18px 12px;
+  border: 2px dashed var(--violet);
+  border-radius: 16px;
+  color: var(--goud);
+  font: 800 clamp(20px, 6.5vw, 28px) / 1.15 var(--kop);
+  text-align: center;
+  text-wrap: balance;
+  scale: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rad-tik 0.16s ease-out;
+  }
+}
+
+@keyframes rad-tik {
+  from {
+    opacity: 0.4;
+    scale: 0.9;
+  }
+}
+
+.fragmentknoppen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.knop.fragmentknop {
+  min-height: 48px;
+  padding: 8px;
+  border: 2px solid var(--cyaan);
+}
+
+.knop.fragmentknop[aria-pressed='true'] {
+  background: var(--cyaan);
+  color: var(--achtergrond);
+}
+
+.knop.buzzerknop {
+  background: var(--lime);
+  color: var(--achtergrond);
+}
+
+.mg-antwoorden {
+  display: grid;
+  gap: 12px;
+}
+
+.mg-antwoorden .kale-groep {
+  display: grid;
+  gap: 10px;
+}
+
+.mg-veld {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 10px;
+
+  & label {
+    overflow: hidden;
+    color: var(--k);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & :is(input, select):user-invalid,
+  & [aria-invalid='true'] {
+    border-color: var(--rood);
+  }
+}
+
+.mg-uitslag,
+.mg-volgorde {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mg-uitslag > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'naam prijs' 'antwoord prijs';
+  align-items: center;
+  column-gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--rand);
+  border-inline-start: 4px solid var(--k);
+  border-radius: 12px;
+  background: var(--vlak);
+  translate: 0;
+}
+
+.mg-uitslag > li.gewonnen {
+  border-color: var(--goud);
+  border-inline-start-color: var(--k);
+}
+
+.mg-naam {
+  grid-area: naam;
+  color: var(--k);
+  font-weight: 700;
+}
+
+.mg-antwoord {
+  grid-area: antwoord;
+  color: var(--gedempt);
+  font-size: 14px;
+}
+
+.mg-prijs {
+  grid-area: prijs;
+  color: var(--gedempt);
+  font: 800 20px / 1 var(--kop);
+}
+
+.gewonnen .mg-prijs {
+  color: var(--goud);
+}
+
+.mg-volgorde > li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  background: var(--vlak);
+  translate: 0;
+}
+
+.mg-letter {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--cyaan);
+  color: var(--achtergrond);
+  font: 800 14px / 1 var(--kop);
+}
+
+.mg-jaar {
+  color: var(--jaarkleur);
+  font: 800 22px / 1 var(--kop);
+}
+
+/* De uitslag verschijnt regel voor regel (sibling-index, met terugval via --sibling-index). */
+:is(.mg-uitslag, .mg-volgorde) > li {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: opbouw-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+    animation-delay: calc(0.3s + var(--sibling-index, 1) * 0.18s);
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  :is(.mg-uitslag, .mg-volgorde) > li {
+    @media (prefers-reduced-motion: no-preference) {
+      animation-delay: calc(0.3s + sibling-index() * 0.18s);
+    }
+  }
+}

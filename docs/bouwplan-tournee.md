@@ -4,7 +4,7 @@ Tournee is een nieuwe spelmodus naast het gewone spel. Je reist met je pion over
 
 - Ontwerp: [Mike Drop – Tournee (feestbordspel)](https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU), met de spelregels, de minigame, de telefoon, het grote scherm en de borden De Kroeg, Festivalterrein en Wereldtournee.
 - "Tournee" is een werktitel. Alles is eigen ontwerp: geen namen, figuren, vakken of uiterlijk uit Mario Party of andere bestaande spellen.
-- Stand: december 2026. **T1, T2 en T3 zijn gebouwd.** De rest nog niet.
+- Stand: december 2026. **T1 tot en met T4 zijn gebouwd.** De rest nog niet.
 
 ## Uitgangspunten
 
@@ -79,7 +79,7 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** een beurt er net zo levendig uitziet als de tafel in het gewone spel.
 
-### T4 · Minigames
+### T4 · Minigames (gebouwd)
 - Na elke ronde speelt de hele groep een minigame. De winnaars krijgen munten.
 - Eerst drie minigames:
   - **Wie zit het dichtst bij?** Iedereen raadt het jaartal.
@@ -87,6 +87,7 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
   - **Tijdlijn-sprint:** drie fragmenten op volgorde van jaartal leggen.
 - Zonder online spelen zeggen spelers hun antwoord hardop en tikt de host het in.
 - Daarna: **Ouder of jonger?**, **Intro-race** en **2 tegen 2**. Zie de open vragen.
+- Gebouwd: na de laatste speler van elke ronde (ook de laatste ronde) een minigame, aan of uit bij het instellen (stap 4). Een rad kiest de minigame (niet twee keer dezelfde achter elkaar, alleen als er genoeg nummers zijn). De host tikt de antwoorden in (jaartal per speler, of de volgorde uit een keuzelijst); bij Snelste vinger tikt hij "Iemand weet het! Onthul" en daarna wie het eerst goed had. Te weinig nummers: de minigame valt af. Code: `src/tournee/minigames.ts` (getest) en `src/tournee/Minigame.tsx`.
 
 **Klaar als:** na elke ronde een minigame volgt en de munten kloppen.
 
