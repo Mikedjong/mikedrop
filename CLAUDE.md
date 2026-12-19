@@ -14,7 +14,8 @@ Lees het document dat bij je taak hoort vóórdat je iets bouwt of wijzigt:
 - `docs/spotify.md`: inloggen, tokens, afspelen, API-beperkingen, foutafhandeling, spoilers buiten de app.
 - `docs/datamodel-en-kaartsets.md`: types, playlist importeren, jaar opzoeken, QR-kaarten, PDF.
 - `docs/spelregels.md`: schermen, speelscherm, tafelweergave en alle regels van het gewone spel.
-- `docs/online.md`: meespelen op eigen telefoon, Firebase, tafelscherm.
+- `docs/online.md`: meespelen op eigen telefoon, Firebase, tafelscherm, tv.
+- `docs/bouwplan-tv.md`: het spel op de tv zonder typen (vast adres `/tv`, koppelen, groot scherm).
 - `docs/modern-web.md`: werkwijze met de skill modern-web-guidance, toegepaste gidsen, browserdoel.
 - `docs/bouwplan-tournee.md`: het feestbordspel Tournee. `docs/firebase-instellen.md`: Firebase-project aanmaken.
 - `docs/privacy-en-beveiliging.md`: privacy en beveiliging, volledig uitgewerkt.
@@ -51,6 +52,7 @@ Lees het document dat bij je taak hoort vóórdat je iets bouwt of wijzigt:
 
 **Web-UI**
 - Alle web-UI, CSS en client-side JavaScript via de skill **modern-web-guidance** (zie `docs/modern-web.md`).
+- De tafel- en tv-schermen moeten ook op oude tv-browsers werken (Chromium 94, tv's van 2023): nieuwe `color-mix` of `translate` heeft een terugval nodig; geen `:has`, `@container` of `dvh` (zie `NOTES.md`, Groot scherm).
 
 ## Werkwijze
 Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen. ✅ = gebouwd.
@@ -63,8 +65,9 @@ Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen. ✅ = geb
 6. ✅ iPhone-inlogroute en uitleg "op het startscherm zetten". iPhone als host nog niet getest (zie open punt).
 7. ✅ Meespelen op eigen telefoon, tafelweergave en tafelscherm.
 8. ✅ **Tournee** (feestbordspel, werktitel): T1 tot en met T7, inclusief online spelen.
+9. ✅ **Tv zonder typen:** TV1 (vast adres en koppelen), TV2 (groot scherm zonder scrollen), TV3 (uitleg en documentatie).
 
-**Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed. Tournee T5 tot en met T7 zijn op 19 december 2026 getest en goedgekeurd; de Firebase-regels voor Tournee online staan in Firebase.
+**Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed. Tournee T5 tot en met T7 zijn op 19 december 2026 getest en goedgekeurd; de Firebase-regels voor Tournee online staan in Firebase. Tv TV1 en TV2 zijn op 19 december 2026 op de tv goedgekeurd.
 
 **Open punt (klein):** de iPhone als host is nog niet getest (installeren via Safari, Spotify-login, afspelen, scannen, set importeren, PDF). Alleen nodig als iemand met een iPhone zelf spellen wil starten.
 

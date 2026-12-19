@@ -25,12 +25,14 @@ Hoort bij `CLAUDE.md` (daar staan de regels die altijd gelden).
 ## Tafelscherm
 - **Tafelscherm `#/tafel/<code>`** (`src/schermen/Tafelscherm.tsx`): een tablet, laptop of tv die meekijkt met een online spel (geen speler, stuurt niets, speelt geen muziek wel de geluidseffecten). Toont de tafel groot met ieders tijdlijn, de QR-code om mee te doen, hints en de winnaar. Te openen via het adres in het host-paneel of "Alleen meekijken als tafelscherm" bij Meedoen. Gebruikt dezelfde geluiden als gasten (`src/onderdelen/useSpelGeluiden.ts`).
 
-## Tv zonder typen (`…/tv`, gebouwd: TV1 uit `docs/bouwplan-tv.md`)
+## Tv zonder typen (`…/tv`, gebouwd: TV1 tot en met TV3 uit `docs/bouwplan-tv.md`)
 - Vast adres `…/mikedrop/tv` (`tv/index.html` bij de build). De tv maakt een **tv-code** (in zijn opslag en achter de `#`, dus ook in de bladwijzer) en toont die als QR-code naar `#/koppel/<tv-code>`.
 - De telefoon koppelt (`src/schermen/Koppelen.tsx`: camera, in-app scannen of code typen; naam, loskoppelen; ook via Instellingen → Tv).
 - **Op tv tonen** (`src/schermen/TvKaart.tsx`, in het spelmenu en bij Tournee boven Meespelen) zet het spel online en schrijft `tv/<tv-code>` = spelcode + servertijd. De tv (`src/schermen/TvScherm.tsx`) luistert en toont het bestaande tafelscherm. Bij koppelen wordt alleen de tijd geschreven, zodat de tv “gekoppeld” kan tonen.
 - 24 uur na de laatste tik gaat een nieuw spel of een nieuwe tour vanzelf online en naar die tv. “Niet meer op tv” of “Online stoppen” zet dat uit.
 - Spel weg: de tv gaat terug naar “Wachten op een spel”. Nieuwe app-versie: de tv ververst zichzelf op het wachtscherm.
+- Beeld: beide tafelschermen passen zonder scrollen op het grote scherm en zijn met pijltjes en OK te bedienen (`src/onderdelen/TvVlak.tsx`, `pijltjes.ts`; zie "Groot scherm" in `NOTES.md`). Doel: tv's vanaf 2023.
+- Uitleg in de app: op het koppelscherm (`#/koppel`) staat per soort tv hoe je de pagina bewaart. Android TV en Google TV hebben eerst een browser-app nodig.
 - Logica en opslag: `src/online/tv.ts` (getest). **De Firebase-regels zijn aangepast**: plak de nieuwe `database.rules.json`.
 
 ## Tournee online (T7, gebouwd)

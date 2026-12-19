@@ -8,8 +8,9 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Door Mike goedgekeurd.
 - **Tournee T7 (online):** gebouwd en door Mike goedgekeurd op 19 december 2026; de nieuwe Firebase-regels staan in Firebase.
 - **Tv zonder typen (`docs/bouwplan-tv.md`):** TV1 (vast adres `/tv`, koppelen, “Op tv tonen”) gebouwd, live en goedgekeurd op 19 december 2026: koppelen, tonen en vanzelf volgen werkten op de tv in de bar. De oudere Samsung UE55M5520 (2017) kan de app niet draaien (browser te oud) en wordt niet gebruikt.
-- **TV2 (beeld geschikt voor tv):** gebouwd op 19 december 2026, **nog niet op een tv getest**. Gecontroleerd in de ingebouwde browser op 1280×720 en 1920×1080; het gedrag van oudere browsers (Chromium 94) is niet nagebootst.
-- **Volgende stap:** TV2 op Mikes tv testen, daarna TV3 (afronden).
+- **TV2 (beeld geschikt voor tv):** gebouwd, live en op de tv goedgekeurd door Mike op 19 december 2026. Vooraf gecontroleerd in de ingebouwde browser op 1280×720 en 1920×1080; het gedrag van oudere browsers (Chromium 94) is niet nagebootst.
+- **TV3 (afronden):** gebouwd op 19 december 2026: uitleg “Bewaren op de tv” per soort tv op het koppelscherm, Privacy-scherm en documenten bijgewerkt. De menunamen per tv-merk zijn niet op een echte tv nagekeken.
+- **Volgende stap:** geen open fase. Casten alleen als het nodig blijkt (`docs/bouwplan-tv.md`).
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden

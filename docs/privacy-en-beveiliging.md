@@ -1,6 +1,6 @@
 # Mike Drop – privacy en beveiliging
 
-Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtlijnen
+Stand: 19 december 2026 (na tv zonder typen, TV3). Getoetst aan de Modern Web Guidance-richtlijnen
 `security`, `privacy`, `forms` en `dialog`, en aan de documentatie van Spotify en Firebase.
 
 ## Uitgangspunten
@@ -8,7 +8,8 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 - **Zo min mogelijk gegevens.** De app bewaart alleen wat nodig is om te spelen: de kaartgegevens
   (track-ID, artiest, titel, jaar, album, ISRC, link naar de hoes) van playlists die je zelf plakt.
 - **Geen eigen server, geen accounts, geen analytics of tracking.** Alles staat op het toestel, behalve
-  een online spel bij "Meespelen op eigen telefoon" (Firebase, max. 24 uur, zie hieronder).
+  een online spel bij "Meespelen op eigen telefoon" of op de tv (Firebase, max. 24 uur, zie hieronder) en
+  per gekoppelde tv een regeltje met een spelcode en een tijdstip.
 - **Geen gegevens van anderen.** Gasten (fase 7) vullen alleen een naam in.
 - **Duidelijk en omkeerbaar.** In de app staat wat er waar bewaard wordt, met een knop om alles te wissen.
 
@@ -151,6 +152,13 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   tour vanzelf online. “Niet meer op tv” en “Online stoppen” stoppen dat.
 - De tv leest alleen de openbare spelstand, dus zonder spoilers. De tv-regel bevat niets van Spotify.
 - Koppelen met de camera werkt zoals bij de kaarten: het beeld blijft op de telefoon.
+- **Wat de tv-code waard is:** wie hem kent (van de QR-code, het adres of de bladwijzer op de tv), kan lezen
+  welk spel er op de tv staat, en dus meekijken en als gast meedoen. Hij kan er ook een ander spel op
+  zetten. Spoilers, Spotify of persoonsgegevens krijgt hij er niet mee. Een bladwijzer kan door de tv met
+  het account van de fabrikant worden gesynchroniseerd.
+- **Intrekken:** "Loskoppelen" haalt de tv van je telefoon, maar de tv houdt zijn code. Een nieuwe code:
+  wis op de tv de bladwijzer én de sitegegevens van de browser en koppel opnieuw. Verwijder daarna eventueel
+  het oude regeltje onder `tv` in de Firebase-console.
 
 **Code en hosting**
 - Geen geheimen in de repository; `.env` staat in `.gitignore`.
@@ -180,6 +188,7 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - **Spotify-toegang intrekken:** op spotify.com → Account → Apps beheren → Mike Drop → Toegang verwijderen.
   (Spotify heeft geen manier om een token vanuit de app in te trekken.)
 - **Alles van een toestel wissen:** in Mike Drop → Privacy → "Alle gegevens van dit toestel wissen".
+  Op een tv: verwijder ook de bladwijzer, anders komt de tv-code via het adres terug.
 - **Gedeelde sets:** een geëxporteerd bestand bevat de kaartgegevens en het ID van de bronplaylist.
   Iemand met dat ID kan je playlist alleen zien als hij openbaar is.
 - **GitHub:** zet Dependabot-meldingen aan (repository → Settings → Code security → Dependabot alerts),

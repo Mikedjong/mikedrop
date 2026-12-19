@@ -40,6 +40,10 @@ Verder niets aanzetten: geen e-mail, Google of andere inlogmethoden.
 
 Pas je deze regels later aan, plak dan opnieuw de nieuwste versie van `database.rules.json`.
 
+De regels hebben twee delen: `spellen` (meespelen) en `tv` (het spel op de tv zonder typen). Zegt de tv
+"De tv mag de koppeling niet lezen" of je telefoon "Firebase weigert de koppeling met de tv", dan staat het
+deel `tv` er nog niet in: plak de regels opnieuw.
+
 ## 5. Web-app registreren en de gegevens opzoeken
 
 1. Klik linksboven op het tandwieltje → **Projectinstellingen** (Project settings).
@@ -66,6 +70,8 @@ De gegevens komen in `.env` (op je pc) en in `.github/workflows/deploy.yml` (voo
 
 - `npm run test:regels` test de regels tegen jouw database: hij maakt een paar anonieme testgebruikers
   en één testspel, probeert toegestane en verboden dingen, en ruimt het testspel weer op.
+- Onder **Realtime Database → Gegevens** zie je bij `tv` per gekoppelde tv een regeltje (spelcode en
+  tijdstip). Dat blijft staan; verwijderen mag. De tv toont dan weer de QR-code om te koppelen.
 - Oude anonieme gebruikers zie je onder **Authentication → Gebruikers**. Ze bevatten geen namen of
   e-mailadressen. Verwijderen mag, maar hoeft niet.
 - Firebase stuurt soms e-mails over "onveilige regels" of gebruik. Bij de regels van Mike Drop hoort

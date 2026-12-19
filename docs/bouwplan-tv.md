@@ -1,6 +1,6 @@
 # Bouwplan: Mike Drop op de tv zonder typen
 
-Plan van 19 december 2026. ✅ TV1 gebouwd en op de tv getest; TV2 gebouwd, nog niet op een tv getest; TV3 nog niet. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
+Plan van 19 december 2026. ✅ TV1 tot en met TV3 gebouwd; TV1 en TV2 op de tv getest. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
 
 ## Doel
 Het gewone spel en Tournee op de tv krijgen zonder elke keer een adres met een spelcode te typen.
@@ -52,17 +52,19 @@ Een volgend spel of een volgende tour op dezelfde avond verschijnt vanzelf.
 
 **Klaar als:** op Mikes tv werkt de bladwijzer na uit- en aanzetten, en volgt een tour vanzelf op een gewoon spel.
 
-### TV2. Beeld geschikt voor tv
+### ✅ TV2. Beeld geschikt voor tv
 - Beide tafelschermen passen zonder scrollen op 1280×720 en 1920×1080, ook met veel spelers en lange tijdlijnen.
 - Leesbaar vanaf de bank, marge langs de rand, en te bedienen met alleen pijltjes en OK.
 - Terugval voor oudere tv-browsers. De app gebruikt op 42 plekken `color-mix` (vanaf Chromium 111); tv's van Samsung en LG uit 2024 en ouder hebben een oudere browser (2024: 108, 2023: 94). Doel: tv's vanaf 2023 zien er goed uit.
 
 **Klaar als:** beide spellen zijn goed leesbaar op Mikes tv, en getest op beide formaten.
 
-**Stand 19 december 2026:** gebouwd en op beide formaten bekeken in een browser op de pc. Nog te doen: testen op Mikes tv. Hoe het werkt staat in `NOTES.md` (Groot scherm).
+**Stand 19 december 2026:** gebouwd, op beide formaten bekeken in een browser op de pc en door Mike op de tv goedgekeurd. Hoe het werkt staat in `NOTES.md` (Groot scherm).
 
-### TV3. Afronden
+### ✅ TV3. Afronden
 Korte uitleg in de app per soort tv (bladwijzer of startpagina), privacydocument en Privacy-scherm (tv-code), `docs/online.md`, `docs/firebase-instellen.md`, `NOTES.md` en `CLAUDE.md`, en de build testen met `vite preview`.
+
+**Stand 19 december 2026:** gebouwd. De uitleg staat op het koppelscherm van de telefoon; de menunamen per merk zijn niet op een echte tv nagekeken.
 
 ### Later, alleen als het nodig blijkt: casten
 Vanuit Chrome op Android kan de app een eigen pagina op een Cast-tv openen zonder Google-script in de app. Die pagina kan hetzelfde tv-scherm en dezelfde koppeling gebruiken, dus TV1 en TV2 zijn dan niet voor niets. Nodig: een Cast-account ($5) en een aparte pagina met een ruimere CSP. Gratis vooraf te testen met de [voorbeeldpagina van Google](https://googlechrome.github.io/samples/presentation-api/cast.html).

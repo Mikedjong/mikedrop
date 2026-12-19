@@ -44,7 +44,7 @@ export default function Privacy() {
           Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), het
           lopende spel, de namen van de spelers en teams van het vorige spel, je instellingen, spelregels en
           printcorrectie, gekoppelde tv’s en je Spotify-login. Er is geen Mike Drop-server, geen account en geen
-          tracking.
+          tracking. Gebruik je een tv, dan bewaart die tv alleen zijn eigen tv-code, ook in de bladwijzer.
         </p>
         <p>
           De camera gebruikt Mike Drop alleen om de QR-code op een kaart te lezen. Dat gebeurt op dit toestel; het
@@ -77,7 +77,9 @@ export default function Privacy() {
             de namen en wat gasten doen (ook een getypt antwoord bij de buzzer, of een geraden jaartal in Tournee) naar een online spel dat na 24 uur
             verloopt. Titel, artiest en jaar pas na het onthullen. Inloggen gaat anoniem: geen naam, e-mail of
             wachtwoord. Heb je een tv gekoppeld en gebruik je “Op tv tonen”, dan gaat een volgend spel 24 uur lang
-            vanzelf online. Bij de code van je tv staan alleen de spelcode en een tijdstip.
+            vanzelf online. Bij de code van je tv staan alleen de spelcode en een tijdstip, en dat regeltje blijft in
+            Firebase staan. Wie de tv-code kent (van het scherm of uit de bladwijzer), kan meekijken en meedoen met het
+            spel dat op die tv staat.
           </li>
         </ul>
         <p>Alle andere verbindingen worden door de app geblokkeerd.</p>

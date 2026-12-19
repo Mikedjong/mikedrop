@@ -31,6 +31,7 @@ export default function Koppelen({ code: uitAdres }: { code?: string }) {
           {uitAdres && <div className="melding fout">Deze tv-code klopt niet. Scan de QR-code op de tv opnieuw.</div>}
           <TvToevoegen />
           <MijnTvs />
+          <TvUitleg />
         </>
       )}
     </main>
@@ -49,20 +50,23 @@ function EenTv({ code }: { code: string }) {
 
   if (bekend) {
     return (
-      <section className="kaart knoppen" aria-labelledby={`${id}-kop`}>
-        <h2 id={`${id}-kop`} className="paneelkop">
-          {bekend.naam || 'Tv'} is gekoppeld
-        </h2>
-        <p style={{ margin: 0 }}>
-          Start een spel of een tour en tik op <strong>Op tv tonen</strong>. Bewaar de pagina op de tv als bladwijzer.
-        </p>
-        <button type="button" className="knop" onClick={() => ga('/', true)}>
-          Naar start
-        </button>
-        <button type="button" className="link-knop" onClick={() => ga('/koppel')}>
-          Tv’s beheren
-        </button>
-      </section>
+      <>
+        <section className="kaart knoppen" aria-labelledby={`${id}-kop`}>
+          <h2 id={`${id}-kop`} className="paneelkop">
+            {bekend.naam || 'Tv'} is gekoppeld
+          </h2>
+          <p style={{ margin: 0 }}>
+            Start een spel of een tour en tik op <strong>Op tv tonen</strong>. Bewaar de pagina op de tv als bladwijzer.
+          </p>
+          <button type="button" className="knop" onClick={() => ga('/', true)}>
+            Naar start
+          </button>
+          <button type="button" className="link-knop" onClick={() => ga('/koppel')}>
+            Tv’s beheren
+          </button>
+        </section>
+        <TvUitleg />
+      </>
     );
   }
 
@@ -187,6 +191,49 @@ function TvToevoegen() {
           Verder
         </button>
       </form>
+    </section>
+  );
+}
+
+/** Hoe je de tv-pagina bewaart. Menunamen verschillen per model, dus kort en algemeen. */
+function TvUitleg() {
+  const id = useId();
+  return (
+    <section className="kaart tekstblok tv-uitleg" aria-labelledby={`${id}-kop`}>
+      <h2 id={`${id}-kop`}>Bewaren op de tv</h2>
+      <p>
+        Bewaar de tv-pagina één keer. Daarna open je haar op de tv en druk je op OK. De namen in het menu verschillen
+        per tv.
+      </p>
+      <details>
+        <summary>LG</summary>
+        <p>
+          Open het menu van de webbrowser en voeg de pagina toe aan je bladwijzers (favorieten). Kun je ook “Toevoegen
+          aan Home” kiezen, dan staat Mike Drop op het beginscherm van de tv.
+        </p>
+      </details>
+      <details>
+        <summary>Samsung</summary>
+        <p>
+          Open de pagina in de app Internet en kies het bladwijzerteken (meestal een ster) bij de adresbalk. Heeft je tv
+          “Instellen als startpagina”, dan kan dat ook.
+        </p>
+      </details>
+      <details>
+        <summary>Google TV of Android TV</summary>
+        <p>
+          Deze tv’s hebben meestal geen browser. Installeer er eerst een uit de Play Store (bijvoorbeeld TV Bro) en
+          bewaar de pagina daarin als bladwijzer.
+        </p>
+      </details>
+      <details>
+        <summary>Andere tv, of het lukt niet</summary>
+        <p>
+          Zoek in het menu van de browser naar bladwijzer, favoriet of startpagina. Kan de tv dat niet, typ dan het adres{' '}
+          <strong>{tvAdres()}</strong> opnieuw in; de tv onthoudt zijn code meestal zelf. Werkt de pagina helemaal niet,
+          dan is de browser van de tv waarschijnlijk te oud (dat kan bij tv’s van vóór 2023).
+        </p>
+      </details>
     </section>
   );
 }
