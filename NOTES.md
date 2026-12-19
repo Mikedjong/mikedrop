@@ -1,11 +1,12 @@
 # NOTES – Mike Drop
 
-Korte stand van het project (december 2026). De volledige spec staat in `CLAUDE.md`, het plan voor het bordspel in `docs/bouwplan-tournee.md`.
+Korte stand van het project (december 2026). De harde regels en een wegwijzer staan in `CLAUDE.md`, de volledige spec in `docs/`, het plan voor het bordspel in `docs/bouwplan-tournee.md`.
 
 ## Wat af is
 - **Fase 0–7 (gewone spel):** Spotify-login (PKCE), kaartsets uit playlists, jaar opzoeken (MusicBrainz), spelen zonder kaarten (spelmotor, munten, jokers, Mikester!, Mike Drop, teams), QR-scanner en PDF, iPhone-inlogroute, online meespelen via Firebase (gasten spelen zelf hun beurt), tafelweergave en tafelscherm.
-- **Tournee (feestbordspel):** T1 basis op De Kroeg, T2 muziek op het bord, T3 animaties en geluid, T4 minigames, T5 Platenzaak en spullen.
-- **Nog niet:** T6 Festivalterrein, Wereldtournee en finale, T7 Tournee online.
+- **Tournee (feestbordspel):** T1 basis op De Kroeg, T2 muziek op het bord, T3 animaties en geluid, T4 minigames, T5 Platenzaak en spullen (T5 getest en goedgekeurd door Mike op 19 december 2026).
+- **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Nog niet door Mike getest op de telefoon met Spotify.
+- **Volgende stap:** T6 testen, daarna T7 Tournee online.
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden
@@ -23,6 +24,7 @@ Korte stand van het project (december 2026). De volledige spec staat in `CLAUDE.
 | `src/onderdelen/` | Effecten (confetti, munten), geluiden (`geluid.ts`, Web Audio), kleuren, dialoog, woordmerk |
 | `src/tournee/motor.ts` | Spelregels van Tournee (pure functies, getest) |
 | `src/tournee/borden.ts` | Borden als gegevens (vakken, routes, prijzen) |
+| `src/tournee/bonus.ts`, `Bonusplaten.tsx` | Bonusplaten aan het eind: telling (getest) en scherm |
 | `src/tournee/spullen.ts` | Spullen uit de Platenzaak: naam, uitleg, prijs, maximum |
 | `src/tournee/minigames.ts` | Minigames als losse objecten, uitslag en munten (getest) |
 | `src/tournee/Tournee.tsx` | Speelscherm van Tournee: lopen, muziek, minigames aansturen |
@@ -36,7 +38,7 @@ Korte stand van het project (december 2026). De volledige spec staat in `CLAUDE.
 - Ongedaan maken = de laatste actie weghalen en opnieuw afspelen. Herstellen na sluiten = de lijst uit IndexedDB lezen (tabel `spel`, sleutel `tournee` voor Tournee).
 - **Toeval zit in de actie zelf** (worp, getrokken kaart, verrassing, nieuwe plek van de plaat, gekozen minigame). Opnieuw afspelen geeft dus altijd hetzelfde spel.
 - Een ongeldige actie geeft dezelfde toestand terug; het scherm voegt hem dan niet toe.
-- Tournee: de fase (`t.fase.soort`) bepaalt wat er kan: `gooien`, `route`, `plaat`, `winkel`, `muziek`, `duel`, …, `geland`, `minigame`, `einde`.
+- Tournee: de fase (`t.fase.soort`) bepaalt wat er kan: `gooien`, `route`, `plaat`, `winkel`, `muziek`, `duel`, …, `geland`, `minigame`, `bonus`, `einde`.
 
 ## Minigames: starten en afronden
 1. Op `geland` van de laatste speler van een ronde geeft `volgende` de fase `minigame` (met `id: null`), als `t.minigames` aan staat. Anders meteen de volgende ronde.
@@ -54,6 +56,16 @@ Korte stand van het project (december 2026). De volledige spec staat in `CLAUDE.
 - De tourbus gaat rechtstreeks: geen tourgeld en geen vakken onderweg.
 - Nieuwe tours hebben `winkel: true` in de startactie. Oudere tours niet, anders zou opnieuw afspelen een ander spel geven.
 
+## Borden, finale en bonusplaten (T6)
+- Alles wat per bord verschilt, staat als gegevens in `borden.ts` (`tol`, `korting`, `karaoke`, `plaatElke`, `optredenElke`, `muziekvraag`). Regels getest in `borden-regels.test.ts`.
+- **Betaalde routes** (`tol`): betalen bij de splitsing. Te weinig munten = de route valt weg en je loopt gewoon door, met een melding. `totPlaat` (`Bord.tsx`) telt alleen routes die je kunt betalen.
+- **Festivalterrein:** Danstent (langs lopen) kiest de minigame na de ronde (`gekozenMinigame`); Foodtrucks geeft 1 spul gratis, behalve platenroof; Camping slaat je volgende beurt over (`slaapt`); Hoofdpodium geeft iedereen 3 munten na elke 5 rondes.
+- **Wereldtournee:** Theater is een minigame midden in de ronde (`extra: true`), daarna is de volgende speler aan de beurt. Op een muziekvak zijn kaart en 5 munten alleen voor plek én artiest goed; die worden pas bij de actie `titel` uitgedeeld. De gouden plaat verhuist na elke 3 rondes: het scherm loot de plek (`plaatNaar` in `volgende`).
+- **Finale** (`isFinale`): in de laatste 5 rondes tellen munt- en pechvakken dubbel. Bij 10 rondes is dat de halve tour.
+- **Bonusplaten:** fase `bonus` na de laatste ronde; de platen zijn dan al bijgeteld. Gelijk bovenaan = allemaal een plaat.
+- `nieuws` in de toestand: wat er tussen twee beurten gebeurde (slapen, optreden, plaat verhuisd, finale begint).
+- Finale en bonusplaten gelden alleen met `finale: true` in de startactie (nieuwe tours).
+
 ## Gemaakte keuzes
 - Geen backend, geen Firebase-bibliotheek (REST), geen extra bibliotheken, strenge CSP met Trusted Types.
 - Opslag alleen met prefix `mikester.` en IndexedDB `mikester` (bewust niet hernoemd na Mike Drop). QR-code blijft `MK:`.
@@ -66,6 +78,6 @@ Korte stand van het project (december 2026). De volledige spec staat in `CLAUDE.
 ## Bekende bugs en open punten
 - iPhone als **host** niet getest (installeren via Safari, Spotify-login, scannen, PDF). iPhone als gast werkt.
 - Tournee nog niet online (T7); de tegel staat op Spelen en vraagt daardoor een Spotify-login.
-- Tours van vóór T2 hebben geen nummers, tours van vóór T4 geen minigames, tours van vóór T5 een dichte Platenzaak.
+- Tours van vóór T2 hebben geen nummers, tours van vóór T4 geen minigames, tours van vóór T5 een dichte Platenzaak, tours van vóór T6 geen finale en bonusplaten.
 - Willekeurig startpunt: op sommige apparaten hoor je heel kort het begin, als Spotify het volume niet op afstand laat regelen.
 - Open vragen uit het bouwplan: Intro-race (Spotify reageert niet precies genoeg op 2 seconden), teams in Tournee, prijzen bijstellen na de eerste potjes.

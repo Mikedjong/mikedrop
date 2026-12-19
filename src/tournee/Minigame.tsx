@@ -5,7 +5,7 @@ import { useId, useRef, useState, type CSSProperties, type FormEvent, type React
 import type { Instellingen } from '../spel/spelOpslag';
 import { decenniumKleur, kleurVar } from '../onderdelen/kleuren';
 import { spelerNeon } from './Bord';
-import { juisteVolgorde, VOLGORDES, volgordeKlopt, volgordeTekst, zoekMinigame, SNELSTE } from './minigames';
+import { juisteVolgorde, VOLGORDES, volgordeKlopt, volgordeTekst, zoekMinigame, SNELSTE, type MinigameId } from './minigames';
 import { aantalJokers, type Fase, type Toestand } from './motor';
 import { Jokers, Onthulling, SpelerKnoppen } from './Panelen';
 
@@ -29,6 +29,8 @@ export default function Minigame({
   volgendeTekst,
   instellingen,
   bijJoker,
+  keuzes,
+  bijKies,
   bijDraaien,
   bijStart,
   bijFragment,
@@ -53,6 +55,9 @@ export default function Minigame({
   instellingen: Instellingen;
   /** Een speler zet een joker in voor een hint bij nummer `nr`. */
   bijJoker: (speler: string, hint: string, nr: number) => void;
+  /** Bij het Theater: de minigames waaruit de speler zelf kiest. */
+  keuzes: MinigameId[];
+  bijKies: (id: MinigameId) => void;
   bijDraaien: () => void;
   bijStart: () => void;
   bijFragment: (i: number) => void;
@@ -73,7 +78,7 @@ export default function Minigame({
 
   return (
     <section className="kaart beurtpaneel minigame knoppen" aria-labelledby={`${id}-kop`}>
-      <p className="minigame-label">Minigame · ronde {t.ronde}</p>
+      <p className="minigame-label">{f.extra ? 'Theater · extra minigame' : `Minigame · ronde ${t.ronde}`}</p>
       <h2 id={`${id}-kop`} className="minigame-naam">
         {spel ? spel.naam : 'Tijd voor een minigame!'}
       </h2>
@@ -86,8 +91,18 @@ export default function Minigame({
       )}
       {!f.id && draait === null && !overgeslagen && (
         <>
-          <p className="beurttekst">Iedereen is geweest. De hele groep speelt mee om munten.</p>
-          {genoegNummers ? (
+          <p className="beurttekst">
+            {f.extra
+              ? `${t.spelers[t.aanBeurt].naam} staat bij het Theater en kiest een extra minigame. De hele groep speelt mee.`
+              : 'Iedereen is geweest. De hele groep speelt mee om munten.'}
+          </p>
+          {genoegNummers && f.extra ? (
+            keuzes.map((k) => (
+              <button key={k} type="button" className="knop secundair" onClick={() => bijKies(k)}>
+                {zoekMinigame(k)!.naam}
+              </button>
+            ))
+          ) : genoegNummers ? (
             <button type="button" className="knop groot" onClick={bijDraaien}>
               Kies de minigame
             </button>

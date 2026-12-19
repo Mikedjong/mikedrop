@@ -4,8 +4,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BORDEN } from './borden';
 import { VAK_INFO } from './Bord';
-import { afstand, waaromNiet, type Speler, type Toestand } from './motor';
-import { MAX_SPULLEN, SPULLEN, zoekSpul, type SpulId } from './spullen';
+import { afstand, spulPrijs, waaromNiet, type Toestand } from './motor';
+import { GRATIS_SPULLEN, MAX_SPULLEN, SPULLEN, zoekSpul, type SpulId } from './spullen';
 
 const PADEN: Record<SpulId, ReactNode> = {
   hint: <path d="M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />,
@@ -58,17 +58,19 @@ function SpulRij({ id, children }: { id: SpulId; children: ReactNode }) {
 
 /** De winkel: elk spul met zijn prijs. Je koopt zoveel je wilt, tot je rugzak vol is. */
 export function Platenzaak({
-  speler,
+  t,
   rest,
   bijKopen,
   bijKlaar,
 }: {
-  speler: Speler;
+  t: Toestand;
   /** Hoeveel stappen je hierna nog loopt. */
   rest: number;
   bijKopen: (id: SpulId) => void;
   bijKlaar: () => void;
 }) {
+  const speler = t.spelers[t.aanBeurt];
+  const korting = BORDEN[t.bordId].vakken[speler.vak].korting;
   const vol = speler.spullen.length >= MAX_SPULLEN;
   return (
     <>
@@ -77,9 +79,11 @@ export function Platenzaak({
         {speler.spullen.length > 0 && ` (${speler.spullen.map((id) => zoekSpul(id)?.naam).join(', ')})`}
         {vol && ': vol'}.{rest > 0 && ` Je loopt hierna nog ${rest} ${rest === 1 ? 'stap' : 'stappen'}.`}
       </p>
+      {korting && <p className="kortingpil">Alles {korting} munten goedkoper</p>}
       <ul className="spullenlijst" role="list">
         {SPULLEN.map((s) => {
-          const tekort = s.prijs - speler.munten;
+          const prijs = spulPrijs(t, s.id);
+          const tekort = prijs - speler.munten;
           return (
             <SpulRij key={s.id} id={s.id}>
               {/* aria-disabled in plaats van disabled: zo raakt het toetsenbord de plek niet kwijt na het kopen. */}
@@ -92,7 +96,7 @@ export function Platenzaak({
                 }}
               >
                 Koop <span className="visueel-verborgen">{s.naam} voor </span>
-                {s.prijs}
+                {prijs}
                 <span className="visueel-verborgen"> munten</span>
               </button>
               {!vol && tekort > 0 && <span className="klein-tekst">nog {tekort} nodig</span>}
@@ -104,6 +108,21 @@ export function Platenzaak({
         {rest > 0 ? 'Verder lopen' : 'Klaar'}
       </button>
     </>
+  );
+}
+
+/** Foodtrucks: kies één spul gratis. */
+export function GratisSpul({ bijKiezen }: { bijKiezen: (id: SpulId) => void }) {
+  return (
+    <ul className="spullenlijst" role="list">
+      {GRATIS_SPULLEN.map((id) => (
+        <SpulRij key={id} id={id}>
+          <button type="button" className="knop gebruikknop" onClick={() => bijKiezen(id)}>
+            Kies<span className="visueel-verborgen"> {zoekSpul(id)?.naam}</span>
+          </button>
+        </SpulRij>
+      ))}
+    </ul>
   );
 }
 

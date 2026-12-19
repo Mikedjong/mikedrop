@@ -4,8 +4,8 @@
 // (camera, pion, plaat) alleen bij "beweging mag"; anders springt het beeld.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
-import { BORDEN, MUNTVAK, PECHVAK, type Bord as BordData, type Vak, type VakSoort } from './borden';
-import { afstand, type Toestand } from './motor';
+import { BORDEN, MUNTVAK, PECHVAK, PLEKKEN, type Bord as BordData, type Vak, type VakSoort } from './borden';
+import { afstand, isFinale, type Toestand } from './motor';
 
 export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: string }> = {
   start: { kleur: 'var(--tekst)', label: 'Start', naam: 'Start' },
@@ -18,12 +18,15 @@ export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: st
   mikester: { kleur: 'var(--goud)', label: 'M!', naam: 'Mikester!-vak' },
   winkel: { kleur: 'var(--groen)', label: '€', naam: 'Platenzaak' },
   plek: { kleur: 'var(--tekst)', label: '★', naam: 'plek' },
+  vlucht: { kleur: 'var(--cyaan)', label: '✈', naam: 'vliegveld' },
+  val: { kleur: 'var(--rood)', label: '!', naam: 'valstrikvak' },
 };
 
 /** Kleur, teken en naam van een vak; een plekvak krijgt de kleur en naam van zijn plek. */
 export function vakInfo(bord: BordData, v: Vak) {
   const plek = v.plek && bord.plekken.find((p) => p.id === v.plek);
   if (plek) return { kleur: kleurVar(plek.kleur), label: '★', naam: plek.naam };
+  if (v.plek) return { kleur: kleurVar(PLEKKEN[v.plek].kleur), label: '★', naam: PLEKKEN[v.plek].naam };
   return VAK_INFO[v.soort];
 }
 
@@ -57,16 +60,22 @@ export function cameraMidden(viewBox: [number, number, number, number], zoom: nu
   };
 }
 
+/** Hoeveel vakken het nog is tot de gouden plaat, over de routes die deze speler kan betalen. */
+export function totPlaat(t: Toestand, vak: number, munten: number): number {
+  const af = afstand(t.bordId, vak, t.plaatVak, munten);
+  return af < Infinity ? af : afstand(t.bordId, vak, t.plaatVak);
+}
+
 /** Korte beschrijving van het bord voor schermlezers (het bord zelf is een plaatje). */
 function beschrijving(t: Toestand, posities: Record<string, number>): string {
   const bord = BORDEN[t.bordId];
   const waar = t.spelers.map((s) => {
     const vak = posities[s.id] ?? s.vak;
     const v = bord.vakken[vak];
-    return `${s.naam} op ${vak === bord.start ? 'Start' : v.plek ? `de ${vakInfo(bord, v).naam}` : `een ${VAK_INFO[v.soort].naam}`}`;
+    return `${s.naam} op ${vak === bord.start ? 'Start' : v.plek ? `${PLEKKEN[v.plek].bij.replace(/^(de|het) /, 'het vak bij $1 ')}` : `een ${VAK_INFO[v.soort].naam}`}`;
   });
   const aan = t.spelers[t.aanBeurt];
-  const tot = afstand(t.bordId, posities[aan.id] ?? aan.vak, t.plaatVak);
+  const tot = totPlaat(t, posities[aan.id] ?? aan.vak, aan.munten);
   const vallen = t.valstrikken.map((v) => {
     const eigenaar = t.spelers.find((s) => s.id === v.van)?.naam;
     const af = afstand(t.bordId, posities[aan.id] ?? aan.vak, v.vak);
@@ -96,12 +105,47 @@ function pionPlekken(t: Toestand, posities: Record<string, number>, aanId: strin
   return pionnen;
 }
 
+/** Het hele bord in het klein (plaatje bij het kiezen van de tourkaart). */
+export function BordPlaatje({ bord }: { bord: BordData }) {
+  return (
+    <svg className="minikaart bordplaatje" viewBox={bord.viewBox.join(' ')} aria-hidden="true" focusable="false">
+      {bord.lijnen.map((l, i) => (
+        <polyline key={i} className="pad" points={l.punten.map((p) => p.join(',')).join(' ')} />
+      ))}
+      {bord.vluchten?.map((d) => <path key={d} className="pad" d={d} />)}
+      {bord.vakken.map((v, i) => (
+        <circle key={i} cx={v.x} cy={v.y} r={13} style={{ '--k': vakInfo(bord, v).kleur } as CSSProperties} />
+      ))}
+      <circle className="mini-plaat" r={24} cx={bord.vakken[bord.plaatStart].x} cy={bord.vakken[bord.plaatStart].y} />
+    </svg>
+  );
+}
+
 /** Een vak aanwijzen op het bord (valstrik leggen); de camera volgt het gekozen vak. */
 export type VakKiezen = { kandidaten: number[]; vak: number; bijKiezen: (vak: number) => void };
 
+/** Naam met daaronder een of meer regels uitleg, samen gecentreerd op (x, y). */
+function PlekTekst({ naam, uitleg, x, y }: { naam: string; uitleg: string[]; x: number; y: number }) {
+  const boven = y + 7 - (uitleg.length * 19) / 2 - 2;
+  return (
+    <>
+      <text x={x} y={boven} className="plek-naam">
+        {naam}
+      </text>
+      {uitleg.map((regel, i) => (
+        <text key={i} x={x} y={boven + 22 + i * 19} className="plek-uitleg">
+          {regel}
+        </text>
+      ))}
+    </>
+  );
+}
+
 export default function Bord({ t, posities, kies }: { t: Toestand; posities: Record<string, number>; kies?: VakKiezen | null }) {
   const bord = BORDEN[t.bordId];
-  const einde = t.fase.soort === 'einde';
+  const einde = t.fase.soort === 'einde' || t.fase.soort === 'bonus';
+  const straal = bord.straal ?? 20;
+  const dubbel = isFinale(t);
   const aanId = einde ? null : t.spelers[t.aanBeurt].id;
   const plaat = bord.vakken[t.plaatVak];
   const pionnen = pionPlekken(t, posities, aanId);
@@ -135,25 +179,31 @@ export default function Bord({ t, posities, kies }: { t: Toestand; posities: Rec
     <div className={kies ? 'tourkaart-vlak kiest' : 'tourkaart-vlak'} ref={vlak}>
       <svg className="tourkaart" viewBox={bord.viewBox.join(' ')} role="img" aria-label={beschrijving(t, posities)}>
         <g className="camera" style={camera}>
+          {bord.gebieden?.map((g) => (
+            <g key={g.naam} className="gebied" style={{ '--k': kleurVar(g.kleur) } as CSSProperties}>
+              <rect x={g.x} y={g.y} width={g.b} height={g.h} rx={34} />
+              <PlekTekst naam={g.naam} uitleg={g.uitleg} x={g.tx} y={g.ty} />
+            </g>
+          ))}
+
           {bord.lijnen.map((l, i) => (
             <polyline key={i} className={l.stippel ? 'pad stippel' : 'pad'} points={l.punten.map((p) => p.join(',')).join(' ')} />
           ))}
 
+          {bord.vluchten?.map((d) => <path key={d} className="vluchtlijn" d={d} />)}
+
           {bord.plekken.map((p) => (
-            <g key={p.naam} className="plek" style={{ '--k': kleurVar(p.kleur) } as CSSProperties}>
+            <g key={p.naam} className={p.klein ? 'plek klein' : 'plek'} style={{ '--k': kleurVar(p.kleur) } as CSSProperties}>
               <rect x={p.x} y={p.y} width={p.b} height={p.h} rx={18} />
-              <text x={p.x + p.b / 2} y={p.y + p.h / 2 - 4} className="plek-naam">
-                {p.naam}
-              </text>
-              <text x={p.x + p.b / 2} y={p.y + p.h / 2 + 18} className="plek-uitleg">
-                {p.uitleg}
-              </text>
+              <PlekTekst naam={p.naam} uitleg={p.uitleg} x={p.x + p.b / 2} y={p.y + p.h / 2} />
             </g>
           ))}
 
           {bord.vakken.map((v, i) => {
             const info = vakInfo(bord, v);
             const mag = kies?.kandidaten.includes(i);
+            // In de finale tellen munt- en pechvakken dubbel: dat staat er dan ook op.
+            const label = dubbel && v.soort === 'plus' ? `+${MUNTVAK * 2}` : dubbel && v.soort === 'min' ? `−${PECHVAK * 2}` : info.label;
             return (
               <g
                 key={i}
@@ -163,13 +213,22 @@ export default function Bord({ t, posities, kies }: { t: Toestand; posities: Rec
               >
                 {/* Ruim tikvlak om het vak heen. */}
                 {mag && <circle cx={v.x} cy={v.y} r={30} className="tikvlak" />}
-                <circle cx={v.x} cy={v.y} r={20} />
-                <text x={v.x} y={v.y} className={info.label.length > 2 ? 'vak-label lang' : 'vak-label'}>
-                  {info.label}
+                <circle cx={v.x} cy={v.y} r={straal} />
+                <text x={v.x} y={v.y} className={label.length > 2 ? 'vak-label lang' : 'vak-label'}>
+                  {label}
                 </text>
               </g>
             );
           })}
+
+          {bord.bordjes?.map((b) => (
+            <g key={b.tekst} className="bordje">
+              <rect x={b.x - 62} y={b.y - 15} width={124} height={30} rx={15} />
+              <text x={b.x} y={b.y}>
+                {b.tekst}
+              </text>
+            </g>
+          ))}
 
           {/* Valstrikken: een klem in de kleur van de eigenaar, linksonder op het vak. */}
           {t.valstrikken.map((val) => {

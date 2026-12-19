@@ -3419,11 +3419,6 @@ input[type='range'].volume:focus-visible {
 
 /* ---------- Tournee (feestbordspel) ---------- */
 
-.modustegel.uit {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .moeilijkheid {
   margin-inline-start: 6px;
   font: 600 12px var(--tekstfont);
@@ -4482,4 +4477,178 @@ html:has(.tour-spelersbalk) {
 
 .tournee .stand thead th {
   letter-spacing: 0;
+}
+
+/* ---------- Tournee T6: Festivalterrein, Wereldtournee en finale ---------- */
+
+/* Tegel met het bord in het klein. */
+.modustegel.bordtegel {
+  align-items: start;
+}
+
+.modustegel .bordplaatje {
+  inline-size: 104px;
+  block-size: auto;
+
+  & .pad {
+    stroke: var(--rand);
+    stroke-width: 14;
+  }
+
+  & circle {
+    stroke: none;
+  }
+}
+
+.bordtegel-tekst {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+
+/* Steden: een gekleurd vlak onder de route. */
+.tourkaart .gebied rect {
+  fill: color-mix(in oklab, var(--k) 13%, #15122a);
+  stroke: color-mix(in oklab, var(--k) 45%, transparent);
+  stroke-width: 2;
+}
+
+.tourkaart .gebied .plek-naam {
+  font-size: 19px;
+}
+
+.tourkaart .plek.klein .plek-naam {
+  font-size: 16px;
+}
+
+.tourkaart .gebied .plek-uitleg {
+  fill: var(--tekst);
+}
+
+.tourkaart .vluchtlijn {
+  fill: none;
+  stroke: var(--cyaan);
+  stroke-width: 5;
+  stroke-dasharray: 4 12;
+  stroke-linecap: round;
+}
+
+.tourkaart .bordje {
+  pointer-events: none;
+
+  & rect {
+    fill: var(--achtergrond);
+    stroke: var(--cyaan);
+    stroke-width: 2;
+  }
+
+  & text {
+    font: 700 14px var(--tekstfont);
+    fill: var(--tekst);
+  }
+}
+
+/* Wat er tussen twee beurten gebeurde. */
+.tournieuws {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    padding: 10px 14px;
+    border: 2px solid var(--blauw);
+    border-radius: 14px;
+    background: var(--vlak);
+  }
+
+  & .finale {
+    border-color: var(--roze);
+    font-weight: 700;
+    box-shadow: 0 0 22px color-mix(in oklab, var(--roze) 35%, transparent);
+  }
+}
+
+.kortingpil {
+  justify-self: start;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--groen);
+  color: var(--achtergrond);
+  font-weight: 700;
+}
+
+.bonuslijst {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    --stagger-tijd: 0.9s;
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    border: 2px solid var(--k);
+    border-radius: 16px;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: bonus-erin 0.5s ease-out both;
+      animation-delay: calc(var(--sibling-index, 1) * var(--stagger-tijd));
+    }
+  }
+
+  & li > span,
+  & strong,
+  & .klein-tekst {
+    display: block;
+  }
+
+  & strong {
+    font: 800 17px var(--kop);
+    color: var(--k);
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .bonuslijst > li {
+    @media (prefers-reduced-motion: no-preference) {
+      animation-delay: calc(sibling-index() * var(--stagger-tijd));
+    }
+  }
+}
+
+@keyframes bonus-erin {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+.bonuswinnaar {
+  display: block;
+  margin-block-start: 4px;
+  font-weight: 700;
+}
+
+.bonusplaat {
+  inline-size: 52px;
+
+  & .plaat-rand {
+    fill: var(--goud);
+  }
+
+  & .plaat-midden {
+    fill: var(--achtergrond);
+  }
+}
+
+/* Het paneel is smaller dan het gewone speelscherm: een breed jaartal (1998) moet erin passen. */
+.tour-onthulling .onthul-jaar {
+  font-size: clamp(56px, 20vw, 104px);
 }

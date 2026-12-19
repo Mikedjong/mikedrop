@@ -22,12 +22,12 @@ describe.each(Object.values(BORDEN))('bord $naam', (bord) => {
     });
   });
 
-  it('vakken liggen niet over elkaar (cirkels van 40 px)', () => {
+  it('vakken liggen niet over elkaar ', () => {
     for (let i = 0; i < bord.vakken.length; i++)
       for (let j = i + 1; j < bord.vakken.length; j++) {
         const a = bord.vakken[i];
         const b = bord.vakken[j];
-        expect(Math.hypot(a.x - b.x, a.y - b.y), `vak ${i} en ${j}`).toBeGreaterThanOrEqual(40);
+        expect(Math.hypot(a.x - b.x, a.y - b.y), `vak ${i} en ${j}`).toBeGreaterThanOrEqual(2 * (bord.straal ?? 20));
       }
   });
 
@@ -69,7 +69,7 @@ describe('De Kroeg', () => {
 describe('plekken', () => {
   it('elke plek heeft precies één vak, en dat vak ligt naast de plek', () => {
     for (const bord of Object.values(BORDEN)) {
-      for (const p of bord.plekken) {
+      for (const p of bord.plekken.filter((x) => x.id)) {
         const vakken = bord.vakken.filter((v) => v.plek === p.id);
         expect(vakken, p.naam).toHaveLength(1);
         const [v] = vakken;

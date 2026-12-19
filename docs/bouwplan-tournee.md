@@ -116,6 +116,17 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** een potje met twee telefoons en een laptop als groot scherm werkt.
 
+## Stand per stap, met de bestanden
+
+- **Tournee** (feestbordspel, werktitel): bouwplan `docs/bouwplan-tournee.md`, ontwerp https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU. Eigen map `src/tournee/`; het gewone spel blijft ongewijzigd. Toeval staat in de actie zelf (ongedaan maken en herstellen geven hetzelfde spel). Opgeslagen in IndexedDB-tabel `spel`, sleutel `tournee`. Vraagt een Spotify-login (muziekvakken, minigames).
+  - ✅ T1 basis op De Kroeg: bord (`borden.ts`), motor (`motor.ts`, getest), tourkaart (`Bord.tsx`), dobbelsteen, lopen, gouden plaat, winnaar.
+  - ✅ T2 muziek op het bord: instellen in 4 stappen (`TourneeInstellen.tsx`), muziekvak, duel, Mikester!-vak, verrassingen (`verrassingen.ts`), Bar, Karaoke, Jukebox, Biljart, jokers (`Panelen.tsx`).
+  - ✅ T3 animaties en geluid: camera en minikaart (`Bord.tsx`, getest), korte stand met vliegende munten, plaatfeest, winnaar met opbouw; geluiden `dobbel`, `stap`, `kassa`.
+  - ✅ T4 minigames na elke ronde (Wie zit het dichtst bij?, Snelste vinger, Tijdlijn-sprint), gekozen met een rad, aan/uit bij het instellen: `minigames.ts` (getest), `Minigame.tsx`.
+  - ✅ T5 Platenzaak en spullen: stoppen als je erlangs loopt, rugzak met hooguit 3 spullen, gebruiken vóór het gooien (hint-jokers zodra er een nummer speelt, ook bij duel en minigame). Een valstrik blijft de hele tour liggen. `spullen.ts` (prijzen), `Platenzaak.tsx`, regels in `motor.ts` (getest in `spullen.test.ts`).
+  - ✅ T6 Festivalterrein, Wereldtournee en finale: regels per bord (`borden.ts`, `motor.ts`, getest in `borden-regels.test.ts`), bonusplaten (`bonus.ts`, `Bonusplaten.tsx`), tourkaart met steden en vluchten (`Bord.tsx`). Uitwerking in `NOTES.md`.
+  - T7 Tournee online.
+
 ## Open vragen (met mijn voorstel)
 
 1. **Teams in Tournee?** Voorstel: niet in de eerste versie. Iedereen speelt voor zichzelf.

@@ -12,6 +12,7 @@ import { useBevestig } from '../onderdelen/Bevestig';
 import { enterBevestigt } from '../onderdelen/toetsen';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
 import { ga } from '../router';
+import { BordPlaatje } from './Bord';
 import { BORDEN, type BordId } from './borden';
 import { MAX_SPELERS, MIN_SPELERS, RONDE_KEUZES, speelAf, type Actie, type Toestand } from './motor';
 
@@ -19,13 +20,7 @@ const STAPPEN: { titel: string; uitleg: string; kleur: Neon }[] = [
   { titel: 'Spelers', uitleg: 'In deze volgorde zijn jullie aan de beurt. Geef de telefoon door aan wie moet gooien.', kleur: 'cyaan' },
   { titel: 'Tourkaart', uitleg: 'Waar gaat de tour heen?', kleur: 'violet' },
   { titel: 'Nummers', uitleg: 'Uit welke sets komen de nummers op de muziekvakken? Tik een hele categorie aan of losse sets.', kleur: 'roze' },
-  { titel: 'Rondes', uitleg: 'Hoe lang duurt de tour? Na de laatste ronde wint wie de meeste gouden platen heeft.', kleur: 'goud' },
-];
-
-/** Tourkaarten die nog gebouwd worden (stap T6). */
-const LATER = [
-  { naam: 'Festivalterrein', moeilijkheid: 'Gemiddeld', tekst: '56 vakken · backstage-route · 6 plekken met een eigen regel.' },
-  { naam: 'Wereldtournee', moeilijkheid: 'Moeilijk', tekst: '72 vakken in 4 steden · 2 vluchten · veel valstrikken.' },
+  { titel: 'Rondes', uitleg: 'Hoe lang duurt de tour? In de laatste 5 rondes tellen munt- en pechvakken dubbel. Daarna zijn er bonusplaten, en wint wie de meeste gouden platen heeft.', kleur: 'goud' },
 ];
 
 /** Ongeveer hoeveel nummers een tour gebruikt (muziekvakken, karaoke, duels, en minigames: gemiddeld 5/3 per ronde). */
@@ -41,14 +36,6 @@ function beginNamen(): Naam[] {
   while (namen.length < MIN_SPELERS) namen.push('');
   return namen.map((naam) => ({ id: volgendId++, naam }));
 }
-
-const TourIcoon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M4 19c3-6 6 2 9-4s5-9 7-10" />
-    <circle cx="4" cy="19" r="2" />
-    <circle cx="20" cy="5" r="2" />
-  </svg>
-);
 
 export default function TourneeInstellen({ stap }: { stap: number }) {
   const bevestig = useBevestig();
@@ -153,6 +140,7 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
       rondes,
       minigames,
       winkel: true,
+      finale: true,
       setIds: [...gekozen],
       startKaarten: startKaarten.map(naarKaartInfo),
     };
@@ -279,7 +267,11 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
           <fieldset className="kale-groep modustegels">
             <legend className="visueel-verborgen">Tourkaart</legend>
             {Object.values(BORDEN).map((b) => (
-              <label key={b.id} className="modustegel" style={{ '--k': kleurVar('groen') } as CSSProperties}>
+              <label
+                key={b.id}
+                className="modustegel bordtegel"
+                style={{ '--k': b.kleur === 'rood' ? 'var(--rood)' : kleurVar(b.kleur) } as CSSProperties}
+              >
                 <input
                   type="radio"
                   className="visueel-verborgen"
@@ -288,23 +280,14 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
                   checked={bord === b.id}
                   onChange={() => setBord(b.id)}
                 />
-                <TourIcoon />
+                <BordPlaatje bord={b} />
                 <strong>
                   {b.naam} <span className="moeilijkheid">{b.moeilijkheid}</span>
                 </strong>
-                <span className="klein-tekst">
-                  {b.vakken.length - 6} vakken · kortere route over de dansvloer · gouden plaat {b.plaatPrijs} munten.
+                <span className="bordtegel-tekst">
+                  {b.uitleg}
+                  <span className="klein-tekst">{b.kenmerken}</span>
                 </span>
-              </label>
-            ))}
-            {LATER.map((b) => (
-              <label key={b.naam} className="modustegel uit" style={{ '--k': 'var(--gedempt)' } as CSSProperties}>
-                <input type="radio" className="visueel-verborgen" name="bord" value={b.naam} disabled />
-                <TourIcoon />
-                <strong>
-                  {b.naam} <span className="moeilijkheid">{b.moeilijkheid}</span>
-                </strong>
-                <span className="klein-tekst">{b.tekst} Komt later.</span>
               </label>
             ))}
           </fieldset>

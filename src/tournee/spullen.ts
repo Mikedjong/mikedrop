@@ -28,3 +28,6 @@ export const zoekSpul = (id: string) => SPULLEN.find((s) => s.id === id);
 
 /** Het goedkoopste spul: met minder munten heeft stoppen geen zin. */
 export const GOEDKOOPSTE = Math.min(...SPULLEN.map((s) => s.prijs));
+
+/** Bij de Foodtrucks kies je een van deze spullen gratis. Geen platenroof: die is daarvoor te sterk. */
+export const GRATIS_SPULLEN: SpulId[] = SPULLEN.filter((s) => s.id !== 'roof').map((s) => s.id);
