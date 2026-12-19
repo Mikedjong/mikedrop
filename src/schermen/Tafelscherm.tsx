@@ -20,6 +20,7 @@ import { useSchermAan } from '../onderdelen/useSchermAan';
 import { naamVan, SpelerNaam } from '../onderdelen/Team';
 import { kleurVar, spelerKleur } from '../onderdelen/kleuren';
 import Woordmerk from '../onderdelen/Woordmerk';
+import { PasIn, TvVlak } from '../onderdelen/TvVlak';
 import { ga } from '../router';
 
 const QrCode = lazy(() => import('../onderdelen/QrCode'));
@@ -195,8 +196,11 @@ export function TafelLive({ code, bijWeg }: { code: string; bijWeg?: () => void 
     );
   }
 
-  if (tour) return <TourneeTafel code={code} staat={tour} verbinding={verbinding} />;
-  return staat && <TafelBeeld code={code} staat={staat} verbinding={verbinding} />;
+  return (
+    <TvVlak>
+      {tour ? <TourneeTafel code={code} staat={tour} verbinding={verbinding} /> : staat && <TafelBeeld code={code} staat={staat} verbinding={verbinding} />}
+    </TvVlak>
+  );
 }
 
 function TafelBeeld({ code, staat, verbinding }: { code: string; staat: PubliekeStaat; verbinding: Verbinding }) {
@@ -258,72 +262,76 @@ function TafelBeeld({ code, staat, verbinding }: { code: string; staat: Publieke
       </div>
 
       <div className="tafelscherm-inhoud">
-        {winnaar && staat.winnaarTonen ? (
-          <section className={`kaart knoppen winnaar tafelscherm-winnaar${verseWinnaar ? ' opbouw' : ''}`} aria-labelledby={`${id}-winnaar`}>
-            <Confetti aantal={80} na={verseWinnaar ? 1.6 : 0} />
-            {verseWinnaar && (
-              <p className="winnaar-intro" aria-hidden="true">
-                En de winnaar is…
+        <PasIn>
+          {winnaar && staat.winnaarTonen ? (
+            <section className={`kaart knoppen winnaar tafelscherm-winnaar${verseWinnaar ? ' opbouw' : ''}`} aria-labelledby={`${id}-winnaar`}>
+              <Confetti aantal={80} na={verseWinnaar ? 1.6 : 0} />
+              {verseWinnaar && (
+                <p className="winnaar-intro" aria-hidden="true">
+                  En de winnaar is…
+                </p>
+              )}
+              <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+              </svg>
+              <h2 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
+                <SpelerNaam s={winnaar} /> wint!
+              </h2>
+              <p className="winnaar-manier" style={{ margin: 0 }}>
+                {staat.winnaar!.manier === 'kaarten'
+                  ? `Gewonnen met kaarten · ${aantal(winnaar.tijdlijn.length, 'kaart', 'kaarten')} in de tijdlijn`
+                  : `Gewonnen met munten · ${winnaar.munten} munten`}
               </p>
-            )}
-            <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
-              <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
-            </svg>
-            <h2 className="paginatitel" id={`${id}-winnaar`} style={{ margin: 0 }}>
-              <SpelerNaam s={winnaar} /> wint!
-            </h2>
-            <p className="winnaar-manier" style={{ margin: 0 }}>
-              {staat.winnaar!.manier === 'kaarten'
-                ? `Gewonnen met kaarten · ${aantal(winnaar.tijdlijn.length, 'kaart', 'kaarten')} in de tijdlijn`
-                : `Gewonnen met munten · ${winnaar.munten} munten`}
-            </p>
-            <h3 className="label">Eindstand</h3>
-            <ol className="eindstand">
-              {stand2.map((s) => (
-                <li key={s.id}>
-                  <SpelerNaam s={s} />: {aantal(s.tijdlijn.length, 'kaart', 'kaarten')} · {aantal(s.munten, 'munt', 'munten')}
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : (
-          <Tafel groot stand={stand} />
-        )}
-
-        <aside className="tafelscherm-zij" aria-label="Meedoen">
-          <div className="qr-plek">
-            <Suspense fallback={<div className="qrcode" />}>
-              <QrCode tekst={meedoenLink(code)} label="QR-code om mee te spelen" />
-            </Suspense>
-          </div>
-          <p className="spelcode" aria-label={`Spelcode ${code.split('').join(' ')}`}>
-            {toonCode(code)}
-          </p>
-          <p className="klein-tekst" style={{ margin: 0, textAlign: 'center' }}>
-            Scan om mee te spelen op je eigen telefoon
-          </p>
-          <p className="klein-tekst" style={{ margin: 0, textAlign: 'center' }}>
-            Doel: {staat.regels.doelKaarten} kaarten of {staat.regels.doelMunten} munten
-          </p>
-          {staat.hints.length > 0 && (
-            <div className="hints">
-              {staat.hints.map((h, i) => (
-                <div key={i} className="hint">
-                  <span className="label">{h.naam}</span>
-                  <p className="hint-tekst" aria-hidden="true">
-                    {h.woorden.map((woord, j) => (
-                      <span key={j} className="hint-woord">
-                        {woord}
-                      </span>
-                    ))}
-                  </p>
-                  <span className="visueel-verborgen">{h.voorlezen}</span>
-                </div>
-              ))}
-            </div>
+              <h3 className="label">Eindstand</h3>
+              <ol className="eindstand">
+                {stand2.map((s) => (
+                  <li key={s.id}>
+                    <SpelerNaam s={s} />: {aantal(s.tijdlijn.length, 'kaart', 'kaarten')} · {aantal(s.munten, 'munt', 'munten')}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : (
+            <Tafel groot stand={stand} />
           )}
-        </aside>
+        </PasIn>
+
+        <PasIn>
+          <aside className="tafelscherm-zij" aria-label="Meedoen">
+            <div className="qr-plek">
+              <Suspense fallback={<div className="qrcode" />}>
+                <QrCode tekst={meedoenLink(code)} label="QR-code om mee te spelen" />
+              </Suspense>
+            </div>
+            <p className="spelcode" aria-label={`Spelcode ${code.split('').join(' ')}`}>
+              {toonCode(code)}
+            </p>
+            <p className="klein-tekst" style={{ margin: 0, textAlign: 'center' }}>
+              Scan om mee te spelen op je eigen telefoon
+            </p>
+            <p className="klein-tekst" style={{ margin: 0, textAlign: 'center' }}>
+              Doel: {staat.regels.doelKaarten} kaarten of {staat.regels.doelMunten} munten
+            </p>
+            {staat.hints.length > 0 && (
+              <div className="hints">
+                {staat.hints.map((h, i) => (
+                  <div key={i} className="hint">
+                    <span className="label">{h.naam}</span>
+                    <p className="hint-tekst" aria-hidden="true">
+                      {h.woorden.map((woord, j) => (
+                        <span key={j} className="hint-woord">
+                          {woord}
+                        </span>
+                      ))}
+                    </p>
+                    <span className="visueel-verborgen">{h.voorlezen}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+        </PasIn>
       </div>
     </main>
   );

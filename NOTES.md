@@ -8,7 +8,8 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Door Mike goedgekeurd.
 - **Tournee T7 (online):** gebouwd en door Mike goedgekeurd op 19 december 2026; de nieuwe Firebase-regels staan in Firebase.
 - **Tv zonder typen (`docs/bouwplan-tv.md`):** TV1 (vast adres `/tv`, koppelen, “Op tv tonen”) gebouwd, live en goedgekeurd op 19 december 2026: koppelen, tonen en vanzelf volgen werkten op de tv in de bar. De oudere Samsung UE55M5520 (2017) kan de app niet draaien (browser te oud) en wordt niet gebruikt.
-- **Volgende stap:** TV2 (beeld geschikt voor tv).
+- **TV2 (beeld geschikt voor tv):** gebouwd op 19 december 2026, **nog niet op een tv getest**. Gecontroleerd in de ingebouwde browser op 1280×720 en 1920×1080; het gedrag van oudere browsers (Chromium 94) is niet nagebootst.
+- **Volgende stap:** TV2 op Mikes tv testen, daarna TV3 (afronden).
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden
@@ -36,6 +37,8 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 | `src/online/tourneeProtocol.ts`, `useTourneeHost.ts`, `useKamer.ts` | Tournee online: openbare stand, zetten van gasten, gedeelde kamer (getest) |
 | `src/schermen/TourneeMee.tsx`, `TourneeTafel.tsx`, `src/tournee/OnlineDelen.tsx` | Telefoon van een gast en groot scherm in Tournee |
 | `src/online/tv.ts`, `src/schermen/TvScherm.tsx`, `Koppelen.tsx`, `TvKaart.tsx` | Tv zonder typen: codes en opslag (getest), tv-scherm, koppelen, “Op tv tonen” |
+| `src/onderdelen/TvVlak.tsx`, `tvMaat.ts` | Groot scherm zonder scrollen: ontwerpvlak van 1280×720 dat meeschaalt; `PasIn` verkleint een blok dat niet past |
+| `src/onderdelen/pijltjes.ts` | Tv-pagina bedienen met pijltjes en OK |
 | `database.rules.json` | Firebase-regels (testen: `npm run test:regels`, alleen met toestemming) |
 
 ## Hoe de spelstatus werkt
@@ -79,6 +82,10 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - Minigames: na elke ronde, ook de laatste; standaard aan. Gelijk bij "dichtst bij" deelt de plaats. Ingetikte antwoorden staan niet in de acties, alleen op het scherm (blijven staan na Ongedaan maken).
 - Valstrik: blijft de hele tour liggen (hij kost 6 en levert 5 per keer op), één per vak, zichtbaar voor iedereen; je eigen valstrik kost niets.
 - Alle UI volgens Modern Web Guidance; bij "minder beweging" geen animaties.
+
+## Groot scherm (TV2)
+- Vanaf 900 breed, 500 hoog en liggend geldt het ontwerpvlak; telefoons houden het gewone, scrollende scherm. Maten voor het grote scherm staan in `styles.css` onder `.tv-vlak.aan`.
+- Tv’s van 2023 draaien Chromium 94. Daarom: schalen met `transform`, terugval in `@supports not (…)` voor `color-mix` en voor losse `translate`/`rotate`, en `build.target` in `vite.config.ts`. **Nieuwe stijl op de tv-schermen met `color-mix` of `translate` heeft ook een terugval nodig.** `:has`, `@container` en `dvh` werken daar niet.
 
 ## Bekende bugs en open punten
 - iPhone als **host** niet getest (installeren via Safari, Spotify-login, scannen, PDF). iPhone als gast werkt.

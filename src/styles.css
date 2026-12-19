@@ -1692,7 +1692,7 @@ progress::-moz-progress-bar {
     rotate: 0deg;
   }
   to {
-    translate: 0 110vh;
+    translate: 0 var(--val, 110vh);
     rotate: var(--draai);
   }
 }
@@ -3162,7 +3162,8 @@ input[type='range'].volume:focus-visible {
   display: grid;
   grid-template-rows: auto 1fr;
   gap: 16px;
-  min-block-size: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   padding: 16px clamp(12px, 2.5vw, 32px);
 }
 
@@ -3696,6 +3697,10 @@ input[type='range'].volume:focus-visible {
 
 .tourkaart .gouden-plaat {
   pointer-events: none;
+}
+
+.tourkaart :is(.pion, .gouden-plaat, .valstrik, .gekozen-vak) {
+  translate: var(--x) var(--y);
 }
 
 .tourkaart .gouden-plaat {
@@ -4814,4 +4819,431 @@ html:has(.tour-spelersbalk) {
   display: flex;
   align-items: center;
   cursor: pointer;
+}
+
+/* ---------- TV2: het grote scherm zonder scrollen (docs/bouwplan-tv.md) ---------- */
+
+/* Op een telefoon doen het vlak en PasIn niets. */
+.tv-vlak,
+.pas-in,
+.pas-in > div {
+  display: contents;
+}
+
+/* Ontwerpvlak van 1280×720 dat meeschaalt met het scherm (TvVlak.tsx). */
+.tv-vlak.aan {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--tv-b);
+  height: var(--tv-h);
+  overflow: hidden;
+  transform: scale(var(--tv-s));
+  transform-origin: 0 0;
+  --val: calc(var(--tv-h) + 40px);
+}
+
+.tv-vlak.aan {
+  & .pas-in {
+    display: block;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Past de inhoud niet, dan wordt dit blok in zijn geheel kleiner (PasIn). */
+  & .pas-in > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100%;
+    transform-origin: 0 0;
+  }
+
+  /* Ruime rand: veel tv's snijden de buitenste paar procent af. */
+  & .tafelscherm {
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 28px 48px;
+  }
+
+  & .tafelscherm-kop .woordmerk {
+    font-size: 20px;
+  }
+
+  & .tafelscherm-naam {
+    font-size: 36px;
+  }
+
+  & .tafelscherm-kop .klein-tekst {
+    font-size: 16px;
+  }
+
+  & .tafelscherm-inhoud {
+    grid-template-columns: minmax(0, 1fr) 232px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  /* -- Het gewone spel -- */
+
+  & .tafelscherm-zij {
+    align-content: start;
+    justify-items: center;
+    gap: 8px;
+    padding: 14px;
+    text-align: center;
+
+    & .qr-plek,
+    & .hints {
+      justify-self: stretch;
+    }
+
+    & .qrcode {
+      inline-size: 180px;
+    }
+
+    & .spelcode {
+      font-size: 19px;
+      letter-spacing: 0.02em;
+    }
+
+    & .klein-tekst {
+      font-size: 15px;
+    }
+  }
+
+  & .tafel.groot {
+    align-content: space-between;
+    gap: 10px;
+    padding: 12px;
+
+    & .tafel-stoelen {
+      flex-wrap: nowrap;
+      align-items: stretch;
+    }
+
+    & .stoel {
+      flex: 1 1 0;
+      padding: 8px;
+    }
+
+    & .stoel-avatar {
+      inline-size: 40px;
+      block-size: 40px;
+    }
+
+    & .stoel-legt {
+      font-size: 14px;
+    }
+
+    & .stoel-tellers {
+      font-size: 16px;
+    }
+
+    & .stoel-tijdlijn {
+      margin-block-start: 6px;
+    }
+
+    & .stoel-tijdlijn li {
+      max-inline-size: 104px;
+    }
+
+    & .stoel-tl-jaar {
+      font-size: 16px;
+    }
+
+    & .stoel-tl-artiest {
+      font-size: 13px;
+    }
+
+    /* Veel kaarten op tafel: alleen de jaartallen, die lees je vanaf de bank. */
+    &.vol .stoel-tl-artiest {
+      display: none;
+    }
+
+    & .tafel-stapel-kaarten,
+    & .tafel-weg-kaarten {
+      inline-size: 88px;
+    }
+
+    & .tafel-kaart {
+      inline-size: 156px;
+    }
+
+    & .tafel-plek {
+      min-block-size: 220px;
+    }
+
+    & .tafel-kaart-jaar {
+      font-size: 46px;
+    }
+
+    & .tafel-kaart-titel {
+      font-size: 15px;
+    }
+
+    & .tafel-kaart-artiest {
+      font-size: 14px;
+    }
+
+    & .tafel-kaart-rug .tafel-stempel {
+      font-size: 28px;
+    }
+
+    & .tafel-stapel .tafel-stempel {
+      font-size: 16px;
+    }
+
+    & .tafel-weg-jaar {
+      font-size: 20px;
+    }
+
+    & .tafel-uitslag strong {
+      font-size: 32px;
+    }
+
+    & .tafel-uitslag span,
+    & .tafel-bijschrift {
+      font-size: 15px;
+    }
+  }
+
+  & .tafelscherm-winnaar {
+    align-content: center;
+    gap: 8px;
+  }
+
+  & .mikedrop {
+    font-size: 88px;
+  }
+
+  /* -- Tournee -- */
+
+  & .tourtafel .tafelscherm-inhoud {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  }
+
+  /* De hele kaart, zo hoog als er ruimte is. */
+  & .tourtafel .tourkaart-vlak {
+    min-height: 0;
+  }
+
+  & .tourtafel .tourkaart {
+    block-size: 100%;
+    max-block-size: none;
+  }
+
+  & .tourtafel-zij {
+    gap: 10px;
+
+    & .beurtpaneel {
+      gap: 8px;
+      padding: 14px;
+    }
+
+    & .tourtafel-tekst {
+      font-size: 19px;
+    }
+
+    & .equalizer {
+      block-size: 64px;
+    }
+
+    & .tournieuws {
+      gap: 6px;
+
+      & li {
+        padding: 6px 12px;
+      }
+    }
+
+    & .onthulling {
+      gap: 4px;
+      padding: 12px;
+    }
+
+    & .onthul-jaar {
+      font-size: 72px;
+    }
+
+    & .onthul-titel {
+      font-size: 19px;
+    }
+
+    & .onthul-artiest {
+      font-size: 16px;
+    }
+
+    & .stand :is(th, td) {
+      padding-block: 3px;
+    }
+
+    /* Minigame-uitslag: antwoorden naast elkaar en even geen meedoen-code. */
+    &.uitslag .tour-antwoorden {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 14px;
+      font-size: 14px;
+    }
+
+    &.uitslag .tourtafel-meedoen {
+      display: none;
+    }
+
+    & .tourtafel-meedoen {
+      grid-template-columns: 96px 1fr;
+      padding: 10px;
+
+      & .qrcode {
+        inline-size: 96px;
+      }
+    }
+  }
+
+  /* -- Het wachtscherm -- */
+
+  & .tvscherm {
+    height: 100%;
+    min-height: 0;
+    gap: 12px;
+    padding: 28px 48px;
+  }
+
+  & .tvscherm .woordmerk {
+    font-size: 30px;
+  }
+}
+
+/* ---- Terugval voor oudere tv-browsers (tv's van 2023: Chromium 94) ---- */
+
+/* Zonder color-mix (vóór Chromium 111): effen kleuren, zonder zachte gloed. */
+@supports not (color: color-mix(in oklab, red 50%, blue)) {
+  .knop.secundair {
+    border: 2px solid var(--blauw);
+  }
+
+  .tafel {
+    background: #120f24;
+  }
+
+  .stoel.aan-beurt {
+    box-shadow: 0 0 0 2px var(--k);
+  }
+
+  .stoel-avatar,
+  .stoel-kaartjes,
+  .stoel-tijdlijn li {
+    background: var(--achtergrond);
+  }
+
+  .tafel-kaart-rug {
+    background: #1d1838;
+    box-shadow: 0 0 24px var(--spelerkleur, var(--violet));
+  }
+
+  .tafel-kaart-voor {
+    box-shadow: 0 0 24px var(--jaarkleur);
+  }
+
+  .tafel-kaart-knop svg {
+    box-shadow: 0 0 14px var(--violet);
+  }
+
+  .tafel-stapel.trekbaar .tafel-rug:not(.laag2, .laag3) {
+    box-shadow: 0 0 18px var(--oranje);
+  }
+
+  .tafelscherm-naam,
+  .onthul-jaar,
+  .winnaar .paginatitel {
+    text-shadow: none;
+  }
+
+  .onthulling {
+    background: var(--vlak);
+    box-shadow: 0 0 24px var(--jaarkleur, var(--goud));
+  }
+
+  .winnaar {
+    border: 2px solid var(--spelerkleur);
+    background: var(--vlak);
+    box-shadow: none;
+  }
+
+  .stand tr.aan-beurt > * {
+    background: var(--rand);
+  }
+
+  .beurtpaneel {
+    box-shadow: none;
+  }
+
+  .verrassingskaart {
+    background: var(--vlak);
+    box-shadow: none;
+  }
+
+  .tournieuws .finale {
+    box-shadow: 0 0 14px var(--roze);
+  }
+
+  .tourkaart .gebied rect {
+    fill: #191634;
+    stroke: var(--rand);
+  }
+}
+
+/* Zonder losse translate, rotate en scale (vóór Chromium 104): hetzelfde met transform. */
+@supports not (translate: 0px) {
+  .woordmerk-stempel {
+    transform: rotate(-6deg);
+  }
+
+  .tourkaart :is(.pion, .gouden-plaat, .valstrik, .gekozen-vak) {
+    transform: translate(var(--x), var(--y));
+  }
+
+  .eq-balk {
+    transform: scaleY(0.12);
+  }
+
+  .equalizer.aan .eq-balk {
+    transform: scaleY(var(--h));
+  }
+
+  .tafel-kaart-voor,
+  .tafel-kaart.omgedraaid .tafel-kaart-binnen {
+    transform: rotateY(180deg);
+  }
+
+  .mikedrop,
+  .plaatfeest {
+    transform: rotate(-5deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tourkaart .pion {
+      transition: transform 0.24s ease-out;
+    }
+
+    .tourkaart .gouden-plaat {
+      transition: transform 0.9s ease-in-out;
+    }
+
+    .tafel-kaart-binnen {
+      transition: transform 0.7s;
+    }
+  }
+
+  /* Minder beweging: de voorkant ligt gewoon bovenop, niet omgedraaid. */
+  @media (prefers-reduced-motion: reduce) {
+    .tafel-kaart-voor,
+    .tafel-kaart.omgedraaid .tafel-kaart-binnen {
+      transform: none;
+    }
+  }
 }

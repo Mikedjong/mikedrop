@@ -125,7 +125,7 @@ export function Confetti({ aantal = 48, na = 0 }: { aantal?: number; /** Seconde
           className="confetti-stuk"
           style={
             {
-              '--x': `${s.x}vw`,
+              '--x': `${s.x}%`,
               '--vertraging': `${s.vertraging}s`,
               '--duur': `${s.duur}s`,
               '--draai': `${s.draai}deg`,

@@ -6,6 +6,8 @@ import { firebaseConfig, koppelLink } from '../online/config';
 import { volg, type Verbinding } from '../online/db';
 import { toonCode } from '../online/protocol';
 import { eigenTvCode, leesTvStand, spelOpTv, tvPad, type TvStand } from '../online/tv';
+import { usePijltjes } from '../onderdelen/pijltjes';
+import { TvVlak } from '../onderdelen/TvVlak';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import Woordmerk from '../onderdelen/Woordmerk';
 import { NIEUWE_VERSIE, nieuweVersieKlaar } from '../serviceWorker';
@@ -37,6 +39,7 @@ function onthoudCode(): string {
 
 function Tv() {
   useSchermAan();
+  usePijltjes();
   const [code] = useState(onthoudCode);
   const [gestart, setGestart] = useState(false);
   const [stand, setStand] = useState<TvStand | null>(null);
@@ -100,84 +103,86 @@ function Tv() {
   const qr = geladen && (!stand || toonQr);
 
   return (
-    <main className="tvscherm">
-      <Woordmerk />
-      <h1 className="paginatitel">{gestart ? 'Wachten op een spel' : 'Druk op OK om te beginnen'}</h1>
+    <TvVlak>
+      <main className="tvscherm">
+        <Woordmerk />
+        <h1 className="paginatitel">{gestart ? 'Wachten op een spel' : 'Druk op OK om te beginnen'}</h1>
 
-      {!gestart && (
-        <>
-          <button
-            ref={knop}
-            type="button"
-            className="knop groot"
-            onClick={() => {
-              setGestart(true);
-              // Beeldvullend als het kan; anders gewoon in het venster.
-              document.documentElement.requestFullscreen?.().catch(() => {});
-            }}
-          >
-            Start
-          </button>
-          <p className="klein-tekst">
-            {klaar ? 'Er staat al een spel klaar. ' : ''}Het beeld gaat op volledig scherm en het geluid staat aan.
-          </p>
-        </>
-      )}
-
-      <div role="status">
-        {netGekoppeld && (
-          <div className="melding info">
-            Telefoon gekoppeld. Tik in het spel op <strong>Op tv tonen</strong>.
-          </div>
-        )}
-        {verbinding === 'weg' && <div className="melding fout">Geen verbinding. Ik probeer het opnieuw…</div>}
-        {verbinding === 'geweigerd' && (
-          <div className="melding fout">De tv mag de koppeling niet lezen. Staan de nieuwe regels in Firebase?</div>
-        )}
-      </div>
-
-      {verbinding === 'geweigerd' && (
-        <button type="button" className="knop secundair" onClick={() => location.reload()}>
-          Opnieuw proberen
-        </button>
-      )}
-
-      {!geladen && verbinding !== 'geweigerd' && <p className="klein-tekst">Verbinden…</p>}
-
-      {qr && (
-        <section className="tv-koppel" aria-label="Tv koppelen">
-          <Suspense fallback={<div className="qrcode" />}>
-            <QrCode tekst={koppelLink(code)} label="QR-code om deze tv te koppelen" />
-          </Suspense>
-          <div>
-            <p className="tv-koppel-kop">Koppel deze tv aan je telefoon</p>
-            <p>Alleen voor de host: scan met je telefoon. Eén keer is genoeg.</p>
-            <p>Bewaar daarna deze pagina als bladwijzer.</p>
-            <p className="klein-tekst">Tv-code {toonCode(code)}</p>
-          </div>
-        </section>
-      )}
-
-      {geladen && stand && (
-        <>
-          {!toonQr && gestart && !netGekoppeld && (
-            <p>
-              Tik in het spel op je telefoon op <strong>Op tv tonen</strong>.
+        {!gestart && (
+          <>
+            <button
+              ref={knop}
+              type="button"
+              className="knop groot"
+              onClick={() => {
+                setGestart(true);
+                // Beeldvullend als het kan; anders gewoon in het venster.
+                document.documentElement.requestFullscreen?.().catch(() => {});
+              }}
+            >
+              Start
+            </button>
+            <p className="klein-tekst">
+              {klaar ? 'Er staat al een spel klaar. ' : ''}Het beeld gaat op volledig scherm en het geluid staat aan.
             </p>
+          </>
+        )}
+
+        <div role="status">
+          {netGekoppeld && (
+            <div className="melding info">
+              Telefoon gekoppeld. Tik in het spel op <strong>Op tv tonen</strong>.
+            </div>
           )}
-          <button
-            ref={gestart ? knop : undefined}
-            type="button"
-            className="knop secundair klein"
-            onClick={() => {
-              setNetGekoppeld(false);
-              setToonQr(!toonQr);
-            }}
-          >
-            {toonQr ? 'QR-code verbergen' : 'Andere telefoon koppelen'}
+          {verbinding === 'weg' && <div className="melding fout">Geen verbinding. Ik probeer het opnieuw…</div>}
+          {verbinding === 'geweigerd' && (
+            <div className="melding fout">De tv mag de koppeling niet lezen. Staan de nieuwe regels in Firebase?</div>
+          )}
+        </div>
+
+        {verbinding === 'geweigerd' && (
+          <button type="button" className="knop secundair" onClick={() => location.reload()}>
+            Opnieuw proberen
           </button>
-        </>
-      )}
-    </main>
+        )}
+
+        {!geladen && verbinding !== 'geweigerd' && <p className="klein-tekst">Verbinden…</p>}
+
+        {qr && (
+          <section className="tv-koppel" aria-label="Tv koppelen">
+            <Suspense fallback={<div className="qrcode" />}>
+              <QrCode tekst={koppelLink(code)} label="QR-code om deze tv te koppelen" />
+            </Suspense>
+            <div>
+              <p className="tv-koppel-kop">Koppel deze tv aan je telefoon</p>
+              <p>Alleen voor de host: scan met je telefoon. Eén keer is genoeg.</p>
+              <p>Bewaar daarna deze pagina als bladwijzer.</p>
+              <p className="klein-tekst">Tv-code {toonCode(code)}</p>
+            </div>
+          </section>
+        )}
+
+        {geladen && stand && (
+          <>
+            {!toonQr && gestart && !netGekoppeld && (
+              <p>
+                Tik in het spel op je telefoon op <strong>Op tv tonen</strong>.
+              </p>
+            )}
+            <button
+              ref={gestart ? knop : undefined}
+              type="button"
+              className="knop secundair klein"
+              onClick={() => {
+                setNetGekoppeld(false);
+                setToonQr(!toonQr);
+              }}
+            >
+              {toonQr ? 'QR-code verbergen' : 'Andere telefoon koppelen'}
+            </button>
+          </>
+        )}
+      </main>
+    </TvVlak>
   );
 }

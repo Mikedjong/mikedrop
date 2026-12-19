@@ -85,6 +85,9 @@ export function Tafel({
   const aanBeurt = stand.spelers[stand.beurt];
   const doelNaam = (id: string | null) => (vlucht === 'vliegt' && stand.naar === id ? NAAM : undefined);
   const nieuw = onthuld && geland && stand.naar ? stand.kaart : null;
+  // Veel kaarten op tafel: het grote scherm toont dan alleen de jaartallen.
+  const meeste = Math.max(0, ...stand.spelers.map((s) => g.tijdlijnVan(s).length));
+  const vol = groot && (meeste > 10 || (stand.spelers.length > 4 && meeste > 4));
 
   const stoel = (s: TafelSpeler) => (
     <Stoel
@@ -161,7 +164,7 @@ export function Tafel({
   const bovenopWeg = onthuld && geland && stand.naar === null ? stand.kaart : null;
 
   return (
-    <div ref={scope} className={`tafel${groot ? ' groot' : ''}`}>
+    <div ref={scope} className={`tafel${groot ? ' groot' : ''}${vol ? ' vol' : ''}`}>
       <ul className="tafel-stoelen boven" role="list" aria-label={groot ? 'Spelers aan de overkant' : 'De andere spelers'}>
         {boven.map(stoel)}
       </ul>

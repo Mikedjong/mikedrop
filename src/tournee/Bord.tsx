@@ -141,7 +141,21 @@ function PlekTekst({ naam, uitleg, x, y }: { naam: string; uitleg: string[]; x: 
   );
 }
 
-export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record<string, number>; kies?: VakKiezen | null }) {
+/** Plek op het bord als CSS-variabelen, zodat oudere tv-browsers een terugval kunnen gebruiken. */
+const op = (x: number, y: number) => ({ '--x': `${x}px`, '--y': `${y}px` }) as CSSProperties;
+
+export default function Bord({
+  t,
+  posities,
+  kies,
+  heleKaart,
+}: {
+  t: Beeld;
+  posities: Record<string, number>;
+  kies?: VakKiezen | null;
+  /** Groot scherm: altijd het hele bord, zonder camera en knop. */
+  heleKaart?: boolean;
+}) {
   const bord = BORDEN[t.bordId];
   const einde = t.fase.soort === 'einde' || t.fase.soort === 'bonus';
   const straal = bord.straal ?? 20;
@@ -164,7 +178,7 @@ export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record
 
   const [x0, y0, w, h] = bord.viewBox;
   const nodig = cameraZoom(w, breedte);
-  const kanZoomen = nodig > 1 && !einde;
+  const kanZoomen = nodig > 1 && !einde && !heleKaart;
   const zoom = kanZoomen && !heel ? nodig : 1;
 
   // De camera volgt wie aan de beurt is (ook tijdens het lopen), zonder buiten het bord te kijken.
@@ -238,7 +252,7 @@ export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record
               <g
                 key={val.vak}
                 className="valstrik"
-                style={{ '--k': kleurVar(spelerNeon(Math.max(0, i))), translate: `${v.x - 10}px ${v.y + 14}px` } as CSSProperties}
+                style={{ '--k': kleurVar(spelerNeon(Math.max(0, i))), ...op(v.x - 10, v.y + 14) } as CSSProperties}
               >
                 <g className="valstrik-lijf">
                   <path d="M0 -14 L14 11 H-14 Z" />
@@ -247,10 +261,10 @@ export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record
               </g>
             );
           })}
-          {kies && <circle className="gekozen-vak" r={28} style={{ translate: `${bord.vakken[kies.vak].x}px ${bord.vakken[kies.vak].y}px` }} />}
+          {kies && <circle className="gekozen-vak" r={28} style={op(bord.vakken[kies.vak].x, bord.vakken[kies.vak].y)} />}
 
           {/* De gouden plaat: een plaatje met gloed bovenop zijn vak. Verhuist hij, dan zweeft hij erheen. */}
-          <g className="gouden-plaat" style={{ translate: `${plaat.x + 17}px ${plaat.y + 17}px` }}>
+          <g className="gouden-plaat" style={op(plaat.x + 17, plaat.y + 17)}>
             <circle r={13} className="plaat-rand" />
             <circle r={4} className="plaat-midden" />
           </g>
@@ -267,7 +281,7 @@ export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record
                 style={
                   {
                     '--k': kleurVar(spelerNeon(i)),
-                    translate: `${v.x + dx}px ${v.y + dy}px`,
+                    ...op(v.x + dx, v.y + dy),
                   } as CSSProperties
                 }
               >

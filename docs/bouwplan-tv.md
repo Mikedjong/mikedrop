@@ -1,6 +1,6 @@
 # Bouwplan: Mike Drop op de tv zonder typen
 
-Plan van 19 december 2026. ✅ TV1 gebouwd en op de tv getest; TV2 en TV3 nog niet. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
+Plan van 19 december 2026. ✅ TV1 gebouwd en op de tv getest; TV2 gebouwd, nog niet op een tv getest; TV3 nog niet. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
 
 ## Doel
 Het gewone spel en Tournee op de tv krijgen zonder elke keer een adres met een spelcode te typen.
@@ -58,6 +58,8 @@ Een volgend spel of een volgende tour op dezelfde avond verschijnt vanzelf.
 - Terugval voor oudere tv-browsers. De app gebruikt op 42 plekken `color-mix` (vanaf Chromium 111); tv's van Samsung en LG uit 2024 en ouder hebben een oudere browser (2024: 108, 2023: 94). Doel: tv's vanaf 2023 zien er goed uit.
 
 **Klaar als:** beide spellen zijn goed leesbaar op Mikes tv, en getest op beide formaten.
+
+**Stand 19 december 2026:** gebouwd en op beide formaten bekeken in een browser op de pc. Nog te doen: testen op Mikes tv. Hoe het werkt staat in `NOTES.md` (Groot scherm).
 
 ### TV3. Afronden
 Korte uitleg in de app per soort tv (bladwijzer of startpagina), privacydocument en Privacy-scherm (tv-code), `docs/online.md`, `docs/firebase-instellen.md`, `NOTES.md` en `CLAUDE.md`, en de build testen met `vite preview`.

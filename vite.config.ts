@@ -69,6 +69,10 @@ export default defineConfig(({ command, isPreview, mode }) => ({
   // Op GitHub Pages draait de app onder /mikedrop/, lokaal gewoon onder /.
   // Lokaal ontwikkelen op /, de gebouwde versie (en ite preview) op /mikedrop/.
   base: command === 'build' || isPreview ? '/mikedrop/' : '/',
+  build: {
+    // Tv-browsers van 2023 zijn Chromium 94: nesting en moderne media queries omzetten.
+    target: ['chrome94', 'edge111', 'firefox114', 'safari16.4'],
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,
