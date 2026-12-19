@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
 import { BORDEN, MUNTVAK, PECHVAK, PLEKKEN, type Bord as BordData, type Vak, type VakSoort } from './borden';
-import { afstand, isFinale, type Toestand } from './motor';
+import { afstand, isFinale, type Beeld, type Toestand } from './motor';
 
 export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: string }> = {
   start: { kleur: 'var(--tekst)', label: 'Start', naam: 'Start' },
@@ -61,13 +61,13 @@ export function cameraMidden(viewBox: [number, number, number, number], zoom: nu
 }
 
 /** Hoeveel vakken het nog is tot de gouden plaat, over de routes die deze speler kan betalen. */
-export function totPlaat(t: Toestand, vak: number, munten: number): number {
+export function totPlaat(t: Pick<Toestand, 'bordId' | 'plaatVak'>, vak: number, munten: number): number {
   const af = afstand(t.bordId, vak, t.plaatVak, munten);
   return af < Infinity ? af : afstand(t.bordId, vak, t.plaatVak);
 }
 
 /** Korte beschrijving van het bord voor schermlezers (het bord zelf is een plaatje). */
-function beschrijving(t: Toestand, posities: Record<string, number>): string {
+function beschrijving(t: Beeld, posities: Record<string, number>): string {
   const bord = BORDEN[t.bordId];
   const waar = t.spelers.map((s) => {
     const vak = posities[s.id] ?? s.vak;
@@ -87,7 +87,7 @@ function beschrijving(t: Toestand, posities: Record<string, number>): string {
 }
 
 /** Waar elke pion staat; pionnen op hetzelfde vak naast elkaar, wie aan de beurt is vooraan. */
-function pionPlekken(t: Toestand, posities: Record<string, number>, aanId: string | null) {
+function pionPlekken(t: Beeld, posities: Record<string, number>, aanId: string | null) {
   const perVak = new Map<number, number[]>();
   t.spelers.forEach((s, i) => {
     const vak = posities[s.id] ?? s.vak;
@@ -141,7 +141,7 @@ function PlekTekst({ naam, uitleg, x, y }: { naam: string; uitleg: string[]; x: 
   );
 }
 
-export default function Bord({ t, posities, kies }: { t: Toestand; posities: Record<string, number>; kies?: VakKiezen | null }) {
+export default function Bord({ t, posities, kies }: { t: Beeld; posities: Record<string, number>; kies?: VakKiezen | null }) {
   const bord = BORDEN[t.bordId];
   const einde = t.fase.soort === 'einde' || t.fase.soort === 'bonus';
   const straal = bord.straal ?? 20;

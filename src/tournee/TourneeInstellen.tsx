@@ -12,6 +12,7 @@ import { useBevestig } from '../onderdelen/Bevestig';
 import { enterBevestigt } from '../onderdelen/toetsen';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
 import { ga } from '../router';
+import { stopTourOnline } from '../online/useTourneeHost';
 import { BordPlaatje } from './Bord';
 import { BORDEN, type BordId } from './borden';
 import { MAX_SPELERS, MIN_SPELERS, RONDE_KEUZES, speelAf, type Actie, type Toestand } from './motor';
@@ -146,6 +147,8 @@ export default function TourneeInstellen({ stap }: { stap: number }) {
     };
     if (!speelAf([start])) return toonFout('Dit lukt niet: controleer de namen.');
     bewaarSpelersnamen(ingevuld);
+    // Een online tour van hiervoor stopt: de nieuwe krijgt een eigen spelcode.
+    void stopTourOnline();
     await bewaarTourneeActies([start]);
     stappenGezet = 0;
     ga('/tournee', true);

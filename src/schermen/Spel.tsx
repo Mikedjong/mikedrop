@@ -979,7 +979,7 @@ export default function Spel() {
         </section>
       )}
 
-      <OnlinePaneel t={t} online={online} bijToevoegen={voegGastToe} />
+      <OnlinePaneel spelers={t.spelers} online={online} bijToevoegen={voegGastToe} />
 
       {!winnaar && t.modus === 'teams' && (
         <details className="kaart spelersbeheer">

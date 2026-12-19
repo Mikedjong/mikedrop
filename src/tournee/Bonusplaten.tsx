@@ -4,7 +4,6 @@ import { beweging } from '../onderdelen/Effecten';
 import { speel } from '../onderdelen/geluid';
 import { kleurVar, type Neon } from '../onderdelen/kleuren';
 import { BONUSSEN, type BonusId, type BonusUitslag } from './bonus';
-import type { Toestand } from './motor';
 
 const KLEUR: Record<BonusId, Neon> = { muziek: 'violet', munten: 'goud', minigames: 'lime' };
 const EENHEID: Record<BonusId, [string, string]> = {
@@ -17,7 +16,7 @@ const TUSSEN = 0.9;
 /** Kan de browser zelf tellen (sibling-index)? Anders zet de app de index. */
 const SIBLING_INDEX = typeof CSS !== 'undefined' && CSS.supports('animation-delay: calc(sibling-index() * 0.1s)');
 
-export default function Bonusplaten({ t, bonussen, bijVerder }: { t: Toestand; bonussen: BonusUitslag[]; bijVerder: () => void }) {
+export default function Bonusplaten({ t, bonussen, bijVerder }: { t: { spelers: { id: string; naam: string }[] }; bonussen: BonusUitslag[]; bijVerder?: () => void }) {
   const naam = (id: string) => t.spelers.find((s) => s.id === id)?.naam ?? '';
   useEffect(() => {
     if (!beweging()) return;
@@ -59,9 +58,11 @@ export default function Bonusplaten({ t, bonussen, bijVerder }: { t: Toestand; b
           );
         })}
       </ol>
-      <button type="button" className="knop groot" onClick={bijVerder}>
-        En de winnaar is…
-      </button>
+      {bijVerder && (
+        <button type="button" className="knop groot" onClick={bijVerder}>
+          En de winnaar is…
+        </button>
+      )}
     </section>
   );
 }

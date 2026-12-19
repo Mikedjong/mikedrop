@@ -181,6 +181,12 @@ export type Toestand = {
   nieuws: Nieuws[];
 };
 
+/** Wat er van een tour nodig is om het bord te tekenen; de stand die gasten krijgen past hier ook in. */
+export type Beeld = Pick<Toestand, 'bordId' | 'aanBeurt' | 'plaatVak' | 'valstrikken' | 'dubbel' | 'ronde' | 'rondes' | 'finale'> & {
+  fase: { soort: string };
+  spelers: Pick<Speler, 'id' | 'naam' | 'vak' | 'munten' | 'platen' | 'spullen'>[];
+};
+
 export type Actie =
   | { type: 'start'; bord: BordId; namen: string[]; rondes: number; setIds?: string[]; startKaarten?: KaartInfo[]; minigames?: boolean; winkel?: boolean; finale?: boolean }
   /** `stenen` = de twee losse dobbelstenen bij de dubbele dobbelsteen (samen de worp). */
@@ -290,7 +296,7 @@ function metUitslag(t: Toestand, uit: Record<string, number>): Toestand {
 }
 
 /** Tellen munt- en pechvakken nu dubbel? */
-export const isFinale = (t: Toestand) => t.finale && t.ronde > t.rondes - FINALE_RONDES;
+export const isFinale = (t: Pick<Toestand, 'finale' | 'ronde' | 'rondes'>) => t.finale && t.ronde > t.rondes - FINALE_RONDES;
 
 const minigameFase = (id: MinigameId | null, extra: boolean): Fase => ({
   soort: 'minigame',
@@ -367,7 +373,7 @@ const zonderSpul = (s: Speler, id: SpulId): Speler => {
 const zonderJoker = (s: Speler): Speler => (s.spullen.includes('hint') ? zonderSpul(s, 'hint') : { ...s, jokers: s.jokers - 1 });
 
 /** Vakken waar een valstrik mag liggen: gewone vakken waar er nog geen ligt. */
-export function valstrikKandidaten(t: Toestand): number[] {
+export function valstrikKandidaten(t: Pick<Toestand, 'bordId' | 'valstrikken'>): number[] {
   return BORDEN[t.bordId].vakken
     .map((v, i) => ({ v, i }))
     .filter(({ v, i }) => !GEEN_GEWOON_VAK.includes(v.soort) && !t.valstrikken.some((x) => x.vak === i))
@@ -375,7 +381,7 @@ export function valstrikKandidaten(t: Toestand): number[] {
 }
 
 /** Waar de tourbus heen rijdt: het vak vóór de gouden plaat (bij twee routes het dichtstbijzijnde). */
-export function vakVoorPlaat(t: Toestand): number {
+export function vakVoorPlaat(t: Beeld): number {
   const hier = t.spelers[t.aanBeurt].vak;
   const voor = BORDEN[t.bordId].vakken.flatMap((v, i) => (v.volgende.includes(t.plaatVak) ? [i] : []));
   // Liever niet het vak vóór een betaalde vlucht: dan zou je de plaat alsnog voorbij kunnen lopen.
@@ -385,7 +391,7 @@ export function vakVoorPlaat(t: Toestand): number {
 }
 
 /** Waarom de speler aan de beurt dit spul nu niet kan gebruiken; null = het kan. */
-export function waaromNiet(t: Toestand, spul: SpulId): string | null {
+export function waaromNiet(t: Beeld, spul: SpulId): string | null {
   const ik = t.spelers[t.aanBeurt];
   switch (spul) {
     case 'hint':
@@ -402,7 +408,7 @@ export function waaromNiet(t: Toestand, spul: SpulId): string | null {
 }
 
 /** De prijs van een spul op het vak waar de speler aan de beurt staat (in Londen met korting). */
-export function spulPrijs(t: Toestand, spul: SpulId): number {
+export function spulPrijs(t: Beeld, spul: SpulId): number {
   const korting = BORDEN[t.bordId].vakken[t.spelers[t.aanBeurt].vak].korting ?? 0;
   return (zoekSpul(spul)?.prijs ?? 0) - korting;
 }

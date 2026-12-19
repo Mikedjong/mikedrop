@@ -8,7 +8,7 @@ import { HintsTonen } from '../schermen/SpelOnderdelen';
 import { beweging, Confetti, Equalizer, MuntIcoon, RollendJaar, Tel } from '../onderdelen/Effecten';
 import { decenniumKleur, kleurVar, type Neon } from '../onderdelen/kleuren';
 import { spelerNeon } from './Bord';
-import type { KaartInfo, Speler } from './motor';
+import type { KaartInfo } from './motor';
 
 /** Grote afspeelknop met +10 s en Opnieuw. */
 export function Afspelen({
@@ -131,18 +131,18 @@ export function Jokers({
 }
 
 /** Een knop per (andere) speler, in de kleur van die speler. */
-export function SpelerKnoppen({
+export function SpelerKnoppen<S extends { id: string; naam: string }>({
   spelers,
   behalve,
   extra,
   uit,
   bijKiezen,
 }: {
-  spelers: Speler[];
+  spelers: S[];
   behalve?: string;
   /** Extra tekst achter de naam, bijv. het aantal munten. */
-  extra?: (s: Speler) => string;
-  uit?: (s: Speler) => boolean;
+  extra?: (s: S) => string;
+  uit?: (s: S) => boolean;
   bijKiezen: (id: string) => void;
 }) {
   return (

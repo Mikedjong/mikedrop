@@ -17,11 +17,14 @@ import { TijdlijnKiezen } from '../schermen/Tijdlijn';
 import { SpotifyFout } from '../spotify/api';
 import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
+import { OnlinePaneel } from '../schermen/OnlineHost';
+import { tourMag } from '../online/tourneeProtocol';
+import { useTourneeHost, type OpenTourVerzoek } from '../online/useTourneeHost';
 import Bonusplaten from './Bonusplaten';
 import Bord, { spelerNeon, totPlaat, VAK_INFO } from './Bord';
 import { BORDEN, PLEKKEN } from './borden';
 import Minigame from './Minigame';
-import { MINIGAMES, zoekMinigame, type MinigameId } from './minigames';
+import { MINIGAMES, VOLGORDES, zoekMinigame, type MinigameId } from './minigames';
 import {
   aantalJokers,
   afstand,
@@ -203,6 +206,80 @@ function kaartVan(t: Toestand): KaartInfo | null {
   return 'kaart' in f ? f.kaart : null;
 }
 
+/** Wat er nu gemeld wordt: in het paneel, voor schermlezers en op de telefoons (zonder spoilers). */
+function beurtTekst(getoond: Toestand, t: Toestand, { vorige, rolt, draait }: { vorige: boolean; rolt: boolean; draait: string | null }): string {
+  const bord = BORDEN[getoond.bordId];
+  const f = getoond.fase;
+  const aan = getoond.spelers[getoond.aanBeurt];
+  const minigame = f.soort === 'minigame' ? f : null;
+  const metArtiest = bord.muziekvraag === 'artiest';
+  const naam = (id: string) => getoond.spelers.find((s) => s.id === id)?.naam ?? '';
+  const gooide = getoond.worp ? [`${aan.naam} gooide ${getoond.worp}.`, ...onderwegTekst(getoond)] : [];
+  let tekst = '';
+  if (rolt) tekst = `${aan.naam} gooit…`;
+  else if (vorige && t.worp) tekst = `${aan.naam} gooit ${t.worp}.`;
+  else if (f.soort === 'gooien') tekst = `${aan.naam} is aan de beurt.`;
+  else if (f.soort === 'route') tekst = `Welke kant op? Nog ${f.rest} ${f.rest === 1 ? 'stap' : 'stappen'}.`;
+  else if (f.soort === 'plaat') tekst = `De gouden plaat! Koop je hem voor ${bord.plaatPrijs} munten?`;
+  else if (f.soort === 'winkel') tekst = 'De Platenzaak! Wil je iets kopen?';
+  else if (f.soort === 'danstent') tekst = 'Danstent! Kies de minigame na deze ronde.';
+  else if (f.soort === 'foodtrucks') tekst = [...gooide, 'Foodtrucks! Kies één spul, gratis.'].join(' ');
+  else if (f.soort === 'bonus') tekst = 'De tour is voorbij. Tijd voor de bonusplaten!';
+  else if (f.soort === 'jukebox') tekst = 'Jukebox! Kies het decennium van het volgende nummer.';
+  else if (f.soort === 'biljart')
+    tekst = `Biljart! Daag iemand uit voor een duel na je beurt: wie het dichtst bij het jaartal zit, krijgt ${munten(DUEL)} van de ander.`;
+  else if (f.soort === 'muziek')
+    tekst = [
+      ...gooide,
+      f.vraag.soort === 'voorNa'
+        ? `Muziekvak! Is dit nummer van vóór of na ${f.vraag.ref.jaar}?`
+        : f.vraag.soort === 'artiest'
+          ? 'Muziekvak! Waar hoort dit nummer in je tijdlijn, en wie is de artiest? Je moet het allebei goed hebben.'
+          : 'Muziekvak! Waar hoort dit nummer in je tijdlijn?',
+    ].join(' ');
+  else if (f.soort === 'muziekUitslag') 
+    tekst = f.goed && metArtiest ? `De plek klopt! Wat wist ${aan.naam} nog meer?` : `${f.goed ? 'Goed!' : 'Fout.'} Wist ${aan.naam} ook artiest én titel?`;
+  else if (f.soort === 'karaoke') tekst = [...gooide, `Karaoke! Zing mee en noem artiest en titel. Goed = ${munten(bord.karaoke)}.`].join(' ');
+  else if (f.soort === 'karaokeUitslag') tekst = `Had ${aan.naam} artiest én titel goed?`;
+  else if (f.soort === 'duel')
+    tekst = !f.tegen
+      ? [...gooide, `Duel! Kies je tegenstander. Wie het dichtst bij het jaartal zit, krijgt ${munten(DUEL)} van de ander.`].join(' ')
+      : `Duel tussen ${aan.naam} en ${naam(f.tegen)}: raad het jaartal.`;
+  else if (f.soort === 'mikester') tekst = [...gooide, `Mikester! Steel ${munten(MIKESTER)} van iemand anders.`].join(' ');
+  else if (f.soort === 'verrassing') tekst = [...gooide, 'Verrassingsvak! Trek een kaart.'].join(' ');
+  else if (f.soort === 'geland') tekst = [...gooide, uitkomstTekst(getoond, f.uitkomst)].join(' ');
+  else if (draait !== null) tekst = `Het rad draait: ${draait}`;
+  else if (minigame && !minigame.id) tekst = 'Tijd voor een minigame!';
+  else if (minigame?.id && minigame.antwoorden === null) tekst = `Minigame: ${zoekMinigame(minigame.id)!.naam}.`;
+  else if (minigame?.antwoorden && !minigame.munten) tekst = 'Wie had het als eerste goed?';
+  else if (minigame?.antwoorden && minigame.munten) {
+    const winst = Object.entries(minigame.munten);
+    tekst = winst.length ? winst.map(([id, n]) => `${naam(id)} +${n}`).join(', ') : 'Niemand krijgt munten.';
+  }
+  return tekst;
+}
+
+/** De knop onder een afgelopen beurt of minigame. Leeg als die er niet is. */
+function volgendeKnop(getoond: Toestand): string {
+  const f = getoond.fase;
+  const minigame = f.soort === 'minigame' ? f : null;
+  const aan = getoond.spelers[getoond.aanBeurt];
+  const naam = (id: string) => getoond.spelers.find((s) => s.id === id)?.naam ?? '';
+  // Wat er na deze beurt (of minigame) komt, vraag je gewoon aan de spelregels.
+  const hierna = f.soort === 'geland' || minigame?.munten ? pasToe(getoond, { type: 'volgende' }) : null;
+  return !hierna
+    ? ''
+    : hierna.fase.soort === 'duel'
+      ? `Duel: ${aan.naam} tegen ${naam(hierna.fase.tegen)}`
+      : hierna.fase.soort === 'minigame'
+        ? 'Naar de minigame'
+        : hierna.fase.soort === 'bonus'
+          ? 'Naar de bonusplaten'
+          : hierna.fase.soort === 'einde'
+            ? 'Naar de uitslag'
+            : `${minigame && !minigame.extra ? 'Volgende ronde' : 'Volgende'}: ${hierna.spelers[hierna.aanBeurt].naam}`;
+}
+
 export default function Tournee() {
   const bevestig = useBevestig();
   const { lijst, apparaatId, zoek, gebruik } = useApparaat();
@@ -226,6 +303,10 @@ export default function Tournee() {
   const [gokFout, setGokFout] = useState<string | null>(null);
   const gokRef = useRef<HTMLInputElement>(null);
   const [instellingen] = useState(leesInstellingen);
+  /** Danstent en Theater: deze minigames kunnen nu (er zijn genoeg nummers). */
+  const kanMinigames = (over: number) => MINIGAMES.filter((m) => m.nummers <= over).map((m) => m.id);
+  /** Online duel: toch het jaartal van iemand met een telefoon hier invullen. */
+  const [hierRaden, setHierRaden] = useState('');
   /** Feest in beeld: iemand kocht (of stal) een gouden plaat. */
   const [feest, setFeest] = useState<{ sleutel: number; titel: string; naam: string; kleur: Neon } | null>(null);
   /** Minigame kiezen: de naam die nu op het rad staat. */
@@ -442,9 +523,6 @@ export default function Tournee() {
     const anders = kan.filter((id) => id !== nu.vorigeMinigame);
     return anders.length ? anders : kan;
   }
-
-  /** Danstent en Theater: deze minigames kunnen nu (er zijn genoeg nummers). */
-  const kanMinigames = (over: number) => MINIGAMES.filter((m) => m.nummers <= over).map((m) => m.id);
 
   /** Het rad draait langs de namen en stopt op de minigame die al geloot is. */
   function draaiMinigame() {
@@ -666,6 +744,10 @@ export default function Tournee() {
     }
     setGokFout(null);
     setGokInvoer('');
+    raad(speler, jaar);
+  }
+
+  function raad(speler: string, jaar: number) {
     const n = doe({ type: 'gok', speler, jaar });
     if (n?.fase.soort === 'geland') {
       speel('omdraai');
@@ -710,8 +792,137 @@ export default function Tournee() {
     stopMuziek();
     actiesRef.current = null;
     await bewaarTourneeActies(null);
+    void online.stop();
     ga('/spelen');
   }
+
+  // ---------- Meespelen op eigen telefoon ----------
+
+  const over = t ? stapel.filter((k) => !t.gespeeld.includes(kaartSleutel(k))) : [];
+  const zichtbaar = vorige ?? t;
+  const statusNieuws = t && !bezig ? t.nieuws.map((n) => nieuwsTekst(t, n)) : [];
+  const online = useTourneeHost(t, instellingen, {
+    tekst: zichtbaar && t ? beurtTekst(zichtbaar, t, { vorige: vorige !== null, rolt: rolt !== null, draait }) : '',
+    nieuws: statusNieuws,
+    volgende: t && !bezig ? volgendeKnop(t) : '',
+    speelt,
+    bezig,
+    decennia: [...new Set(over.map((k) => Math.floor(k.kaart.jaar / 10) * 10))].sort((a, b) => a - b),
+    keuzes: kanMinigames(over.length),
+    fragment,
+  });
+  const opTelefoon = (id: string) => !!online.code && Object.values(online.koppelingen).some((k) => k.spelerId === id);
+
+  /** Een zet van een telefoon uitvoeren. Of de keuze zelf kan, controleert de spelmotor. */
+  function voerUit(v: OpenTourVerzoek) {
+    const nu = actiesRef.current && speelAf(actiesRef.current);
+    if (!nu || !online.publiek || !tourMag(online.publiek, v.spelerId, v.actie)) return online.handelAf(v);
+    const f = nu.fase;
+    // Antwoorden bij een minigame blijven bij de host tot het onthullen.
+    if (v.actie === 'mgAntwoord') {
+      const n = v.getal ?? -1;
+      const geldig = f.soort === 'minigame' && (f.id === 'dichtst' ? n >= 1900 && n <= 2100 : n >= 0 && n < VOLGORDES.length);
+      return geldig ? online.bewaarAntwoord(v, n) : online.handelAf(v);
+    }
+    if (v.actie === 'mgBuzz') {
+      online.bewaarBuzz(v);
+      speel('buzzer');
+      return onthulMinigame({});
+    }
+    online.handelAf(v);
+    const samen = f.soort === 'duel' || f.soort === 'minigame';
+    switch (v.actie) {
+      case 'gooi':
+        return gooi();
+      case 'route':
+        if (doe({ type: 'route', naar: v.getal ?? -1 }) && BORDEN[nu.bordId].tol[v.getal ?? -1]) speel('kassa');
+        return;
+      case 'plaat':
+        return koop(v.keuze === 'ja');
+      case 'koop':
+        return koopSpul(v.keuze as SpulId);
+      case 'winkelUit':
+        doe({ type: 'winkelUit' });
+        return;
+      case 'gebruik':
+        if (v.keuze === 'valstrik') return legValstrik(v.getal ?? -1);
+        if (v.keuze === 'roof') return steelPlaat(v.doel ?? '');
+        return gebruikSpul(v.keuze as SpulId);
+      case 'trek':
+        void trekNummer();
+        return;
+      case 'leg':
+        return antwoord(v.getal ?? -1);
+      case 'onthul':
+        if (doe({ type: 'onthul' })) speel('omdraai');
+        return;
+      case 'titel':
+        return titel(v.keuze === 'ja', v.keuze === 'artiest');
+      case 'joker':
+        if (doe({ type: 'joker', hint: v.keuze ?? '', ...(samen && { speler: v.spelerId, nr: f.soort === 'minigame' ? fragmentRef.current : 0 }) })) speel('joker');
+        return;
+      case 'decennium':
+        doe({ type: 'decennium', decennium: v.getal || null });
+        return;
+      case 'uitdagen':
+        doe({ type: 'uitdagen', tegen: v.doel || null });
+        return;
+      case 'gok':
+        return raad(v.spelerId, v.getal ?? 0);
+      case 'steel':
+        if (doe({ type: 'steel', van: v.doel || null })) speel('stelen');
+        return;
+      case 'verrassing':
+        if (doe({ type: 'verrassing', id: VERRASSINGEN[toeval(VERRASSINGEN.length)].id })) speel('omdraai');
+        return;
+      case 'kiesMinigame':
+        doe({ type: 'kiesMinigame', id: v.keuze === 'rad' ? null : (v.keuze as MinigameId) });
+        return;
+      case 'gratis':
+        if (doe({ type: 'gratis', spul: v.keuze as SpulId })) speel('joker');
+        return;
+      case 'volgende':
+        return volgende();
+      case 'mgDraai':
+        return draaiMinigame();
+      case 'mgKies':
+        if (doe({ type: 'minigame', id: v.keuze as MinigameId })) speel('doel');
+        return;
+      case 'mgStart':
+        void trekMinigame();
+        return;
+      case 'mgFragment':
+        if (f.soort === 'minigame' && v.getal !== undefined && v.getal >= 0 && v.getal < f.kaarten.length) void speelFragment(v.getal);
+        return;
+      case 'muziek':
+        if (v.keuze === 'plus10') void plusTien();
+        else if (v.keuze === 'opnieuw') void opnieuw();
+        else if ((v.keuze === 'pauze') === speelt) void pauzeHervat();
+    }
+  }
+
+  // Zetten van telefoons één voor één uitvoeren, en niet tijdens een animatie.
+  const openSleutel = online.open.map((v) => `${v.uid}:${v.id}`).join(',');
+  useEffect(() => {
+    const v = online.open[0];
+    if (v && !bezig && !bezigMuziek) voerUit(v);
+    // Alleen opnieuw kijken als er iets nieuws is of de host weer vrij is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSleutel, bezig, bezigMuziek, online.publiek]);
+
+  // Heeft iedereen zijn antwoord ingestuurd, dan meteen onthullen (één keer per
+  // minigame, zodat "Ongedaan maken" niet direct weer onthult).
+  const vanzelfOnthuld = useRef('');
+  useEffect(() => {
+    if (bezig || !online.code || t?.fase.soort !== 'minigame' || t.fase.antwoorden !== null || !t.fase.kaarten.length) return;
+    if (t.fase.id !== 'dichtst' && t.fase.id !== 'sprint') return;
+    if (!t.spelers.every((s) => s.id in online.telefoonAntwoorden)) return;
+    const sleutel = t.fase.kaarten.map((k) => k.sleutel).join();
+    if (vanzelfOnthuld.current === sleutel) return;
+    vanzelfOnthuld.current = sleutel;
+    onthulMinigame(online.telefoonAntwoorden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, online.telefoonAntwoorden, bezig]);
 
   if (acties === undefined) return <div className="laden">Laden…</div>;
   if (!t || !getoond) {
@@ -749,47 +960,7 @@ export default function Tournee() {
   const nodigVoorMinigame = minigame?.id ? zoekMinigame(minigame.id)!.nummers : Math.min(...MINIGAMES.map((m) => m.nummers));
 
   // Wat er gemeld wordt (zichtbaar in het paneel, en voorgelezen via de statusregel).
-  const gooide = getoond.worp ? [`${aan.naam} gooide ${getoond.worp}.`, ...onderwegTekst(getoond)] : [];
-  let tekst = '';
-  if (rolt !== null) tekst = `${aan.naam} gooit…`;
-  else if (vorige && t.worp) tekst = `${aan.naam} gooit ${t.worp}.`;
-  else if (f.soort === 'gooien') tekst = `${aan.naam} is aan de beurt.`;
-  else if (f.soort === 'route') tekst = `Welke kant op? Nog ${f.rest} ${f.rest === 1 ? 'stap' : 'stappen'}.`;
-  else if (f.soort === 'plaat') tekst = `De gouden plaat! Koop je hem voor ${bord.plaatPrijs} munten?`;
-  else if (f.soort === 'winkel') tekst = 'De Platenzaak! Wil je iets kopen?';
-  else if (f.soort === 'danstent') tekst = 'Danstent! Kies de minigame na deze ronde.';
-  else if (f.soort === 'foodtrucks') tekst = [...gooide, 'Foodtrucks! Kies één spul, gratis.'].join(' ');
-  else if (f.soort === 'bonus') tekst = 'De tour is voorbij. Tijd voor de bonusplaten!';
-  else if (f.soort === 'jukebox') tekst = 'Jukebox! Kies het decennium van het volgende nummer.';
-  else if (f.soort === 'biljart')
-    tekst = `Biljart! Daag iemand uit voor een duel na je beurt: wie het dichtst bij het jaartal zit, krijgt ${munten(DUEL)} van de ander.`;
-  else if (f.soort === 'muziek')
-    tekst = [
-      ...gooide,
-      f.vraag.soort === 'voorNa'
-        ? `Muziekvak! Is dit nummer van vóór of na ${f.vraag.ref.jaar}?`
-        : f.vraag.soort === 'artiest'
-          ? 'Muziekvak! Waar hoort dit nummer in je tijdlijn, en wie is de artiest? Je moet het allebei goed hebben.'
-          : 'Muziekvak! Waar hoort dit nummer in je tijdlijn?',
-    ].join(' ');
-  else if (f.soort === 'muziekUitslag') 
-    tekst = f.goed && metArtiest ? `De plek klopt! Wat wist ${aan.naam} nog meer?` : `${f.goed ? 'Goed!' : 'Fout.'} Wist ${aan.naam} ook artiest én titel?`;
-  else if (f.soort === 'karaoke') tekst = [...gooide, `Karaoke! Zing mee en noem artiest en titel. Goed = ${munten(bord.karaoke)}.`].join(' ');
-  else if (f.soort === 'karaokeUitslag') tekst = `Had ${aan.naam} artiest én titel goed?`;
-  else if (f.soort === 'duel')
-    tekst = !f.tegen
-      ? [...gooide, `Duel! Kies je tegenstander. Wie het dichtst bij het jaartal zit, krijgt ${munten(DUEL)} van de ander.`].join(' ')
-      : `Duel tussen ${aan.naam} en ${naam(f.tegen)}: raad het jaartal.`;
-  else if (f.soort === 'mikester') tekst = [...gooide, `Mikester! Steel ${munten(MIKESTER)} van iemand anders.`].join(' ');
-  else if (f.soort === 'verrassing') tekst = [...gooide, 'Verrassingsvak! Trek een kaart.'].join(' ');
-  else if (f.soort === 'geland') tekst = [...gooide, uitkomstTekst(getoond, f.uitkomst)].join(' ');
-  else if (draait !== null) tekst = `Het rad draait: ${draait}`;
-  else if (minigame && !minigame.id) tekst = 'Tijd voor een minigame!';
-  else if (minigame?.id && minigame.antwoorden === null) tekst = `Minigame: ${zoekMinigame(minigame.id)!.naam}.`;
-  else if (minigame?.antwoorden && minigame.munten) {
-    const winst = Object.entries(minigame.munten);
-    tekst = winst.length ? winst.map(([id, n]) => `${naam(id)} +${n}`).join(', ') : 'Niemand krijgt munten.';
-  }
+  const tekst = beurtTekst(getoond, t, { vorige: vorige !== null, rolt: rolt !== null, draait });
 
   const winnaars = getoond.spelers.filter((s) => getoond.winnaars.includes(s.id));
   const eindstand = [...getoond.spelers].sort((a, b) => b.platen - a.platen || b.munten - a.munten);
@@ -805,19 +976,7 @@ export default function Tournee() {
   const verrassing = f.soort === 'geland' && f.uitkomst.soort === 'verrassing' ? zoekVerrassing(f.uitkomst.id) : null;
   const tegen = f.soort === 'duel' ? f.tegen : '';
   const nogGokken = f.soort === 'duel' && f.kaart ? duellisten(getoond).filter((id) => !(id in f.gokken)) : [];
-  // Wat er na deze beurt (of minigame) komt, vraag je gewoon aan de spelregels.
-  const hierna = f.soort === 'geland' || minigame?.munten ? pasToe(getoond, { type: 'volgende' }) : null;
-  const volgendeTekst = !hierna
-    ? ''
-    : hierna.fase.soort === 'duel'
-      ? `Duel: ${aan.naam} tegen ${naam(hierna.fase.tegen)}`
-      : hierna.fase.soort === 'minigame'
-        ? 'Naar de minigame'
-        : hierna.fase.soort === 'bonus'
-          ? 'Naar de bonusplaten'
-          : hierna.fase.soort === 'einde'
-            ? 'Naar de uitslag'
-            : `${minigame && !minigame.extra ? 'Volgende ronde' : 'Volgende'}: ${hierna.spelers[hierna.aanBeurt].naam}`;
+  const volgendeTekst = volgendeKnop(getoond);
   const nieuws = getoond.nieuws.length > 0 && !bezig && (f.soort === 'gooien' || f.soort === 'bonus' || (minigame && !minigame.kaarten.length)) && (
     <ul className="tournieuws" role="list">
       {getoond.nieuws.map((n, i) => (
@@ -827,6 +986,7 @@ export default function Tournee() {
       ))}
     </ul>
   );
+  const hostGokker = nogGokken.find((id) => !opTelefoon(id) || id === hierRaden) ?? '';
   const meldingen = (
     <>
       <div role="status">{melding && <p className="melding info">{melding}</p>}</div>
@@ -918,6 +1078,8 @@ export default function Tournee() {
             if (doe({ type: 'joker', hint, speler, nr })) speel('joker');
           }}
           keuzes={kanMinigames(nogOver.length)}
+          vanTelefoon={online.telefoonAntwoorden}
+          gebuzzd={online.gebuzzd}
           bijKies={(id) => {
             if (doe({ type: 'minigame', id })) speel('doel');
           }}
@@ -935,6 +1097,7 @@ export default function Tournee() {
             {aan.naam}
             <span className="klein-tekst"> is aan de beurt</span>
           </h2>
+          {opTelefoon(aan.id) && <p className="klein-tekst">{aan.naam} speelt op de eigen telefoon. Je kunt hier ook zelf tikken.</p>}
 
           {(rolt !== null || (vorige && t.worp)) && (
             <div className="worp">
@@ -1201,27 +1364,27 @@ export default function Tournee() {
             </>
           )}
 
-          {!bezig && f.soort === 'duel' && f.kaart && nogGokken.length > 0 && (
+          {!bezig && f.soort === 'duel' && f.kaart && hostGokker && (
             <Jokers
-              key={nogGokken[0]}
+              key={hostGokker}
               kaart={f.kaart}
-              jokers={aantalJokers(getoond.spelers.find((s) => s.id === nogGokken[0])!)}
-              hints={f.hints.filter((h) => h.speler === nogGokken[0]).map((h) => h.hint)}
+              jokers={aantalJokers(getoond.spelers.find((s) => s.id === hostGokker)!)}
+              hints={f.hints.filter((h) => h.speler === hostGokker).map((h) => h.hint)}
               instellingen={instellingen}
               bijKiezen={(hint) => {
-                if (doe({ type: 'joker', hint, speler: nogGokken[0] })) speel('joker');
+                if (doe({ type: 'joker', hint, speler: hostGokker })) speel('joker');
               }}
             />
           )}
 
-          {!bezig && f.soort === 'duel' && f.kaart && nogGokken.length > 0 && (
-            <form className="knoppen gokformulier" onSubmit={(e) => gok(e, nogGokken[0])} noValidate>
+          {!bezig && f.soort === 'duel' && f.kaart && hostGokker && (
+            <form className="knoppen gokformulier" onSubmit={(e) => gok(e, hostGokker)} noValidate>
               <p className="klein-tekst" id="tour-gok-hulp" style={{ margin: 0 }}>
-                Geef de telefoon aan {naam(nogGokken[0])}. Typ het jaartal zonder dat de ander kijkt.
-                {nogGokken.length === 1 && ` ${naam(duellisten(getoond).find((id) => id !== nogGokken[0]) ?? '')} heeft al geraden.`}
+                Geef de telefoon aan {naam(hostGokker)}. Typ het jaartal zonder dat de ander kijkt.
+                {nogGokken.length === 1 && ` ${naam(duellisten(getoond).find((id) => id !== hostGokker) ?? '')} heeft al geraden.`}
               </p>
               <label className="label" htmlFor="tour-gok">
-                Jaartal van {naam(nogGokken[0])}
+                Jaartal van {naam(hostGokker)}
               </label>
               <input
                 ref={gokRef}
@@ -1251,6 +1414,19 @@ export default function Tournee() {
                 Raden
               </button>
             </form>
+          )}
+
+          {!bezig && f.soort === 'duel' && f.kaart && !hostGokker && nogGokken.length > 0 && (
+            <>
+              <p className="klein-tekst" role="status">
+                Wacht op de telefoon van {nogGokken.map(naam).join(' en ')}.
+              </p>
+              {nogGokken.map((id) => (
+                <button key={id} type="button" className="knop secundair klein" onClick={() => setHierRaden(id)}>
+                  Toch hier invullen voor {naam(id)}
+                </button>
+              ))}
+            </>
           )}
 
           {!bezig && f.soort === 'mikester' && (
@@ -1357,6 +1533,13 @@ export default function Tournee() {
           ))}
         </tbody>
       </table>
+
+      <OnlinePaneel
+        spelers={getoond.spelers}
+        online={online}
+        uitleg="Vrienden scannen een QR-code en spelen op hun eigen telefoon mee: gooien, route kiezen, spullen kopen en de minigames. Titel, artiest en jaar gaan pas na het onthullen naar hun telefoon. Alleen jouw telefoon speelt muziek."
+        tafelUitleg="Open dit adres op een laptop, tablet of tv: dat scherm laat de hele tourkaart zien met de stand. Het kijkt alleen mee en speelt geen muziek."
+      />
 
       <div className="knoppen tournee-voet">
         {ongedaanTekst && (

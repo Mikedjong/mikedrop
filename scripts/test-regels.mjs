@@ -122,6 +122,12 @@ await verwacht('gast geeft zijn antwoord (artiest en titel goed)', true, () =>
 await verwacht('gast stuurt een onbekende waarde', false, () =>
   doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v11', soort: 'antwoord', beurt: 0, waarde: 'winnen', tijd: SV }),
 );
+await verwacht('gast doet een zet in Tournee', true, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v12', soort: 'tour', beurt: 102, actie: 'gebruik', keuze: 'valstrik', doel: 'p1', getal: 23, tijd: SV }),
+);
+await verwacht('gast stuurt in Tournee een te groot getal', false, () =>
+  doe(gast, 'PUT', `${spel}/verzoeken/${gast.uid}`, { id: 'v13', soort: 'tour', beurt: 102, actie: 'leg', getal: 5000, tijd: SV }),
+);
 await verwacht('gast drukt op de buzzer van een ander', false, () =>
   doe(gast, 'PUT', `${spel}/verzoeken/${vreemde.uid}`, { id: 'v4', soort: 'buzz', beurt: 0, tijd: SV }),
 );

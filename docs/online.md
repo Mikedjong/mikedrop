@@ -24,3 +24,13 @@ Hoort bij `CLAUDE.md` (daar staan de regels die altijd gelden).
 
 ## Tafelscherm
 - **Tafelscherm `#/tafel/<code>`** (`src/schermen/Tafelscherm.tsx`): een tablet, laptop of tv die meekijkt met een online spel (geen speler, stuurt niets, speelt geen muziek wel de geluidseffecten). Toont de tafel groot met ieders tijdlijn, de QR-code om mee te doen, hints en de winnaar. Te openen via het adres in het host-paneel of "Alleen meekijken als tafelscherm" bij Meedoen. Gebruikt dezelfde geluiden als gasten (`src/onderdelen/useSpelGeluiden.ts`).
+
+## Tournee online (T7, gebouwd)
+- Zelfde spelcode, QR-code en database als het gewone spel; de host zet de tour online onderaan het speelscherm (`OnlinePaneel`). Een nieuwe of gestopte tour verwijdert het online spel.
+- Gasten kiezen hun naam uit de tour (nieuwe namen kunnen niet: de spelers liggen vast bij de start).
+- Op hun telefoon (`src/schermen/TourneeMee.tsx`): in hun beurt gooien, spullen gebruiken en kopen, route kiezen, gouden plaat kopen, muziekvakken, plekken; bij een duel raadt ieder op de eigen telefoon; bij minigames antwoordt iedereen tegelijk. Kaart, stand en eigen tijdlijn staan erbij.
+- Spelers zonder telefoon spelen op de telefoon van de host; de host kan altijd alles zelf tikken.
+- Minigames: hebben alle spelers hun antwoord ingestuurd, dan onthult de host-app vanzelf. Bij Snelste vinger drukt de snelste op "Ik weet het!" en kiest de host wie het goed had.
+- Tafelscherm (`src/schermen/TourneeTafel.tsx`): hele tourkaart, wie aan de beurt is, onthulde nummers, minigame-uitslag, stand en QR-code.
+- Techniek: `src/online/tourneeProtocol.ts` (openbare stand zonder spoilers, `tourMag`, getest), `useTourneeHost.ts`, gedeelde kamer in `useKamer.ts`; uitvoeren van zetten in `src/tournee/Tournee.tsx` (`voerUit`). Zet = verzoek met `soort: 'tour'`, `actie`, en zo nodig `keuze`, `doel`, `getal`.
+- **De Firebase-regels zijn voor T7 aangepast**: plak de nieuwe `database.rules.json` (zie `docs/firebase-instellen.md`, stap 4), anders komen zetten van gasten niet aan.

@@ -30,6 +30,8 @@ export default function Minigame({
   instellingen,
   bijJoker,
   keuzes,
+  vanTelefoon,
+  gebuzzd,
   bijKies,
   bijDraaien,
   bijStart,
@@ -57,6 +59,10 @@ export default function Minigame({
   bijJoker: (speler: string, hint: string, nr: number) => void;
   /** Bij het Theater: de minigames waaruit de speler zelf kiest. */
   keuzes: MinigameId[];
+  /** Online: antwoorden die al van de telefoons binnen zijn. */
+  vanTelefoon: Record<string, number>;
+  /** Online bij Snelste vinger: wie als eerste drukte. */
+  gebuzzd: string | null;
   bijKies: (id: MinigameId) => void;
   bijDraaien: () => void;
   bijStart: () => void;
@@ -154,7 +160,11 @@ export default function Minigame({
               </button>
             </>
           ) : (
-            <Antwoorden t={t} soort={f.id === 'sprint' ? 'volgorde' : 'jaar'} waarden={waarden} bijWaarde={zetWaarde} bijOnthul={bijOnthul} />
+            <Antwoorden
+              t={t}
+              soort={f.id === 'sprint' ? 'volgorde' : 'jaar'}
+              vanTelefoon={vanTelefoon}
+              waarden={waarden} bijWaarde={zetWaarde} bijOnthul={bijOnthul} />
           )}
         </>
       )}
@@ -183,6 +193,7 @@ export default function Minigame({
           <Onthulling kaart={f.kaarten[0]} />
           {f.munten === null ? (
             <>
+              {gebuzzd && <p className="beurttekst">{naam(gebuzzd)} drukte als eerste op de telefoon.</p>}
               <p className="label">Wie had artiest en titel als eerste goed? (+{SNELSTE})</p>
               <SpelerKnoppen spelers={t.spelers} bijKiezen={(pid) => bijWinnaar(pid)} />
               <button type="button" className="knop secundair" onClick={() => bijWinnaar(null)}>
@@ -322,12 +333,14 @@ function MgRij({ t, pid, plek, prijs, children }: { t: Toestand; pid: string; pl
 function Antwoorden({
   t,
   soort,
+  vanTelefoon,
   waarden,
   bijWaarde,
   bijOnthul,
 }: {
   t: Toestand;
   soort: 'jaar' | 'volgorde';
+  vanTelefoon: Record<string, number>;
   waarden: Record<string, string>;
   bijWaarde: (pid: string, w: string) => void;
   bijOnthul: (antwoorden: Record<string, number>) => void;
@@ -340,6 +353,10 @@ function Antwoorden({
     e.preventDefault();
     const antwoorden: Record<string, number> = {};
     for (const s of t.spelers) {
+      if (s.id in vanTelefoon) {
+        antwoorden[s.id] = vanTelefoon[s.id];
+        continue;
+      }
       const w = (waarden[s.id] ?? '').trim();
       const n = Number(w);
       const goed = soort === 'jaar' ? /^\d{4}$/.test(w) && n >= 1900 && n <= 2100 : w !== '' && n >= 0 && n < VOLGORDES.length;
@@ -371,6 +388,14 @@ function Antwoorden({
         </legend>
         {t.spelers.map((s, i) => {
           const veld = `${id}-${s.id}`;
+          if (s.id in vanTelefoon) {
+            return (
+              <p key={s.id} className="mg-veld" style={{ '--k': kleurVar(spelerNeon(i)) } as CSSProperties}>
+                <span>{s.naam}</span>
+                <span className="klein-tekst">✓ binnen via de telefoon</span>
+              </p>
+            );
+          }
           const metFout = fout?.pid === s.id;
           const gemeen = {
             id: veld,

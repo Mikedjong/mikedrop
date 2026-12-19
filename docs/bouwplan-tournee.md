@@ -125,7 +125,7 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
   - ✅ T4 minigames na elke ronde (Wie zit het dichtst bij?, Snelste vinger, Tijdlijn-sprint), gekozen met een rad, aan/uit bij het instellen: `minigames.ts` (getest), `Minigame.tsx`.
   - ✅ T5 Platenzaak en spullen: stoppen als je erlangs loopt, rugzak met hooguit 3 spullen, gebruiken vóór het gooien (hint-jokers zodra er een nummer speelt, ook bij duel en minigame). Een valstrik blijft de hele tour liggen. `spullen.ts` (prijzen), `Platenzaak.tsx`, regels in `motor.ts` (getest in `spullen.test.ts`).
   - ✅ T6 Festivalterrein, Wereldtournee en finale: regels per bord (`borden.ts`, `motor.ts`, getest in `borden-regels.test.ts`), bonusplaten (`bonus.ts`, `Bonusplaten.tsx`), tourkaart met steden en vluchten (`Bord.tsx`). Uitwerking in `NOTES.md`.
-  - T7 Tournee online.
+  - ✅ T7 Tournee online: zie `docs/online.md`. Nog te testen met echte telefoons.
 
 ## Open vragen (met mijn voorstel)
 

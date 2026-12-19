@@ -10,6 +10,8 @@ import { firebaseConfig, meedoenLink } from '../online/config';
 import { volg, type Verbinding } from '../online/db';
 import { leesCode, leesStaat, toonCode, type PubliekeStaat } from '../online/protocol';
 import { OnlineFout, sessie } from '../online/sessie';
+import { leesTour } from '../online/tourneeProtocol';
+import TourneeTafel from './TourneeTafel';
 import { tafelVanPubliek } from '../spel/tafel';
 import { Tafel } from '../onderdelen/Tafel';
 import { Confetti, MuntEffect, useVersWaar } from '../onderdelen/Effecten';
@@ -130,8 +132,10 @@ function TafelLive({ code }: { code: string }) {
   }, [code]);
 
   const staat = useMemo(() => leesStaat(ruw), [ruw]);
+  // Een tour (Tournee) heeft een eigen stand en een eigen tafelbeeld.
+  const tour = useMemo(() => leesTour(ruw), [ruw]);
 
-  if (fout || verbinding === 'geweigerd' || (geladen && !staat)) {
+  if (fout || verbinding === 'geweigerd' || (geladen && !staat && !tour)) {
     return (
       <main className="scherm">
         <Woordmerk />
@@ -145,7 +149,7 @@ function TafelLive({ code }: { code: string }) {
     );
   }
 
-  if (!staat) return <div className="laden">Verbinden met het spel…</div>;
+  if (!staat && !tour) return <div className="laden">Verbinden met het spel…</div>;
 
   if (!gestart) {
     return (
@@ -156,8 +160,9 @@ function TafelLive({ code }: { code: string }) {
             Tafelscherm · spel {toonCode(code)}
           </h2>
           <p style={{ margin: 0 }}>
-            Zet dit scherm midden op tafel. Het laat de stapel zien, de kaart die omdraait en waar hij heen gaat, en
-            ieders tijdlijn. Iedereen speelt op zijn eigen telefoon; dit scherm kijkt alleen mee.
+            {tour
+              ? 'Zet dit scherm neer waar iedereen het ziet. Het laat de hele tourkaart zien, wie er aan de beurt is en de stand. Dit scherm kijkt alleen mee.'
+              : 'Zet dit scherm midden op tafel. Het laat de stapel zien, de kaart die omdraait en waar hij heen gaat, en ieders tijdlijn. Iedereen speelt op zijn eigen telefoon; dit scherm kijkt alleen mee.'}
           </p>
           <p className="klein-tekst" style={{ margin: 0 }}>
             Het speelt geen muziek, wel de geluidseffecten. Zet het geluid van dit scherm aan.
@@ -178,7 +183,8 @@ function TafelLive({ code }: { code: string }) {
     );
   }
 
-  return <TafelBeeld code={code} staat={staat} verbinding={verbinding} />;
+  if (tour) return <TourneeTafel code={code} staat={tour} verbinding={verbinding} />;
+  return staat && <TafelBeeld code={code} staat={staat} verbinding={verbinding} />;
 }
 
 function TafelBeeld({ code, staat, verbinding }: { code: string; staat: PubliekeStaat; verbinding: Verbinding }) {

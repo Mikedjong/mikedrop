@@ -45,7 +45,7 @@
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
             },
             "soort": {
-              ".validate": "newData.isString() && newData.val().matches(/^(buzz|steel|joker|trek|plek|onthul|antwoord|muziek|volgende|winnaar)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(buzz|steel|joker|trek|plek|onthul|antwoord|muziek|volgende|winnaar|tour)$/)"
             },
             "beurt": {
               ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -64,6 +64,18 @@
             },
             "titel": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "actie": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "keuze": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "doel": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "getal": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3000"
             },
             "tijd": {
               ".validate": "newData.val() === now"

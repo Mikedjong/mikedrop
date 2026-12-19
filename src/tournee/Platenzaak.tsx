@@ -4,7 +4,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BORDEN } from './borden';
 import { VAK_INFO } from './Bord';
-import { afstand, spulPrijs, waaromNiet, type Toestand } from './motor';
+import { afstand, spulPrijs, waaromNiet, type Beeld } from './motor';
 import { GRATIS_SPULLEN, MAX_SPULLEN, SPULLEN, zoekSpul, type SpulId } from './spullen';
 
 const PADEN: Record<SpulId, ReactNode> = {
@@ -63,7 +63,7 @@ export function Platenzaak({
   bijKopen,
   bijKlaar,
 }: {
-  t: Toestand;
+  t: Beeld;
   /** Hoeveel stappen je hierna nog loopt. */
   rest: number;
   bijKopen: (id: SpulId) => void;
@@ -127,7 +127,7 @@ export function GratisSpul({ bijKiezen }: { bijKiezen: (id: SpulId) => void }) {
 }
 
 /** De rugzak vóór het gooien: een uitklapbaar paneel, zodat "Gooien" de hoofdzaak blijft. */
-export function Rugzak({ t, bijGebruik }: { t: Toestand; bijGebruik: (id: SpulId) => void }) {
+export function Rugzak({ t, bijGebruik }: { t: Beeld; bijGebruik: (id: SpulId) => void }) {
   const spullen = t.spelers[t.aanBeurt].spullen;
   if (!spullen.length) return null;
   return (
@@ -156,7 +156,7 @@ export function Rugzak({ t, bijGebruik }: { t: Toestand; bijGebruik: (id: SpulId
 }
 
 /** Wie loopt er als eerste tegenaan? De dichtstbijzijnde andere speler vóór dit vak. */
-function wieKomtEraan(t: Toestand, vak: number): string {
+function wieKomtEraan(t: Beeld, vak: number): string {
   const anderen = t.spelers
     .filter((_, i) => i !== t.aanBeurt)
     .map((s) => ({ naam: s.naam, af: afstand(t.bordId, s.vak, vak) }))
@@ -177,7 +177,7 @@ export function ValstrikKiezen({
   bijLeg,
   bijTerug,
 }: {
-  t: Toestand;
+  t: Beeld;
   kandidaten: number[];
   vak: number;
   bijVak: (vak: number) => void;

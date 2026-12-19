@@ -4652,3 +4652,90 @@ html:has(.tour-spelersbalk) {
 .tour-onthulling .onthul-jaar {
   font-size: clamp(56px, 20vw, 104px);
 }
+
+/* ---------- Tournee online (T7) ---------- */
+
+.tour-ik {
+  margin: 0;
+  padding: 8px 14px;
+  border-inline-start: 4px solid var(--k);
+  border-radius: 10px;
+  background: var(--vlak);
+
+  & strong {
+    color: var(--k);
+  }
+}
+
+.tour-antwoorden,
+.tour-fragmenten,
+.tour-eindstand {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour-antwoorden li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tour-eindstand {
+  list-style: decimal inside;
+}
+
+/* Groot scherm: links de tourkaart, rechts wat er gebeurt en de stand. */
+.tourtafel .tafelscherm-inhoud {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+}
+
+@media (width < 900px) {
+  .tourtafel .tafelscherm-inhoud {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* De hele kaart moet zonder scrollen in beeld passen. */
+.tourtafel .tourkaart {
+  max-block-size: calc(100dvh - 130px);
+}
+
+.tourtafel-zij {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.tourtafel-tekst {
+  margin: 0;
+  font-size: clamp(18px, 1.6vw, 26px);
+}
+
+.tourtafel-muziek {
+  display: flex;
+  justify-content: center;
+}
+
+.tourtafel-meedoen {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 16px;
+  align-items: center;
+
+  & p {
+    margin: 0;
+  }
+
+  & span {
+    display: block;
+  }
+}
+
+/* Op de telefoon van een gast staat er geen knop naast de kop. */
+.meespelen .tournee-kop {
+  display: block;
+}

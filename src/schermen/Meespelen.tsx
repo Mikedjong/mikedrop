@@ -23,6 +23,8 @@ import {
   type Waarde,
 } from '../online/protocol';
 import { OnlineFout, sessie } from '../online/sessie';
+import { leesTour, leesTourVerzoeken } from '../online/tourneeProtocol';
+import TourneeGast from './TourneeMee';
 import type { KaartInfo, TeamKleur } from '../spel/motor';
 import { naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
 import { isEnter } from '../onderdelen/toetsen';
@@ -158,8 +160,11 @@ function Spel({ code }: { code: string }) {
   const staat = useMemo(() => leesStaat(boom?.staat), [boom]);
   const gasten = useMemo(() => leesGasten(boom?.gasten), [boom]);
   const verzoeken = useMemo(() => leesVerzoeken(boom?.verzoeken), [boom]);
+  // Dezelfde spelcode kan ook bij Tournee horen: dan is de stand anders opgebouwd.
+  const tour = useMemo(() => leesTour(boom?.staat), [boom]);
+  const tourVerzoeken = useMemo(() => leesTourVerzoeken(boom?.verzoeken), [boom]);
   const ik = gasten.find((g) => g.uid === uid);
-  const koppeling = uid && staat ? staat.koppelingen[uid] : undefined;
+  const koppeling = uid ? (tour ?? staat)?.koppelingen[uid] : undefined;
 
   if (fout) {
     return (
@@ -173,7 +178,7 @@ function Spel({ code }: { code: string }) {
     );
   }
 
-  if (verbinding === 'geweigerd' || (geladen && !staat)) {
+  if (verbinding === 'geweigerd' || (geladen && !staat && !tour)) {
     if (localStorage.getItem(LAATSTE) === code) localStorage.removeItem(LAATSTE);
     return (
       <main className="scherm">
@@ -188,7 +193,8 @@ function Spel({ code }: { code: string }) {
     );
   }
 
-  if (!staat || !uid) return <div className="laden">Verbinden met het spel…</div>;
+  const kiesbaar = tour ? { modus: 'individueel' as const, spelers: tour.spelers, koppelingen: tour.koppelingen } : staat;
+  if (!kiesbaar || !uid) return <div className="laden">Verbinden met het spel…</div>;
 
   async function verlaat() {
     try {
@@ -209,7 +215,7 @@ function Spel({ code }: { code: string }) {
         </span>
       </div>
       {!ik ? (
-        <Aanmelden code={code} uid={uid} staat={staat} />
+        <Aanmelden code={code} uid={uid} staat={kiesbaar} alleenKiezen={!!tour} />
       ) : !koppeling ? (
         <section className="kaart knoppen" aria-labelledby={`${id}-wacht`}>
           <h1 id={`${id}-wacht`} className="paneelkop">
@@ -220,8 +226,16 @@ function Spel({ code }: { code: string }) {
             Andere naam kiezen
           </button>
         </section>
+      ) : tour ? (
+        <TourneeGast
+          code={code}
+          uid={uid}
+          staat={tour}
+          spelerId={koppeling.spelerId}
+          mijnVerzoek={tourVerzoeken.find((v) => v.uid === uid) ?? null}
+        />
       ) : (
-        <Gastscherm
+        staat && <Gastscherm
           code={code}
           uid={uid}
           staat={staat}
@@ -237,8 +251,18 @@ function Spel({ code }: { code: string }) {
   );
 }
 
-/** Kies je naam uit het spel, of meld je aan met een nieuwe naam. */
-function Aanmelden({ code, uid, staat }: { code: string; uid: string; staat: PubliekeStaat }) {
+/** Kies je naam uit het spel, of meld je aan met een nieuwe naam (niet bij Tournee). */
+function Aanmelden({
+  code,
+  uid,
+  staat,
+  alleenKiezen,
+}: {
+  code: string;
+  uid: string;
+  staat: Pick<PubliekeStaat, 'modus' | 'spelers' | 'koppelingen'>;
+  alleenKiezen?: boolean;
+}) {
   const id = useId();
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -287,6 +311,7 @@ function Aanmelden({ code, uid, staat }: { code: string; uid: string; staat: Pub
         </div>
       </section>
 
+      {!alleenKiezen && (
       <form
         className="kaart knoppen"
         aria-labelledby={`${id}-nieuw`}
@@ -338,6 +363,7 @@ function Aanmelden({ code, uid, staat }: { code: string; uid: string; staat: Pub
           Aanmelden bij de host
         </button>
       </form>
+      )}
     </>
   );
 }

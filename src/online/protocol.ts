@@ -344,7 +344,10 @@ export const gastSpelerId = (uid: string) => `g${uid.slice(0, 20)}`;
  * Welke gast bij welke speler (of welk teamlid) hoort. Een gast kiest zelf zijn
  * naam uit de lijst ("claim"); kiezen twee gasten dezelfde, dan telt de laatste.
  */
-export function koppelGasten(t: Toestand, gasten: Gast[]): Record<string, Koppeling> {
+export function koppelGasten(
+  t: { spelers: { id: string; leden?: { id: string }[] }[] },
+  gasten: Gast[],
+): Record<string, Koppeling> {
   const uit: Record<string, Koppeling> = {};
   const bezetDoor = new Map<string, string>();
   for (const g of [...gasten].sort((a, b) => a.sinds - b.sinds)) {

@@ -1,15 +1,37 @@
 // Op de telefoon van de host: het spel online zetten (QR-code + spelcode) en zien wie
 // er meedoet. Acties van de gasten voert het speelscherm zelf uit.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Toestand } from '../spel/motor';
+import type { Speler } from '../spel/motor';
+import type { Verbinding } from '../online/db';
 import { naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
 import { meedoenLink, tafelLink } from '../online/config';
-import { toonCode, type Gast } from '../online/protocol';
-import type { useOnlineHost } from '../online/useOnlineHost';
+import { toonCode, type Gast, type Koppeling } from '../online/protocol';
 
 const QrCode = lazy(() => import('../onderdelen/QrCode'));
 
-type Online = ReturnType<typeof useOnlineHost>;
+/** Wat het paneel van het online spel nodig heeft (gewoon spel en Tournee). */
+type Online = {
+  beschikbaar: boolean;
+  code: string | null;
+  verbinding: Verbinding | 'uit';
+  verstuurd: boolean;
+  fout: string | null;
+  bezig: boolean;
+  gasten: Gast[];
+  koppelingen: Record<string, Koppeling>;
+  nieuw: Gast[];
+  start: () => void;
+  stop: () => void;
+  wijsAf: (uid: string) => void;
+};
+
+/** In Tournee hebben spelers geen teams; in het gewone spel wel. */
+type PaneelSpeler = Pick<Speler, 'id' | 'naam'> & Partial<Pick<Speler, 'kleur' | 'leden'>>;
+
+const UITLEG =
+  'Vrienden scannen een QR-code en spelen op hun eigen telefoon mee: hun eigen beurt, de buzzer voor de open ronde, Mikester! en jokers. Titel, artiest en jaar gaan pas na het onthullen naar hun telefoon. Alleen jouw telefoon speelt muziek.';
+const TAFEL =
+  'Open dit adres op een tablet, laptop of tv: dat scherm laat de tafel zien met de stapel, de kaarten en ieders tijdlijn. Het kijkt alleen mee en speelt geen muziek.';
 
 const VERBINDING: Record<string, string> = {
   verbinden: 'Verbinden…',
@@ -49,13 +71,18 @@ function Kopieer({ tekst, wat }: { tekst: string; wat: string }) {
 
 /** Onderaan het speelscherm: online zetten, QR-code, gasten. */
 export function OnlinePaneel({
-  t,
+  spelers,
   online,
   bijToevoegen,
+  uitleg = UITLEG,
+  tafelUitleg = TAFEL,
 }: {
-  t: Toestand;
+  spelers: PaneelSpeler[];
   online: Online;
-  bijToevoegen: (g: Gast) => string | null;
+  /** Alleen in het gewone spel: een nieuwe gast toevoegen. */
+  bijToevoegen?: (g: Gast) => string | null;
+  uitleg?: string;
+  tafelUitleg?: string;
 }) {
   const [fout, setFout] = useState<string | null>(null);
   const [open, setOpen] = useState(() => !!online.code);
@@ -75,9 +102,7 @@ export function OnlinePaneel({
       ) : !online.code ? (
         <div className="knoppen">
           <p className="klein-tekst" style={{ margin: 0 }}>
-            Vrienden scannen een QR-code en spelen op hun eigen telefoon mee: hun eigen beurt, de buzzer voor de open
-            ronde, Mikester! en jokers. Titel, artiest en jaar gaan pas na het onthullen naar hun telefoon. Alleen jouw
-            telefoon speelt muziek.
+            {uitleg}
           </p>
           <button type="button" className="knop" onClick={online.start} disabled={online.bezig}>
             Spel online zetten
@@ -101,8 +126,7 @@ export function OnlinePaneel({
           <div className="tafel-uitleg">
             <h3 className="label">Groot scherm op tafel</h3>
             <p className="klein-tekst" style={{ margin: 0 }}>
-              Open dit adres op een tablet, laptop of tv: dat scherm laat de tafel zien met de stapel, de kaarten en ieders
-              tijdlijn. Het kijkt alleen mee en speelt geen muziek.
+              {tafelUitleg}
             </p>
             <p className="tafel-adres">{tafelLink(online.code)}</p>
             <Kopieer tekst={tafelLink(online.code)} wat="adres groot scherm" />
@@ -112,28 +136,27 @@ export function OnlinePaneel({
             {!online.verstuurd && ' · De stand kon niet worden verstuurd; ik probeer het opnieuw.'}
           </p>
 
-          {online.nieuw.map((g) => (
+          {online.nieuw.map((g) => {
+            const team = spelers.find((s) => s.id === g.team);
+            return (
             <div key={g.uid} className="verzoek">
               <span>
                 <strong>{g.naam}</strong> wil meedoen
-                {g.team && t.spelers.find((s) => s.id === g.team) ? ` (${naamVan(t.spelers.find((s) => s.id === g.team)!)})` : ''}
+                {team ? ` (${naamVan(team as Speler)})` : ''}
               </span>
               <span className="rij">
-                <button
-                  type="button"
-                  className="knop klein"
-                  onClick={() => {
-                    setFout(bijToevoegen(g));
-                  }}
-                >
-                  Toevoegen
-                </button>
+                {bijToevoegen && (
+                  <button type="button" className="knop klein" onClick={() => setFout(bijToevoegen(g))}>
+                    Toevoegen
+                  </button>
+                )}
                 <button type="button" className="knop secundair klein" onClick={() => online.wijsAf(g.uid)}>
                   Niet toelaten
                 </button>
               </span>
             </div>
-          ))}
+            );
+          })}
           <div role="alert">{fout && <div className="melding fout">{fout}</div>}</div>
 
           {gekoppeld.length > 0 && (
@@ -141,7 +164,7 @@ export function OnlinePaneel({
               <h3 className="label">Doen mee op hun telefoon</h3>
               <ul className="kale-lijst" role="list">
                 {gekoppeld.map(([uid, k]) => {
-                  const s = t.spelers.find((x) => x.id === k.spelerId);
+                  const s = spelers.find((x) => x.id === k.spelerId) as Speler | undefined;
                   if (!s) return null;
                   const lid = s.leden?.find((l) => l.id === k.lidId);
                   return (

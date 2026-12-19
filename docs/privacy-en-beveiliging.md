@@ -34,6 +34,8 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Online spel (fase 7): spelersnamen, tijdlijnen met al onthulde nummers, munten, jokers, beurt; namen van de gasten; acties van gasten (hun beurt, buzzer met getypt antwoord, Mikester!, joker) | Firebase Realtime Database (Google), regio Europa, max. 24 uur | Wie de spelcode heeft |
 | Anonieme Firebase-gebruikers-ID (willekeurig, geen naam of e-mail) | `localStorage` (`mikester.firebase.sessie`) en Firebase Authentication | De app; in Firebase alleen de eigenaar van het project |
 | Spelcode van je online spel, welke verzoeken je al behandelde, en de getypte antwoorden van deze beurt (open ronde) | `localStorage` (`mikester.online.host`, `mikester.online.oud`) | Alleen de app op dit toestel |
+| Online Tournee: spelersnamen, stand (vak, munten, platen, spullen), tijdlijnen met al onthulde nummers, wat er gebeurde; zetten van gasten (ook een geraden jaartal of volgorde) | Firebase, zelfde database, max. 24 uur | Wie de spelcode heeft |
+| Spelcode van je online tour, welke zetten je al behandelde, en de antwoorden van de lopende minigame | `localStorage` (`mikester.online.tournee`) | Alleen de app op dit toestel |
 | Spelcode van het spel waar je als gast aan meedoet | `localStorage` (`mikester.mee`) | Alleen de app op dit toestel |
 
 ## Naar welke diensten gaat iets
@@ -112,13 +114,20 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
 - Het tafelscherm (`#/tafel/<code>`, een tablet of tv die meekijkt) leest alleen de openbare
   spelstand en schrijft niets: geen aanmelding, geen naam. Er komt geen dienst en geen gegeven bij;
   de openbare spelstand bevat alleen extra het aantal kaarten in de stapel en op de aflegstapel.
-- Wat gasten schrijven, controleert de app van de host voordat het iets doet (erzoekGeldig in
+- Wat gasten schrijven, controleert de app van de host voordat het iets doet (`verzoekGeldig` in
   src/online/protocol.ts): alleen de speler aan de beurt mag trekken, leggen, onthullen, zijn
   antwoord geven en de muziek bedienen, en alleen op het juiste moment. Geldige acties voert de host
   meteen uit; met "Ongedaan maken" draait de host alles terug.
 - Getypte antwoorden (open ronde) gaan via het online spel naar de host en zijn, net als de rest van
   het spel, te lezen voor wie de spelcode heeft. Ze bevatten geen kaartgegevens. De host bewaart ze
   alleen voor de huidige beurt en vergelijkt ze op zijn eigen telefoon met de kaart (src/spel/vergelijk.ts).
+- **Tournee online (T7):** zelfde database en regels, met een eigen openbare stand
+  (`src/online/tourneeProtocol.ts`, getest): vóór het onthullen geen titel, artiest, jaar of kaartsleutel,
+  ook niet bij duels en minigames; bij een duel en minigame staat erin wié er geantwoord heeft, niet wat.
+  Wel kan iemand die de spelcode heeft en het netwerkverkeer uitpluist, het verstuurde jaartal van een
+  ander lezen (verzoeken zijn voor iedereen in het spel leesbaar, net als de getypte antwoorden). Voor een
+  potje onder vrienden is dat geaccepteerd. De host voert alleen zetten uit van wie mag (`tourMag`); of de
+  zet zelf kan, controleert de spelmotor.
 - Opruimen: "Online stoppen" en het starten van een nieuw spel verwijderen het online spel. Lukt dat
   niet (geen internet), dan probeert de app het bij het volgende online spel opnieuw. De regels
   weigeren spellen ouder dan 24 uur sowieso.

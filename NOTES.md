@@ -5,8 +5,9 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 ## Wat af is
 - **Fase 0–7 (gewone spel):** Spotify-login (PKCE), kaartsets uit playlists, jaar opzoeken (MusicBrainz), spelen zonder kaarten (spelmotor, munten, jokers, Mikester!, Mike Drop, teams), QR-scanner en PDF, iPhone-inlogroute, online meespelen via Firebase (gasten spelen zelf hun beurt), tafelweergave en tafelscherm.
 - **Tournee (feestbordspel):** T1 basis op De Kroeg, T2 muziek op het bord, T3 animaties en geluid, T4 minigames, T5 Platenzaak en spullen (T5 getest en goedgekeurd door Mike op 19 december 2026).
-- **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Nog niet door Mike getest op de telefoon met Spotify.
-- **Volgende stap:** T6 testen, daarna T7 Tournee online.
+- **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Door Mike goedgekeurd.
+- **Tournee T7 (online):** gebouwd op 19 december 2026, T6 door Mike goedgekeurd. Nog niet met echte telefoons getest; eerst de nieuwe Firebase-regels plakken.
+- **Volgende stap:** T7 testen met twee telefoons en een laptop.
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden
@@ -31,6 +32,8 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 | `src/tournee/Platenzaak.tsx` | Winkel, rugzak, en een vak kiezen voor de valstrik |
 | `src/tournee/Minigame.tsx`, `Panelen.tsx`, `Bord.tsx` | Minigamepaneel; losse panelen; tourkaart als SVG met camera en minikaart |
 | `src/tournee/TourneeInstellen.tsx` | Tour instellen in 4 stappen |
+| `src/online/tourneeProtocol.ts`, `useTourneeHost.ts`, `useKamer.ts` | Tournee online: openbare stand, zetten van gasten, gedeelde kamer (getest) |
+| `src/schermen/TourneeMee.tsx`, `TourneeTafel.tsx`, `src/tournee/OnlineDelen.tsx` | Telefoon van een gast en groot scherm in Tournee |
 | `database.rules.json` | Firebase-regels (testen: `npm run test:regels`, alleen met toestemming) |
 
 ## Hoe de spelstatus werkt
@@ -77,7 +80,7 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 
 ## Bekende bugs en open punten
 - iPhone als **host** niet getest (installeren via Safari, Spotify-login, scannen, PDF). iPhone als gast werkt.
-- Tournee nog niet online (T7); de tegel staat op Spelen en vraagt daardoor een Spotify-login.
+- Tournee online: snelste vinger wordt door de host beoordeeld (geen getypt antwoord). De tegel staat op Spelen en vraagt van de host een Spotify-login.
 - Tours van vóór T2 hebben geen nummers, tours van vóór T4 geen minigames, tours van vóór T5 een dichte Platenzaak, tours van vóór T6 geen finale en bonusplaten.
 - Willekeurig startpunt: op sommige apparaten hoor je heel kort het begin, als Spotify het volume niet op afstand laat regelen.
 - Open vragen uit het bouwplan: Intro-race (Spotify reageert niet precies genoeg op 2 seconden), teams in Tournee, prijzen bijstellen na de eerste potjes.
