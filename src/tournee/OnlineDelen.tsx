@@ -9,13 +9,12 @@ import { speel } from '../onderdelen/geluid';
 import { kleurVar } from '../onderdelen/kleuren';
 import { spelerNeon } from './Bord';
 import { BORDEN } from './borden';
+import type { Worp } from './Dobbelsteen';
+import { TIJDEN } from './tempo';
 import { juisteVolgorde, VOLGORDES, volgordeKlopt, volgordeTekst } from './minigames';
 import { isFinale, type KaartInfo } from './motor';
 import { Onthulling } from './Panelen';
 import { RugzakIcoontjes } from './Platenzaak';
-
-/** Tijd per stap van de pion (ms), zoals bij de host. */
-const STAPTIJD = 280;
 
 export const munten = (n: number) => `${n} ${n === 1 ? 'munt' : 'munten'}`;
 export const platen = (n: number) => `${n} ${n === 1 ? 'gouden plaat' : 'gouden platen'}`;
@@ -29,40 +28,80 @@ export const tourKop = (s: TourStaat) =>
     ? 'Tour voorbij'
     : `Ronde ${s.ronde} van ${s.rondes}${isFinale(s) ? ' · finale' : s.fase.soort === 'minigame' ? ' · minigame' : ''}`;
 
+const ogen = (n: number) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
+
 /**
- * De pion laten lopen als er bij de host een stap bij komt. Geeft de posities die
- * van de stand afwijken. Bij het openen van het scherm niets: dan staat alles goed.
+ * De worp en de lopende pion nadoen zoals bij de host. `posities` zijn de pionnen
+ * die van de stand afwijken. Bij het openen van het scherm niets: dan staat alles goed.
  */
-export function useTourLopen(s: TourStaat | null): Record<string, number> {
+export function useTourLopen(s: TourStaat | null) {
   const [loper, setLoper] = useState<{ id: string; vak: number } | null>(null);
-  const vorige = useRef<{ beurt: number; stappen: number; vakken: Record<string, number> } | null>(null);
+  const [worp, setWorp] = useState<Worp | null>(null);
+  const [tel, setTel] = useState(0);
+  const [licht, setLicht] = useState<number | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const vorige = useRef<{ beurt: number; stappen: number; rolt: number; bezig: boolean; vakken: Record<string, number> } | null>(null);
+
+  const stop = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current.length = 0;
+    setLoper(null);
+    setWorp(null);
+    setTel(0);
+    setLicht(null);
+  };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Zolang de host rolt, wisselen de ogen. De uitkomst komt daarna uit de stand.
+  const rolt = s?.rolt ?? 0;
+  useEffect(() => {
+    if (!rolt || !beweging()) return;
+    setWorp({ ogen: ogen(rolt), rolt: true });
+    const wissel = setInterval(() => setWorp({ ogen: ogen(rolt), rolt: true }), 90);
+    return () => clearInterval(wissel);
+  }, [rolt]);
+
   // Vóór het tekenen (layout effect), anders staat de pion heel even al op de eindplek.
   useLayoutEffect(() => {
     if (!s) return;
     const v = vorige.current;
-    vorige.current = { beurt: s.beurtNr, stappen: s.pad.length, vakken: Object.fromEntries(s.spelers.map((p) => [p.id, p.vak])) };
+    vorige.current = { beurt: s.beurtNr, stappen: s.pad.length, rolt: s.rolt, bezig: s.bezig, vakken: Object.fromEntries(s.spelers.map((p) => [p.id, p.vak])) };
+    if (!v) return;
     const id = s.spelers[s.aanBeurt]?.id;
-    const nieuw = v && id ? s.pad.slice(v.beurt === s.beurtNr ? v.stappen : 0) : [];
-    if (!v || !nieuw.length || !beweging()) {
-      setLoper(null);
+    const nieuw = id ? s.pad.slice(v.beurt === s.beurtNr ? v.stappen : 0) : [];
+    const gegooid = v.rolt > 0 && !s.rolt && s.stenen.length > 0;
+    if (!nieuw.length && !gegooid) {
+      // De host is klaar (of heeft overgeslagen): dan hier ook.
+      if (v.bezig && !s.bezig) stop();
       return;
     }
-    setLoper({ id, vak: v.vakken[id] });
-    const timers = nieuw.map((vak, i) =>
-      setTimeout(
-        () => {
-          setLoper({ id, vak });
-          speel('stap');
-        },
-        (i + 1) * STAPTIJD,
-      ),
+    stop();
+    // Klaar bij de host terwijl het hier nog moest beginnen: overgeslagen.
+    if (!beweging() || (v.bezig && !s.bezig)) return;
+    const tijd = TIJDEN[s.tempo];
+    const begin = gegooid ? tijd.rust : 0;
+    const totaal = nieuw.length + ('rest' in s.fase ? s.fase.rest : 0);
+    const straks = (ms: number, doe: () => void) => timers.current.push(setTimeout(doe, ms));
+    if (gegooid) setWorp({ ogen: s.stenen, rolt: false });
+    if (nieuw.length) {
+      setLoper({ id, vak: v.vakken[id] });
+      setTel(totaal);
+    }
+    nieuw.forEach((vak, i) =>
+      straks(begin + i * tijd.stap, () => {
+        setWorp(null);
+        setLoper({ id, vak });
+        setTel(totaal - 1 - i);
+        speel('stap');
+      }),
     );
-    timers.push(setTimeout(() => setLoper(null), (nieuw.length + 1) * STAPTIJD));
-    return () => timers.forEach(clearTimeout);
-    // Alleen opnieuw als er stappen bij komen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s?.beurtNr, s?.pad.length]);
-  return loper ? { [loper.id]: loper.vak } : {};
+    const aankomst = begin + nieuw.length * tijd.stap;
+    if (nieuw.length) straks(aankomst, () => setLicht(nieuw[nieuw.length - 1]));
+    straks(aankomst + (nieuw.length ? tijd.landen : 0), stop);
+  }, [s?.beurtNr, s?.pad.length, s?.rolt, s?.bezig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const posities: Record<string, number> = loper ? { [loper.id]: loper.vak } : {};
+  return { posities, worp, tel, licht };
 }
 
 /** Geluid bij wat er gebeurt. Met `spelerId` (gast) trilt de telefoon bij het eigen antwoord. */
@@ -72,6 +111,7 @@ export function useTourGeluiden(s: TourStaat | null, spelerId?: string) {
     const v = vorige.current;
     vorige.current = s;
     if (!s || !v) return;
+    if (s.rolt && !v.rolt) speel('dobbel', Math.max(0, TIJDEN[s.tempo].rollen - 600) / 1000);
     const nu = s.fase;
     const was = v.fase;
     const getrokken = (f: TourStaat['fase']) => ('getrokken' in f && f.getrokken) || (f.soort === 'minigame' && f.gestart);

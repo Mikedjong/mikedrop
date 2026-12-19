@@ -1,5 +1,6 @@
 // Instellingen, spelregels en de laatst gebruikte spelersnamen, bewaard op het
 // toestel. Het lopende spel zelf staat in IndexedDB (zie data/opslag.ts).
+import type { Tempo } from '../tournee/tempo';
 import { STANDAARD_SPELINSTELLINGEN, TEAMKLEUREN, type Modus, type SpelInstellingen, type TeamKleur } from './motor';
 
 export type Instellingen = {
@@ -16,6 +17,8 @@ export type Instellingen = {
   geluidVolume: number;
   /** Speelscherm als tafel (stapel in het midden, spelers eromheen) in plaats van als lijst. */
   tafel: boolean;
+  /** Hoe snel de worp en de pion gaan in Tournee. */
+  tempo: Tempo;
 };
 
 const INSTELLINGEN = 'mikester.instellingen';
@@ -33,6 +36,7 @@ const STANDAARD: Instellingen = {
   geluidAan: true,
   geluidVolume: 0.7,
   tafel: true,
+  tempo: 'rustig',
 };
 
 function lees<T>(sleutel: string): T | null {

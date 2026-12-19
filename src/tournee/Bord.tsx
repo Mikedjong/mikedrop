@@ -4,8 +4,11 @@
 // (camera, pion, plaat) alleen bij "beweging mag"; anders springt het beeld.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { kleurVar, SPELERKLEUREN, type Neon } from '../onderdelen/kleuren';
+import { beweging } from '../onderdelen/Effecten';
 import { BORDEN, MUNTVAK, PECHVAK, PLEKKEN, type Bord as BordData, type Vak, type VakSoort } from './borden';
+import { Dobbelsteen, type Worp } from './Dobbelsteen';
 import { afstand, isFinale, type Beeld, type Toestand } from './motor';
+import { TIJDEN, type Tempo } from './tempo';
 
 export const VAK_INFO: Record<VakSoort, { kleur: string; label: string; naam: string }> = {
   start: { kleur: 'var(--tekst)', label: 'Start', naam: 'Start' },
@@ -149,12 +152,26 @@ export default function Bord({
   posities,
   kies,
   heleKaart,
+  worp,
+  tel = 0,
+  licht,
+  tempo = 'rustig',
+  bijOverslaan,
 }: {
   t: Beeld;
   posities: Record<string, number>;
   kies?: VakKiezen | null;
   /** Groot scherm: altijd het hele bord, zonder camera en knop. */
   heleKaart?: boolean;
+  /** De grote dobbelsteen over het bord. */
+  worp?: Worp | null;
+  /** Aftellen boven de lopende pion. */
+  tel?: number;
+  /** Het vak waar de pion net landde. */
+  licht?: number | null;
+  tempo?: Tempo;
+  /** Alleen bij de host: tik op het bord om de animatie over te slaan. */
+  bijOverslaan?: (() => void) | null;
 }) {
   const bord = BORDEN[t.bordId];
   const einde = t.fase.soort === 'einde' || t.fase.soort === 'bonus';
@@ -189,8 +206,18 @@ export default function Bord({
     scale: `${zoom}`,
   } as CSSProperties;
 
+  // Bij een worp hoort het bord in beeld te zijn (op een telefoon staat het onder de knoppen).
+  const gooit = !!worp;
+  useEffect(() => {
+    if (gooit && !heleKaart) vlak.current?.scrollIntoView({ block: 'nearest', behavior: beweging() ? 'smooth' : 'auto' });
+  }, [gooit, heleKaart]);
+
   return (
-    <div className={kies ? 'tourkaart-vlak kiest' : 'tourkaart-vlak'} ref={vlak}>
+    <div
+      className={kies ? 'tourkaart-vlak kiest' : 'tourkaart-vlak'}
+      ref={vlak}
+      style={{ '--stap': `${TIJDEN[tempo].stap}ms`, '--rol': `${TIJDEN[tempo].rollen}ms`, '--spelerkleur': kleurVar(spelerNeon(t.aanBeurt)) } as CSSProperties}
+    >
       <svg className="tourkaart" viewBox={bord.viewBox.join(' ')} role="img" aria-label={beschrijving(t, posities)}>
         <g className="camera" style={camera}>
           {bord.gebieden?.map((g) => (
@@ -221,7 +248,7 @@ export default function Bord({
             return (
               <g
                 key={i}
-                className={`vak vak-${v.soort}${i === t.plaatVak ? ' met-plaat' : ''}${mag ? ' mag' : ''}`}
+                className={`vak vak-${v.soort}${i === t.plaatVak ? ' met-plaat' : ''}${mag ? ' mag' : ''}${i === licht ? ' licht' : ''}`}
                 style={{ '--k': info.kleur } as CSSProperties}
                 onClick={mag ? () => kies!.bijKiezen(i) : undefined}
               >
@@ -292,11 +319,28 @@ export default function Bord({
                     {s.naam.slice(0, 1).toUpperCase()}
                   </text>
                 </g>
+                {s.id === aanId && tel > 0 && (
+                  <g className="pion-tel" aria-hidden="true">
+                    <circle cy={-34} r={15} />
+                    <text y={-34}>{tel}</text>
+                  </g>
+                )}
               </g>
             );
           })}
         </g>
       </svg>
+
+      {worp && (
+        <div className="worp-laag" aria-hidden="true">
+          <div className={worp.rolt ? 'worp rolt' : 'worp'}>
+            {worp.ogen.map((ogen, i) => (
+              <Dobbelsteen key={i} ogen={ogen} rolt={worp.rolt} />
+            ))}
+          </div>
+        </div>
+      )}
+      {bijOverslaan && <button type="button" className="overslaan-laag" aria-label="Animatie overslaan" onClick={bijOverslaan} />}
 
       {kanZoomen && (
         <div className="kaartvoet">

@@ -12,6 +12,8 @@ import { kleurVar } from '../onderdelen/kleuren';
 import Bonusplaten from '../tournee/Bonusplaten';
 import Bord, { spelerNeon } from '../tournee/Bord';
 import { BORDEN } from '../tournee/borden';
+import { BeurtNaam } from '../tournee/Dobbelsteen';
+import { TIJDEN } from '../tournee/tempo';
 import { zoekMinigame, VOLGORDES, volgordeTekst } from '../tournee/minigames';
 import { afstand, DUEL, MUZIEK_GOED, MUZIEK_TITEL, valstrikKandidaten } from '../tournee/motor';
 import {
@@ -52,7 +54,7 @@ export default function TourneeGast({
   const [plek, setPlek] = useState<number | null>(null);
   const [kiest, setKiest] = useState<{ soort: 'valstrik'; vak: number } | { soort: 'roof' } | null>(null);
   const [invoer, setInvoer] = useState('');
-  const posities = useTourLopen(s);
+  const { posities, worp, tel, licht } = useTourLopen(s);
   useTourGeluiden(s, spelerId);
 
   // Nieuwe beurt of nieuw onderdeel: keuzes van daarvoor vergeten.
@@ -529,6 +531,7 @@ export default function TourneeGast({
         spelers={s.spelers.map((p, i) => ({ id: p.id, naam: p.naam, kleur: spelerNeon(i), munten: p.munten }))}
         geluidVoor={spelerId}
       />
+      <BeurtNaam beurtNr={s.beurtNr} gooien={f.soort === 'gooien'} naam={mijnBeurt ? 'Jij!' : aan.naam} kleur={spelerNeon(s.aanBeurt)} duur={TIJDEN[s.tempo].naam} />
       <div className="tournee-kop">
         <h1 className="tournee-titel">
           {bord.naam}
@@ -573,6 +576,10 @@ export default function TourneeGast({
       <Bord
         t={s}
         posities={posities}
+        worp={worp}
+        tel={tel}
+        licht={licht}
+        tempo={s.tempo}
         kies={
           kiest?.soort === 'valstrik' && f.soort === 'gooien' && mijnBeurt
             ? { kandidaten: valstrikKandidaten(s), vak: kiest.vak, bijKiezen: (vak) => setKiest({ soort: 'valstrik', vak }) }

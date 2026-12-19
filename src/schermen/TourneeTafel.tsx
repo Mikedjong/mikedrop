@@ -14,6 +14,8 @@ import Woordmerk from '../onderdelen/Woordmerk';
 import Bonusplaten from '../tournee/Bonusplaten';
 import Bord, { spelerNeon } from '../tournee/Bord';
 import { BORDEN } from '../tournee/borden';
+import { BeurtNaam } from '../tournee/Dobbelsteen';
+import { TIJDEN } from '../tournee/tempo';
 import { zoekMinigame } from '../tournee/minigames';
 import { Eindstand, metSleutel, MinigameUitslag, tourKop, TourStand, useTourGeluiden, useTourLopen } from '../tournee/OnlineDelen';
 import { Onthulling, PlaatFeest } from '../tournee/Panelen';
@@ -43,7 +45,7 @@ function usePlaatFeest(s: TourStaat) {
 }
 
 export default function TourneeTafel({ code, staat: s, verbinding }: { code: string; staat: TourStaat; verbinding: Verbinding }) {
-  const posities = useTourLopen(s);
+  const { posities, worp, tel, licht } = useTourLopen(s);
   useTourGeluiden(s);
   const { feest, weg } = usePlaatFeest(s);
   const f = s.fase;
@@ -59,6 +61,7 @@ export default function TourneeTafel({ code, staat: s, verbinding }: { code: str
 
   return (
     <main className="tafelscherm tourtafel" style={{ '--spelerkleur': kleurVar(spelerNeon(kleurIndex)) } as CSSProperties}>
+      <BeurtNaam beurtNr={s.beurtNr} gooien={f.soort === 'gooien'} naam={aan?.naam ?? ''} kleur={spelerNeon(s.aanBeurt)} duur={TIJDEN[s.tempo].naam} />
       <MuntEffect spelers={s.spelers.map((p, i) => ({ id: p.id, naam: p.naam, kleur: spelerNeon(i), munten: p.munten }))} />
       {feest && <PlaatFeest key={feest.sleutel} titel="Gouden plaat!" naam={feest.naam} kleur={feest.kleur} bijWeg={weg} />}
 
@@ -77,7 +80,7 @@ export default function TourneeTafel({ code, staat: s, verbinding }: { code: str
       </header>
 
       <div className="tafelscherm-inhoud">
-        <Bord t={s} posities={posities} heleKaart />
+        <Bord t={s} posities={posities} worp={worp} tel={tel} licht={licht} tempo={s.tempo} heleKaart />
 
         <PasIn>
           <div className={f.soort === 'minigame' && f.onthuld ? 'tourtafel-zij uitslag' : 'tourtafel-zij'}>

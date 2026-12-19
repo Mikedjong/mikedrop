@@ -17,6 +17,8 @@ const extra: TourExtra = {
   volgende: '',
   speelt: false,
   bezig: false,
+  rolt: 0,
+  tempo: 'rustig',
   decennia: [1980],
   keuzes: ['dichtst', 'snelste', 'sprint'],
   fragment: 0,

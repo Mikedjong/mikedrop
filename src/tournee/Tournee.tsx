@@ -19,9 +19,11 @@ import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpAppa
 import { useApparaat } from '../spotify/useApparaat';
 import { OnlinePaneel } from '../schermen/OnlineHost';
 import TvKaart from '../schermen/TvKaart';
-import { tourMag } from '../online/tourneeProtocol';
+import { tourBeurt, tourMag } from '../online/tourneeProtocol';
 import { useTourneeHost, type OpenTourVerzoek } from '../online/useTourneeHost';
 import Bonusplaten from './Bonusplaten';
+import { BeurtNaam, type Worp } from './Dobbelsteen';
+import { TIJDEN } from './tempo';
 import Bord, { spelerNeon, totPlaat, VAK_INFO } from './Bord';
 import { BORDEN, PLEKKEN } from './borden';
 import Minigame from './Minigame';
@@ -52,8 +54,6 @@ import { GratisSpul, Platenzaak, Rugzak, RugzakIcoontjes, ValstrikKiezen } from 
 import { MAX_SPULLEN, zoekSpul, type SpulId } from './spullen';
 import { VERRASSINGEN, zoekVerrassing } from './verrassingen';
 
-/** Tijd per stap van de pion (ms). */
-const STAPTIJD = 280;
 /** Kan de browser zelf tellen (sibling-index)? Anders zet de app de index. */
 const SIBLING_INDEX = typeof CSS !== 'undefined' && CSS.supports('animation-delay: calc(sibling-index() * 0.1s)');
 /** Zo vaak een nieuw nummer proberen als een nummer niet (meer) afspeelt. */
@@ -64,26 +64,6 @@ function toeval(n: number): number {
   const getal = new Uint32Array(1);
   crypto.getRandomValues(getal);
   return getal[0] % n;
-}
-
-const OGEN: Record<number, [number, number][]> = {
-  1: [[0, 0]],
-  2: [[-1, -1], [1, 1]],
-  3: [[-1, -1], [0, 0], [1, 1]],
-  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
-  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
-  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
-};
-
-function Dobbelsteen({ ogen, rolt }: { ogen: number; rolt: boolean }) {
-  return (
-    <svg className={rolt ? 'dobbelsteen rolt' : 'dobbelsteen geland'} viewBox="-30 -30 60 60" aria-hidden="true" focusable="false">
-      <rect x={-27} y={-27} width={54} height={54} rx={11} />
-      {OGEN[ogen].map(([x, y], i) => (
-        <circle key={i} cx={x * 14} cy={y * 14} r={5} />
-      ))}
-    </svg>
-  );
 }
 
 const munten = (n: number) => `${n} ${n === 1 ? 'munt' : 'munten'}`;
@@ -291,7 +271,14 @@ export default function Tournee() {
   /** Tijdens het lopen: de stand van vóór de actie (munten tellen pas bij aankomst). */
   const [vorige, setVorige] = useState<Toestand | null>(null);
   const [loper, setLoper] = useState<{ id: string; vak: number } | null>(null);
-  const [rolt, setRolt] = useState<number[] | null>(null);
+  /** De grote dobbelsteen over het bord: rolt, of blijft even stil liggen. */
+  const [worp, setWorp] = useState<Worp | null>(null);
+  /** Aftellen boven de lopende pion, en het vak waar hij net landde. */
+  const [tel, setTel] = useState(0);
+  const [licht, setLicht] = useState<number | null>(null);
+  /** Timers van de worp en het lopen, apart zodat je ze kunt overslaan. */
+  const loopTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const slaOver = useRef<(() => void) | null>(null);
   /** Een spul dat nog een keuze vraagt: een vak voor de valstrik, of van wie je een plaat steelt. */
   const [kiest, setKiest] = useState<{ soort: 'valstrik'; vak: number } | { soort: 'roof' } | null>(null);
   const bordRef = useRef<HTMLDivElement>(null);
@@ -317,7 +304,8 @@ export default function Tournee() {
   const fragmentRef = useRef(0);
   fragmentRef.current = fragment;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const bezig = vorige !== null || rolt !== null || draait !== null;
+  const rolt = !!worp?.rolt;
+  const bezig = vorige !== null || worp !== null || draait !== null;
   const getoond = vorige ?? t;
 
   const setKey = t?.setIds.join(',') ?? '';
@@ -351,6 +339,7 @@ export default function Tournee() {
     const lopend = timers.current;
     return () => {
       lopend.forEach(clearTimeout);
+      loopTimers.current.forEach(clearTimeout);
       // Muziek stoppen als je het speelscherm verlaat.
       if (speeltRef.current && apparaatRef.current) pauzeer(apparaatRef.current).catch(() => {});
     };
@@ -359,9 +348,8 @@ export default function Tournee() {
   function stopAnimatie() {
     timers.current.forEach(clearTimeout);
     timers.current.length = 0;
+    stopLopen();
     setVorige(null);
-    setLoper(null);
-    setRolt(null);
     setFeest(null);
     setDraait(null);
     setKiest(null);
@@ -369,6 +357,21 @@ export default function Tournee() {
 
   function later(ms: number, doe: () => void) {
     timers.current.push(setTimeout(doe, ms));
+  }
+
+  function straks(ms: number, doe: () => void) {
+    loopTimers.current.push(setTimeout(doe, ms));
+  }
+
+  /** Worp en lopen stoppen; de pion staat dan op zijn echte plek. */
+  function stopLopen() {
+    loopTimers.current.forEach(clearTimeout);
+    loopTimers.current.length = 0;
+    slaOver.current = null;
+    setWorp(null);
+    setLoper(null);
+    setTel(0);
+    setLicht(null);
   }
 
   function zetActies(lijst: Actie[]) {
@@ -410,22 +413,35 @@ export default function Tournee() {
         speel('klap');
         trillen([80, 40, 80]);
       }
+      stopLopen();
       setVorige(null);
-      setLoper(null);
       naAankomst(nieuw);
     };
-    if (!stappen.length || !beweging()) {
+    const gegooid = a.type === 'gooi';
+    if ((!stappen.length && !gegooid) || !beweging()) {
       klaar();
       return nieuw;
     }
+    // Eerst blijft de dobbelsteen liggen, dan loopt de pion en licht het vak op.
+    stopLopen();
     setVorige(oud);
+    const tijd = TIJDEN[leesInstellingen().tempo];
+    const begin = gegooid ? tijd.rust : 0;
+    const totaal = stappen.length + ('rest' in nieuw.fase ? nieuw.fase.rest : 0);
+    if (gegooid) setWorp({ ogen: nieuw.stenen, rolt: false });
+    if (stappen.length) setTel(totaal);
     stappen.forEach((vak, k) =>
-      later(k * STAPTIJD, () => {
+      straks(begin + k * tijd.stap, () => {
+        setWorp(null);
         setLoper({ id, vak });
+        setTel(totaal - 1 - k);
         speel('stap');
       }),
     );
-    later(stappen.length * STAPTIJD + 120, klaar);
+    const aankomst = begin + stappen.length * tijd.stap;
+    if (stappen.length) straks(aankomst, () => setLicht(stappen[stappen.length - 1]));
+    straks(aankomst + (stappen.length ? tijd.landen : 0), klaar);
+    slaOver.current = klaar;
     return nieuw;
   }
 
@@ -663,12 +679,19 @@ export default function Tournee() {
       doe(actie);
       return;
     }
-    speel('dobbel');
-    for (let k = 0; k < 6; k++) later(k * 90, () => setRolt(stenen ? [steen(), steen()] : [steen()]));
-    later(600, () => {
-      setRolt(null);
+    const tijd = TIJDEN[leesInstellingen().tempo];
+    const willekeurig = () => (stenen ? [steen(), steen()] : [steen()]);
+    stopLopen();
+    // De plof van het geluid valt samen met het neerkomen.
+    speel('dobbel', Math.max(0, tijd.rollen - 600) / 1000);
+    setWorp({ ogen: willekeurig(), rolt: true });
+    for (let ms = 90; ms < tijd.rollen; ms += 90) straks(ms, () => setWorp({ ogen: willekeurig(), rolt: true }));
+    const land = () => {
+      stopLopen();
       doe(actie);
-    });
+    };
+    straks(tijd.rollen, land);
+    slaOver.current = land;
   }
 
   /** Een spul uit de rugzak. Valstrik en platenroof vragen eerst nog een keuze. */
@@ -803,7 +826,9 @@ export default function Tournee() {
   const zichtbaar = vorige ?? t;
   const statusNieuws = t && !bezig ? t.nieuws.map((n) => nieuwsTekst(t, n)) : [];
   const online = useTourneeHost(t, instellingen, {
-    tekst: zichtbaar && t ? beurtTekst(zichtbaar, t, { vorige: vorige !== null, rolt: rolt !== null, draait }) : '',
+    tekst: zichtbaar && t ? beurtTekst(zichtbaar, t, { vorige: vorige !== null, rolt, draait }) : '',
+    rolt: worp?.rolt ? worp.ogen.length : 0,
+    tempo: leesInstellingen().tempo,
     nieuws: statusNieuws,
     volgende: t && !bezig ? volgendeKnop(t) : '',
     speelt,
@@ -961,7 +986,7 @@ export default function Tournee() {
   const nodigVoorMinigame = minigame?.id ? zoekMinigame(minigame.id)!.nummers : Math.min(...MINIGAMES.map((m) => m.nummers));
 
   // Wat er gemeld wordt (zichtbaar in het paneel, en voorgelezen via de statusregel).
-  const tekst = beurtTekst(getoond, t, { vorige: vorige !== null, rolt: rolt !== null, draait });
+  const tekst = beurtTekst(getoond, t, { vorige: vorige !== null, rolt, draait });
 
   const winnaars = getoond.spelers.filter((s) => getoond.winnaars.includes(s.id));
   const eindstand = [...getoond.spelers].sort((a, b) => b.platen - a.platen || b.munten - a.munten);
@@ -1012,6 +1037,14 @@ export default function Tournee() {
       <Spelersbalk
         spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten, platen: s.platen }))}
         aanId={einde || minigame || f.soort === 'bonus' ? null : aan.id}
+      />
+
+      <BeurtNaam
+        beurtNr={tourBeurt(t)}
+        gooien={t.fase.soort === 'gooien'}
+        naam={t.spelers[t.aanBeurt].naam}
+        kleur={spelerNeon(t.aanBeurt)}
+        duur={TIJDEN[leesInstellingen().tempo].naam}
       />
 
       <MuntEffect spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten }))} />
@@ -1099,14 +1132,6 @@ export default function Tournee() {
             <span className="klein-tekst"> is aan de beurt</span>
           </h2>
           {opTelefoon(aan.id) && <p className="klein-tekst">{aan.naam} speelt op de eigen telefoon. Je kunt hier ook zelf tikken.</p>}
-
-          {(rolt !== null || (vorige && t.worp)) && (
-            <div className="worp">
-              {(rolt ?? t.stenen).map((ogen, i) => (
-                <Dobbelsteen key={i} ogen={ogen} rolt={rolt !== null} />
-              ))}
-            </div>
-          )}
 
           {(bezig || !['gooien', 'muziekUitslag', 'karaokeUitslag'].includes(f.soort)) && (
             <p className="beurttekst" aria-hidden="true">
@@ -1486,6 +1511,11 @@ export default function Tournee() {
         <Bord
           t={getoond}
           posities={posities}
+          worp={worp}
+          tel={tel}
+          licht={licht}
+          tempo={leesInstellingen().tempo}
+          bijOverslaan={vorige !== null || rolt ? () => slaOver.current?.() : null}
           kies={
             !bezig && kiest?.soort === 'valstrik'
               ? { kandidaten: valstrikKandidaten(getoond), vak: kiest.vak, bijKiezen: (vak) => setKiest({ soort: 'valstrik', vak }) }

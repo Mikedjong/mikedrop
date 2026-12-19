@@ -4,6 +4,7 @@ import { speel } from '../onderdelen/geluid';
 import { isIngelogd } from '../spotify/auth';
 import { useApparaat } from '../spotify/useApparaat';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
+import { TEMPO_NAMEN, TIJDEN, type Tempo } from '../tournee/tempo';
 import { HINTS } from '../spel/hints';
 import { ga } from '../router';
 import { onlineBeschikbaar } from '../online/config';
@@ -16,6 +17,12 @@ const SOORT: Record<string, string> = {
   CastVideo: 'Chromecast',
   CastAudio: 'Chromecast',
   Tablet: 'tablet',
+};
+
+const TEMPO_UITLEG: Record<Tempo, string> = {
+  rustig: 'iedereen aan tafel kan de worp lezen',
+  normaal: 'iets sneller',
+  vlot: 'zonder lang wachten',
 };
 
 export default function Instellingen() {
@@ -112,6 +119,23 @@ export default function Instellingen() {
             <span className="klein-tekst"> · herinnering dat Spotify de titel in je meldingenbalk toont</span>
           </span>
         </label>
+      </section>
+
+      <section className="kaart knoppen">
+        <fieldset className="kale-groep">
+          <legend>
+            <h2 style={{ margin: 0 }}>Tempo in Tournee</h2>
+          </legend>
+          {(Object.keys(TIJDEN) as Tempo[]).map((tempo) => (
+            <label key={tempo} className="keuze">
+              <input type="radio" name="tempo" value={tempo} checked={instellingen.tempo === tempo} onChange={() => wijzig({ tempo })} />
+              <span>
+                {TEMPO_NAMEN[tempo]}
+                <span className="klein-tekst"> · {TEMPO_UITLEG[tempo]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       </section>
 
       <section className="kaart knoppen">

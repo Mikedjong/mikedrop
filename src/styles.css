@@ -3489,10 +3489,6 @@ input[type='range'].volume:focus-visible {
 .dobbelsteen {
   inline-size: 64px;
   block-size: 64px;
-  /* Neutrale beginwaarden: rollen en landen veranderen alleen deze losse eigenschappen. */
-  translate: 0px;
-  rotate: 0deg;
-  scale: 1;
 }
 
 .dobbelsteen rect {
@@ -3505,9 +3501,11 @@ input[type='range'].volume:focus-visible {
   fill: var(--achtergrond);
 }
 
+/* Tournee: de grote dobbelsteen over het bord. Keyframes met `transform`, want
+   oude tv-browsers kennen `translate`, `rotate` en `scale` niet. */
 .dobbelsteen.rolt {
   @media (prefers-reduced-motion: no-preference) {
-    animation: dobbel-rol 0.3s linear infinite;
+    animation: dobbel-tol 0.4s linear infinite;
   }
 }
 
@@ -3518,30 +3516,146 @@ input[type='range'].volume:focus-visible {
   }
 }
 
-@keyframes dobbel-rol {
-  0% {
-    rotate: 0deg;
-    translate: 0 0;
-  }
-  25% {
-    translate: 0 -12px;
-  }
-  50% {
-    rotate: 180deg;
-    translate: 0 0;
-  }
-  75% {
-    translate: 0 -6px;
-  }
-  100% {
-    rotate: 360deg;
-    translate: 0 0;
+@keyframes dobbel-tol {
+  to {
+    transform: rotate(360deg);
   }
 }
 
 @keyframes dobbel-land {
   from {
-    scale: 1.4;
+    transform: scale(1.4);
+  }
+}
+
+.worp-laag {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  & .dobbelsteen {
+    inline-size: 112px;
+    block-size: 112px;
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.6));
+  }
+
+  & .worp.rolt {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: dobbel-stuiter var(--rol, 1.1s) linear both;
+    }
+  }
+}
+
+/* Van de hoek over het bord stuiteren, steeds lager. */
+@keyframes dobbel-stuiter {
+  0% {
+    transform: translate(-110px, -90px);
+  }
+  30% {
+    transform: translate(-50px, 30px);
+  }
+  50% {
+    transform: translate(-20px, -40px);
+  }
+  70% {
+    transform: translate(10px, 18px);
+  }
+  85% {
+    transform: translate(4px, -12px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Tik op het bord om de animatie over te slaan (alleen bij de host). */
+.overslaan-laag {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--tekst);
+    outline-offset: -6px;
+  }
+}
+
+.tourkaart .pion-tel circle {
+  fill: var(--tekst);
+  stroke: var(--achtergrond);
+  stroke-width: 3;
+}
+
+.tourkaart .pion-tel text {
+  font: 800 19px var(--kop);
+  fill: var(--achtergrond);
+}
+
+/* Het vak waar de pion net landde. */
+.tourkaart .vak.licht circle {
+  stroke: var(--tekst);
+  stroke-width: 7;
+  filter: drop-shadow(0 0 14px var(--k));
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: vak-licht 0.4s ease-out;
+  }
+}
+
+@keyframes vak-licht {
+  from {
+    stroke-width: 22;
+  }
+}
+
+/* Nieuwe beurt: de naam even groot in beeld. Houdt geen tikken tegen. */
+.beurtflits {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(13 11 26 / 0.82);
+  pointer-events: none;
+
+  & p {
+    margin: 0;
+    font: 800 64px var(--kop);
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--k);
+    text-shadow: 0 0 30px var(--k);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: beurt-flits var(--duur) ease-in-out both;
+
+    & p {
+      animation: beurt-naam 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+  }
+}
+
+@keyframes beurt-flits {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes beurt-naam {
+  from {
+    transform: scale(0.5);
   }
 }
 
@@ -3726,7 +3840,7 @@ input[type='range'].volume:focus-visible {
 
 .tourkaart .pion {
   @media (prefers-reduced-motion: no-preference) {
-    transition: translate 0.24s ease-out;
+    transition: translate calc(var(--stap, 300ms) * 0.8) ease-out;
   }
 }
 
@@ -3737,7 +3851,7 @@ input[type='range'].volume:focus-visible {
 
 .tourkaart .pion-lijf.hop {
   @media (prefers-reduced-motion: no-preference) {
-    animation: pion-hop 0.26s ease-out;
+    animation: pion-hop calc(var(--stap, 300ms) * 0.85) ease-out;
   }
 }
 
@@ -5232,7 +5346,7 @@ html:has(.tour-spelersbalk) {
 
   @media (prefers-reduced-motion: no-preference) {
     .tourkaart .pion {
-      transition: transform 0.24s ease-out;
+      transition: transform calc(var(--stap, 300ms) * 0.8) ease-out;
     }
 
     .tourkaart .gouden-plaat {

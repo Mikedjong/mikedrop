@@ -26,7 +26,7 @@ Stand: 19 december 2026 (na tv zonder typen, TV3). Getoetst aan de Modern Web Gu
 | Spelersnamen van het vorige spel (zodat je ze niet opnieuw hoeft te typen) | `localStorage` (`mikester.spelers`) | Alleen de app op dit toestel |
 | Spelregels van het vorige spel (doelen, open ronde, stelen, jokers) | `localStorage` (`mikester.spelregels`) | Alleen de app op dit toestel |
 | Speelwijze en teamindeling van het vorige spel (teamnamen, wie in welk team) | `localStorage` (`mikester.teams`) | Alleen de app op dit toestel |
-| Instellingen (willekeurig startpunt, spoilertip) | `localStorage` (`mikester.instellingen`) | Alleen de app |
+| Instellingen (willekeurig startpunt, spoilertip, tempo in Tournee) | `localStorage` (`mikester.instellingen`) | Alleen de app |
 | Gekozen Spotify-apparaat | `localStorage` | Alleen de app |
 | Printcorrectie (verschuiving van de achterkant in mm) | `localStorage` (`mikester.print`) | Alleen de app |
 | Camerabeeld bij het scannen | Alleen in het geheugen, zolang het scanscherm open is | Niemand: wordt nergens bewaard of verstuurd |

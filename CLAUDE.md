@@ -17,6 +17,7 @@ Lees het document dat bij je taak hoort vóórdat je iets bouwt of wijzigt:
 - `docs/online.md`: meespelen op eigen telefoon, Firebase, tafelscherm, tv.
 - `docs/bouwplan-tv.md`: het spel op de tv zonder typen (vast adres `/tv`, koppelen, groot scherm).
 - `docs/modern-web.md`: werkwijze met de skill modern-web-guidance, toegepaste gidsen, browserdoel.
+- `docs/bouwplan-tempo-en-animaties.md`: rustiger tempo, meer animatie en minder tekst (plan, nog niet gebouwd).
 - `docs/bouwplan-tournee.md`: het feestbordspel Tournee. `docs/firebase-instellen.md`: Firebase-project aanmaken.
 - `docs/privacy-en-beveiliging.md`: privacy en beveiliging, volledig uitgewerkt.
 

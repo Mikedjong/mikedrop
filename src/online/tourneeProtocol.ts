@@ -3,6 +3,7 @@
 //
 // Belangrijkste regel (zoals in protocol.ts): vóór het onthullen gaan titel,
 // artiest, jaar en de kaartsleutel NIET mee. Niet verbergen, echt niet versturen.
+import { leesTempo, type Tempo } from '../tournee/tempo';
 import { zoekHint } from '../spel/hints';
 import type { BonusUitslag } from '../tournee/bonus';
 import { BORDEN, type BordId } from '../tournee/borden';
@@ -91,6 +92,9 @@ export type TourStaat = {
   pad: number[];
   worp: number | null;
   stenen: number[];
+  /** Hoeveel dobbelstenen er nu rollen bij de host (0 = geen). */
+  rolt: number;
+  tempo: Tempo;
   /** Wat er gebeurde, in gewone zinnen (zonder spoilers). */
   tekst: string;
   nieuws: string[];
@@ -122,6 +126,8 @@ export type TourExtra = {
   volgende: string;
   speelt: boolean;
   bezig: boolean;
+  rolt: number;
+  tempo: Tempo;
   /** Decennia die nog in de stapel zitten (Jukebox). */
   decennia: number[];
   /** Minigames waarvoor er genoeg nummers zijn. */
@@ -238,6 +244,8 @@ export function publiekeTour(t: Toestand, extra: TourExtra): TourStaat {
     pad: t.beurt.flatMap((g) => (g.soort === 'stap' ? [g.vak] : [])),
     worp: t.worp,
     stenen: t.stenen,
+    rolt: extra.rolt,
+    tempo: extra.tempo,
     tekst: extra.tekst,
     nieuws: extra.nieuws,
     volgende: extra.volgende,
@@ -348,6 +356,8 @@ export function leesTour(ruw: unknown): TourStaat | null {
     pad: lijst<number>(s.pad),
     worp: typeof s.worp === 'number' ? s.worp : null,
     stenen: lijst<number>(s.stenen),
+    rolt: getal(s.rolt),
+    tempo: leesTempo(s.tempo),
     tekst: tekst(s.tekst),
     nieuws: lijst<string>(s.nieuws),
     volgende: tekst(s.volgende),
