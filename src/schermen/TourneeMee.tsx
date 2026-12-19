@@ -14,6 +14,8 @@ import Bord, { spelerNeon } from '../tournee/Bord';
 import { BORDEN } from '../tournee/borden';
 import { BeurtNaam } from '../tournee/Dobbelsteen';
 import { TIJDEN } from '../tournee/tempo';
+import OpeningScherm from '../tournee/OpeningScherm';
+import { openingGegevens } from '../tournee/opening';
 import { zoekMinigame, VOLGORDES, volgordeTekst } from '../tournee/minigames';
 import { afstand, DUEL, MUZIEK_GOED, MUZIEK_TITEL, valstrikKandidaten } from '../tournee/motor';
 import {
@@ -460,7 +462,7 @@ export default function TourneeGast({
         {spel && !f.gestart && !f.onthuld && (
           <>
             <p className="beurttekst">{spel.uitleg}</p>
-            {knop(spel.nummers > 1 ? 'Start de fragmenten' : 'Speel het nummer', () => void zet('mgStart'))}
+            {knop('Start de minigame', () => void zet('mgStart'))}
           </>
         )}
         {f.gestart && !f.onthuld && (
@@ -531,6 +533,13 @@ export default function TourneeGast({
         spelers={s.spelers.map((p, i) => ({ id: p.id, naam: p.naam, kleur: spelerNeon(i), munten: p.munten }))}
         geluidVoor={spelerId}
       />
+      {s.opening && (
+        <OpeningScherm
+          opening={s.opening}
+          gegevens={openingGegevens(s)}
+          bijStart={mag('openingStart') && !wacht && !bezig ? () => void zet('openingStart') : undefined}
+        />
+      )}
       <BeurtNaam beurtNr={s.beurtNr} gooien={f.soort === 'gooien'} naam={mijnBeurt ? 'Jij!' : aan.naam} kleur={spelerNeon(s.aanBeurt)} duur={TIJDEN[s.tempo].naam} />
       <div className="tournee-kop">
         <h1 className="tournee-titel">

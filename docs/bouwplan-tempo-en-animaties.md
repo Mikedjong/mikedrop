@@ -1,6 +1,6 @@
 # Bouwplan: rustiger tempo, meer animatie, minder tekst
 
-Plan van 19 december 2026. **A1 is gebouwd** (19 december 2026), nog niet door Mike getest; A1b en A2 tot en met A5 nog niet. Hoort bij `CLAUDE.md`, `docs/huisstijl.md` en `docs/bouwplan-tournee.md`.
+Plan van 19 december 2026. **A1 en A1b zijn gebouwd** (19 december 2026), nog niet door Mike getest; A2 tot en met A5 nog niet. Hoort bij `CLAUDE.md`, `docs/huisstijl.md` en `docs/bouwplan-tournee.md`.
 
 ## Aanleiding
 Mike vindt de animaties in het kaartspel en vooral in Tournee te matig. Tournee gaat te snel, en er staan te veel lappen tekst die uitleggen wat er gebeurt.
@@ -139,6 +139,66 @@ De bedragen komen uit de code (`motor.ts`, `minigames.ts`, `borden.ts`), niet al
 - **Minder beweging:** geen vliegende beelden, maar de uitleg en 3-2-1 blijven wel, als stilstaande cijfers.
 - **Schermlezers** horen de naam, de uitleg en "Start", niet elke animatie.
 
+### Karaoke, muziekvak en duel uitgewerkt
+Deze drie beginnen als de pion landt, dus midden in een beurt. De volgorde is steeds: vak licht op → aankomst → wat is het? → 3-2-1 → Start! → muziek.
+
+#### Karaoke
+Alleen op De Kroeg (5 munten) en de Wereldtournee in Tokio (8 munten).
+
+| Moment | Wat je ziet en hoort |
+|---|---|
+| Aankomst | het doek gaat open, een spotlight zoekt en vindt de microfoon; groot **KARAOKE** met de naam van de zanger |
+| Wat is het? | **Zing mee** (microfoon) → **Noem artiest en titel** (tekstballon) → **+5** of **+8** (munten) |
+| Aftellen | gaat vanzelf; de spotlight versmalt bij elke tel |
+| Start! | de muziek begint, de microfoon beweegt mee |
+| Daarna | afspeelknoppen, joker en **Onthul** |
+| Uitslag | de kaart draait om, **Artiest én titel goed?** Ja of Nee; bij Ja vliegen de munten |
+
+#### Muziekvak
+Het vak wordt een plaat die groeit en gaat draaien, de naald zakt erop. De drie plaatjes volgen de vraag die nu gesteld wordt, niet alleen het bord.
+
+| Vraag | Bord | Wat is het? | Winst in beeld |
+|---|---|---|---|
+| Vóór of na | De Kroeg | **Luister** → **Vóór of na 1967?** met je eigen kaart erbij → **Munten** | **+5** goed · **+2** artiest en titel |
+| Plek in je tijdlijn | Festivalterrein (en De Kroeg bij een lege tijdlijn) | **Luister** → **Leg hem op de goede plek** → **Munten** | **+5** goed · **+2** artiest en titel |
+| Plek en artiest | Wereldtournee | **Luister** → **Zeg de artiest hardop**, leg dan de kaart → **Munten** | **+5** allebei goed · **+2** met de titel erbij |
+
+- De kaart om mee te vergelijken komt uit je eigen tijdlijn. Die mag al tijdens de uitleg in beeld, dan kun je je voorbereiden.
+- Is er in de Jukebox een decennium gekozen, dan staat er een label bij: **jaren 80**. Dat heeft de speler zelf gekozen. Zijn er uit dat decennium geen nummers meer, dan komt het uit een ander jaar. Dat kijkt de app vóór de opening na, en dan komt er geen label.
+- Vanaf de tweede keer in een tour: alleen de plaat (1 s) en 3-2-1 (voorstel, zie hierboven). Bij **Vóór of na** blijft het jaartal onder het aftellen staan, want dat is elke keer anders.
+- Na Start: afspeelknoppen, joker en daarna de knoppen Vóór/Na of je tijdlijn. Antwoorden kan pas na Start.
+
+#### Duel
+Via een duelvak (eerst de tegenstander kiezen) of via Biljart (uitdagen tijdens het lopen, het duel volgt na de beurt via de knop **Duel: … tegen …**). De opening begint in beide gevallen pas als de twee namen bekend zijn.
+
+| Moment | Wat je ziet en hoort |
+|---|---|
+| Aankomst | twee naamkaarten in de spelerkleuren schuiven van links en rechts in beeld en botsen met **VS**; een klap en een trilling |
+| Wat is het? | **Luister** → **Raad allebei het jaar** → **Dichtstbij wint 5** van de ander |
+| Wachten | grote knop **Start**; de host of een van de twee duellisten tikt hem (voorstel) |
+| Aftellen | 3-2-1 tussen de twee namen in |
+| Start! | de muziek begint |
+| Daarna | ieder vult geheim een jaartal in; bij een naam komt een vinkje als het binnen is |
+| Uitslag | het jaartal rolt, beide gokken verschijnen ernaast, de winnaar springt naar voren en de munten vliegen over |
+
+- Spelen jullie op één telefoon, dan luisteren beide spelers en vullen ze om de beurt in. Onder de plaatjes staat dan **Om de beurt invullen**. Het jaartal van de eerste verdwijnt voordat de telefoon doorgaat.
+- Heeft de verliezer geen munten, dan zegt de uitslag dat er niets te halen viel. Even dichtbij: niemand krijgt iets.
+
+#### Wie ziet wat
+| Moment | Telefoon van de host | Tv | Telefoon van wie meedoet | Andere gasten |
+|---|---|---|---|---|
+| Opening | volledig | volledig, groot | volledig | volledig |
+| Na Start | afspeelknoppen en antwoorden voor wie geen telefoon heeft | plaat die draait, wie bezig is | eigen antwoordknoppen | wie bezig is |
+| Uitslag | volledig | volledig, groot | volledig | volledig |
+
+Bij Karaoke en het muziekvak doet alleen de speler aan de beurt mee, bij een duel de twee duellisten.
+
+#### Randgevallen
+- **Geen nummers meer:** geen opening, alleen de melding dat dit vak nu niets doet.
+- **Joker:** pas na Start, want dan is er een nummer.
+- **Nummer vervangen** (speelt niet af): de opening komt niet opnieuw.
+- **Pagina ververst of gast komt later binnen:** meteen het huidige moment, geen opening van voren af.
+
 ### Hoe het gebouwd wordt
 - **Eén onderdeel voor alles:** `src/tournee/Opening.tsx`, met de momenten `aankomst`, `uitleg`, `tel` en `start`. Per minigame alleen gegevens: naam, kleur, beeld en drie plaatjes. Een nieuwe minigame krijgt de opening dan vanzelf.
 - **Tijden** erbij in `src/tournee/tempo.ts`.
@@ -158,7 +218,9 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** iedereen aan tafel de worp kan lezen voordat de pion loopt, ook op de tv.
 
-### A1b · Opening van elke minigame
+### A1b · Opening van elke minigame (✅ gebouwd)
+Logica in `src/tournee/opening.ts`, scherm in `src/tournee/OpeningScherm.tsx`, tijden in `src/tournee/tempo.ts`. Gasten en tv krijgen `opening` in de openbare stand; Start op een telefoon is de actie `openingStart`. De buzzer kan niet te vroeg: de opening blijft staan tot de muziek speelt.
+
 - Aankomst, uitleg in drie plaatjes, 3-2-1 en "Start!", volgens hoofdstuk 5.
 - Voor Karaoke, muziekvak, duel, Theater en de drie minigames na een ronde.
 - Ook op de tv en de telefoons van gasten.

@@ -21,7 +21,7 @@ const LEEG: { binnen: Binnen } = { binnen: { sleutel: '', antwoorden: {}, gebuzz
 /** Haalt de online tour weg (bij een nieuwe tour of stoppen). */
 export const stopTourOnline = () => stopKamer(KAMER_TOURNEE);
 
-export type TourLive = Pick<TourExtra, 'tekst' | 'nieuws' | 'volgende' | 'speelt' | 'bezig' | 'rolt' | 'tempo' | 'decennia' | 'keuzes' | 'fragment'>;
+export type TourLive = Pick<TourExtra, 'tekst' | 'nieuws' | 'volgende' | 'speelt' | 'bezig' | 'opening' | 'rolt' | 'tempo' | 'decennia' | 'keuzes' | 'fragment'>;
 
 export type OpenTourVerzoek = TourVerzoek & { spelerId: string };
 
@@ -38,7 +38,7 @@ export function useTourneeHost(t: Toestand | null, instellingen: Instellingen, l
       : '';
   const binnen = host && sleutel && host.binnen.sleutel === sleutel ? host.binnen : LEEG.binnen;
 
-  const { tekst, nieuws, volgende, speelt, bezig, rolt, tempo, decennia, keuzes, fragment } = live;
+  const { tekst, nieuws, volgende, speelt, bezig, opening, rolt, tempo, decennia, keuzes, fragment } = live;
   // De lijsten als tekst vergelijken: het scherm maakt ze bij elke tekening opnieuw.
   const lijsten = JSON.stringify([nieuws, decennia, keuzes]);
   const publiek: TourStaat | null = useMemo(() => {
@@ -60,6 +60,7 @@ export function useTourneeHost(t: Toestand | null, instellingen: Instellingen, l
       volgende,
       speelt,
       bezig,
+      opening,
       rolt,
       tempo,
       decennia: decenniaNu,
@@ -68,7 +69,7 @@ export function useTourneeHost(t: Toestand | null, instellingen: Instellingen, l
       geantwoord: Object.keys(binnen.antwoorden),
       gebuzzd: binnen.gebuzzd,
     });
-  }, [t, host, instellingen, koppelingen, tekst, volgende, speelt, bezig, rolt, tempo, lijsten, fragment, binnen]);
+  }, [t, host, instellingen, koppelingen, tekst, volgende, speelt, bezig, opening, rolt, tempo, lijsten, fragment, binnen]);
 
   const verstuurd = useVerstuur(code, publiek);
   const verzoeken = useMemo(() => leesTourVerzoeken(kamer.verzoeken), [kamer.verzoeken]);

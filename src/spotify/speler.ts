@@ -154,6 +154,13 @@ async function zoekApparaat(voorkeurId: string): Promise<Apparaat | null> {
   return null;
 }
 
+/** Zoekt het toestel alvast op en maakt een slapende Spotify wakker, zonder geluid. */
+export async function maakWakker(voorkeurId: string): Promise<void> {
+  const apparaat = await zoekApparaat(voorkeurId);
+  if (!apparaat?.id) throw new GeenApparaatFout();
+  if (!apparaat.is_active) await zetOver(apparaat.id).catch(() => {});
+}
+
 /**
  * Speelt een nummer af en doet er alles aan om Spotify te bereiken: de apparaten
  * opnieuw ophalen (de lijst kan verouderd zijn), het afspelen naar het apparaat

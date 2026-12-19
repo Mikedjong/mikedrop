@@ -4,6 +4,7 @@
 // Belangrijkste regel (zoals in protocol.ts): vóór het onthullen gaan titel,
 // artiest, jaar en de kaartsleutel NIET mee. Niet verbergen, echt niet versturen.
 import { leesTempo, type Tempo } from '../tournee/tempo';
+import { leesOpening, wachtOpStart, type Opening } from '../tournee/opening';
 import { zoekHint } from '../spel/hints';
 import type { BonusUitslag } from '../tournee/bonus';
 import { BORDEN, type BordId } from '../tournee/borden';
@@ -103,6 +104,8 @@ export type TourStaat = {
   speelt: boolean;
   /** De host laat de pion lopen of het rad draaien: even wachten. */
   bezig: boolean;
+  /** De opening van een minigame die nu loopt (zonder iets over het nummer). */
+  opening: Opening | null;
   winnaars: string[];
   hintKeuze: { id: string; naam: string; beschrijving: string }[];
   koppelingen: Record<string, Koppeling>;
@@ -126,6 +129,7 @@ export type TourExtra = {
   volgende: string;
   speelt: boolean;
   bezig: boolean;
+  opening: Opening | null;
   rolt: number;
   tempo: Tempo;
   /** Decennia die nog in de stapel zitten (Jukebox). */
@@ -251,6 +255,7 @@ export function publiekeTour(t: Toestand, extra: TourExtra): TourStaat {
     volgende: extra.volgende,
     speelt: extra.speelt,
     bezig: extra.bezig,
+    opening: extra.opening,
     winnaars: t.winnaars,
     hintKeuze: extra.hintKeuze,
     koppelingen: extra.koppelingen,
@@ -363,6 +368,7 @@ export function leesTour(ruw: unknown): TourStaat | null {
     volgende: tekst(s.volgende),
     speelt: s.speelt === true,
     bezig: s.bezig === true,
+    opening: leesOpening(s.opening),
     finale: s.finale === true,
     winkel: s.winkel === true,
     dubbel: s.dubbel === true,
@@ -398,6 +404,7 @@ export const TOUR_ACTIES = [
   'mgDraai',
   'mgKies',
   'mgStart',
+  'openingStart',
   'mgAntwoord',
   'mgBuzz',
   'mgFragment',
@@ -447,7 +454,13 @@ export const duelSpelers = (s: TourStaat) => (s.fase.soort === 'duel' && s.fase.
  */
 export function tourMag(s: TourStaat, spelerId: string, actie: TourActie): boolean {
   const speler = s.spelers.find((p) => p.id === spelerId);
-  if (!speler || s.bezig) return false;
+  if (!speler) return false;
+  // Tijdens een opening kan alleen de Start-knop: bij een duel voor de twee duellisten.
+  if (actie === 'openingStart') {
+    const o = s.opening;
+    return !!o && o.moment === 'uitleg' && wachtOpStart(o.soort) && (o.soort !== 'duel' || duelSpelers(s).includes(spelerId));
+  }
+  if (s.bezig) return false;
   const f = s.fase;
   const mijn = s.spelers[s.aanBeurt]?.id === spelerId;
 

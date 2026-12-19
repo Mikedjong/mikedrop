@@ -124,7 +124,7 @@ export default function Minigame({
           <p className="beurttekst">{spel.uitleg}</p>
           {genoegNummers ? (
             <button type="button" className="knop groot" onClick={bijStart} disabled={!kanAfspelen}>
-              {spel.nummers > 1 ? 'Start de fragmenten' : 'Speel het nummer'}
+              Start de minigame
             </button>
           ) : (
             <OverslaanKnop bijOverslaan={bijOverslaan} />

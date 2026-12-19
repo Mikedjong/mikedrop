@@ -15,7 +15,7 @@ import { kaartSleutel, maakStapel, naarKaartInfo, willekeurigStart, type SpelKaa
 import { leesInstellingen } from '../spel/spelOpslag';
 import { TijdlijnKiezen } from '../schermen/Tijdlijn';
 import { SpotifyFout } from '../spotify/api';
-import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
+import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, maakWakker, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
 import { OnlinePaneel } from '../schermen/OnlineHost';
 import TvKaart from '../schermen/TvKaart';
@@ -24,6 +24,8 @@ import { useTourneeHost, type OpenTourVerzoek } from '../online/useTourneeHost';
 import Bonusplaten from './Bonusplaten';
 import { BeurtNaam, type Worp } from './Dobbelsteen';
 import { TIJDEN } from './tempo';
+import OpeningScherm from './OpeningScherm';
+import { alGezien, isMuziekvak, openingGegevens, openingSoort, wachtOpStart, type Moment, type Opening } from './opening';
 import Bord, { spelerNeon, totPlaat, VAK_INFO } from './Bord';
 import { BORDEN, PLEKKEN } from './borden';
 import Minigame from './Minigame';
@@ -304,8 +306,15 @@ export default function Tournee() {
   const fragmentRef = useRef(0);
   fragmentRef.current = fragment;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** De opening van een minigame: aankomst, uitleg, 3-2-1 en "Start!". */
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const openingTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** Verandert als de opening stopt: wat er nog liep, doet dan niets meer. */
+  const openingNr = useRef(0);
+  /** Meteen door naar het volgende moment (tikken of Start). */
+  const openingDoor = useRef<(() => void) | null>(null);
   const rolt = !!worp?.rolt;
-  const bezig = vorige !== null || worp !== null || draait !== null;
+  const bezig = vorige !== null || worp !== null || draait !== null || opening !== null;
   const getoond = vorige ?? t;
 
   const setKey = t?.setIds.join(',') ?? '';
@@ -340,6 +349,8 @@ export default function Tournee() {
     return () => {
       lopend.forEach(clearTimeout);
       loopTimers.current.forEach(clearTimeout);
+      openingNr.current++;
+      openingTimers.current.forEach(clearTimeout);
       // Muziek stoppen als je het speelscherm verlaat.
       if (speeltRef.current && apparaatRef.current) pauzeer(apparaatRef.current).catch(() => {});
     };
@@ -349,6 +360,7 @@ export default function Tournee() {
     timers.current.forEach(clearTimeout);
     timers.current.length = 0;
     stopLopen();
+    stopOpening();
     setVorige(null);
     setFeest(null);
     setDraait(null);
@@ -380,10 +392,97 @@ export default function Tournee() {
     void bewaarTourneeActies(lijst);
   }
 
-  /** Klaar met lopen: speelt er op dit vak muziek, dan meteen een nummer. */
+  /** Klaar met lopen: speelt er op dit vak muziek, dan eerst de opening. */
   function naAankomst(nieuw: Toestand) {
-    const f = nieuw.fase;
-    if ((f.soort === 'muziek' || f.soort === 'karaoke' || (f.soort === 'duel' && f.tegen)) && !f.kaart) void trekNummer();
+    if (nieuw.fase.soort !== 'minigame' && openingSoort(nieuw)) void openOpening('aankomst');
+  }
+
+  // ---------- Opening van een minigame ----------
+
+  function stopOpening() {
+    openingNr.current++;
+    openingTimers.current.forEach(clearTimeout);
+    openingTimers.current.length = 0;
+    openingDoor.current = null;
+    setOpening(null);
+  }
+
+  /** Wacht `ms`, of zonder `ms` tot iemand doorgaat. */
+  function moment(ms?: number) {
+    return new Promise<void>((klaar) => {
+      openingDoor.current = klaar;
+      if (ms !== undefined) openingTimers.current.push(setTimeout(klaar, ms));
+    });
+  }
+
+  const slaap = (ms: number) => new Promise<void>((klaar) => openingTimers.current.push(setTimeout(klaar, ms)));
+
+  /**
+   * Aankomst, uitleg, 3-2-1 en "Start!". Pas bij "Start!" wordt het nummer
+   * getrokken, dus tot dan staat er niets over in de stand.
+   */
+  async function openOpening(vanaf: 'aankomst' | 'tel') {
+    const lijst = actiesRef.current;
+    const nu = lijst && speelAf(lijst);
+    const soort = nu && openingSoort(nu);
+    if (!lijst || !nu || !soort) return;
+    const trek = nu.fase.soort === 'minigame' ? trekMinigame : trekNummer;
+    const over = stapelRef.current.filter((k) => !nu.gespeeld.includes(kaartSleutel(k)));
+    // Te weinig nummers: dan slaat trekken dit vak over, zonder af te tellen.
+    if (over.length < (zoekMinigame(soort)?.nummers ?? 1)) return void trek();
+
+    stopOpening();
+    const nr = openingNr.current;
+    const gestopt = () => nr !== openingNr.current;
+    stopMuziek();
+    setFout(null);
+    const wakker = maakWakker(apparaatRef.current).then(
+      () => null,
+      (e: Error) => e,
+    );
+    const tijd = TIJDEN[leesInstellingen().tempo];
+    const gezien = alGezien(lijst, soort);
+    const kort = gezien && isMuziekvak(soort);
+    const decennium =
+      nu.fase.soort !== 'minigame' && nu.jukebox && over.some((k) => Math.floor(k.kaart.jaar / 10) * 10 === nu.jukebox)
+        ? nu.jukebox
+        : null;
+    const toon = (m: Moment, n = 3) => setOpening({ soort, moment: m, tel: n, kort, decennium });
+
+    if (vanaf === 'aankomst') {
+      toon('aankomst');
+      await moment(kort ? tijd.aankomstKort : tijd.aankomst);
+      if (gestopt()) return;
+      if (!kort) {
+        toon('uitleg');
+        await moment(wachtOpStart(soort) ? undefined : gezien ? tijd.uitlegKort : tijd.uitleg);
+        if (gestopt()) return;
+      }
+    } else toon('tel');
+
+    const fout = await wakker;
+    if (gestopt()) return;
+    if (fout) {
+      stopOpening();
+      setFout(`${fout.message} Probeer het daarna nog eens.`);
+      return;
+    }
+    for (const n of [3, 2, 1]) {
+      toon('tel', n);
+      await slaap(tijd.tel);
+      if (gestopt()) return;
+    }
+    toon('start');
+    const begin = Date.now();
+    await trek();
+    // "Start!" blijft staan tot de muziek echt speelt (hooguit 2 s extra).
+    for (let poging = 0; poging < 10 && !gestopt(); poging++) {
+      const status = await afspeelstatus().catch(() => undefined);
+      if (status === undefined || status?.is_playing) break;
+      await slaap(200);
+    }
+    await slaap(Math.max(0, tijd.startFlits - (Date.now() - begin)));
+    if (!gestopt()) stopOpening();
   }
 
   /** Voert een actie uit, bewaart hem en laat de pion de stappen lopen. */
@@ -833,6 +932,7 @@ export default function Tournee() {
     volgende: t && !bezig ? volgendeKnop(t) : '',
     speelt,
     bezig,
+    opening,
     decennia: [...new Set(over.map((k) => Math.floor(k.kaart.jaar / 10) * 10))].sort((a, b) => a - b),
     keuzes: kanMinigames(over.length),
     fragment,
@@ -875,7 +975,7 @@ export default function Tournee() {
         if (v.keuze === 'roof') return steelPlaat(v.doel ?? '');
         return gebruikSpul(v.keuze as SpulId);
       case 'trek':
-        void trekNummer();
+        void openOpening('tel');
         return;
       case 'leg':
         return antwoord(v.getal ?? -1);
@@ -915,7 +1015,10 @@ export default function Tournee() {
         if (doe({ type: 'minigame', id: v.keuze as MinigameId })) speel('doel');
         return;
       case 'mgStart':
-        void trekMinigame();
+        void openOpening('aankomst');
+        return;
+      case 'openingStart':
+        openingDoor.current?.();
         return;
       case 'mgFragment':
         if (f.soort === 'minigame' && v.getal !== undefined && v.getal >= 0 && v.getal < f.kaarten.length) void speelFragment(v.getal);
@@ -930,8 +1033,10 @@ export default function Tournee() {
   // Zetten van telefoons één voor één uitvoeren, en niet tijdens een animatie.
   const openSleutel = online.open.map((v) => `${v.uid}:${v.id}`).join(',');
   useEffect(() => {
-    const v = online.open[0];
-    if (v && !bezig && !bezigMuziek) voerUit(v);
+    // "Start" bij een opening mag terwijl de rest nog even moet wachten.
+    const start = online.open.find((x) => x.actie === 'openingStart');
+    const v = start ?? online.open[0];
+    if (v && (start || (!bezig && !bezigMuziek))) voerUit(v);
     // Alleen opnieuw kijken als er iets nieuws is of de host weer vrij is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSleutel, bezig, bezigMuziek, online.publiek]);
@@ -1049,6 +1154,16 @@ export default function Tournee() {
 
       <MuntEffect spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten }))} />
 
+      {opening && (
+        <OpeningScherm
+          opening={opening}
+          gegevens={openingGegevens(getoond)}
+          bijStart={() => openingDoor.current?.()}
+          bijDoor={() => openingDoor.current?.()}
+          bijSluiten={stopOpening}
+        />
+      )}
+
       {feest && <PlaatFeest key={feest.sleutel} titel={feest.titel} naam={feest.naam} kleur={feest.kleur} bijWeg={() => setFeest(null)} />}
 
       {muziekFase && lijst?.length === 0 && (
@@ -1118,7 +1233,7 @@ export default function Tournee() {
             if (doe({ type: 'minigame', id })) speel('doel');
           }}
           bijDraaien={draaiMinigame}
-          bijStart={() => void trekMinigame()}
+          bijStart={() => void openOpening('aankomst')}
           bijFragment={(i) => void speelFragment(i)}
           bijOnthul={onthulMinigame}
           bijWinnaar={winnaarMinigame}
@@ -1269,7 +1384,7 @@ export default function Tournee() {
           )}
 
           {!bezig && muziekFase && !kaart && (f.soort !== 'duel' || tegen) && nogOver.length > 0 && (
-            <button type="button" className="knop groot" onClick={() => void trekNummer()} disabled={bezigMuziek || !apparaatId}>
+            <button type="button" className="knop groot" onClick={() => void openOpening('tel')} disabled={bezigMuziek || !apparaatId}>
               {bezigMuziek ? 'Nummer zoeken…' : 'Speel het nummer'}
             </button>
           )}

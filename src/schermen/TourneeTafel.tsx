@@ -16,6 +16,8 @@ import Bord, { spelerNeon } from '../tournee/Bord';
 import { BORDEN } from '../tournee/borden';
 import { BeurtNaam } from '../tournee/Dobbelsteen';
 import { TIJDEN } from '../tournee/tempo';
+import OpeningScherm from '../tournee/OpeningScherm';
+import { openingGegevens } from '../tournee/opening';
 import { zoekMinigame } from '../tournee/minigames';
 import { Eindstand, metSleutel, MinigameUitslag, tourKop, TourStand, useTourGeluiden, useTourLopen } from '../tournee/OnlineDelen';
 import { Onthulling, PlaatFeest } from '../tournee/Panelen';
@@ -61,6 +63,7 @@ export default function TourneeTafel({ code, staat: s, verbinding }: { code: str
 
   return (
     <main className="tafelscherm tourtafel" style={{ '--spelerkleur': kleurVar(spelerNeon(kleurIndex)) } as CSSProperties}>
+      {s.opening && <OpeningScherm opening={s.opening} gegevens={openingGegevens(s)} />}
       <BeurtNaam beurtNr={s.beurtNr} gooien={f.soort === 'gooien'} naam={aan?.naam ?? ''} kleur={spelerNeon(s.aanBeurt)} duur={TIJDEN[s.tempo].naam} />
       <MuntEffect spelers={s.spelers.map((p, i) => ({ id: p.id, naam: p.naam, kleur: spelerNeon(i), munten: p.munten }))} />
       {feest && <PlaatFeest key={feest.sleutel} titel="Gouden plaat!" naam={feest.naam} kleur={feest.kleur} bijWeg={weg} />}
