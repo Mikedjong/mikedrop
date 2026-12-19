@@ -1,4 +1,4 @@
-// Het datamodel van Mike Drop (zie ook CLAUDE.md).
+// Het datamodel van Mike Drop (zie ook docs/datamodel-en-kaartsets.md).
 
 export const SCHEMA_VERSIE = 1;
 
