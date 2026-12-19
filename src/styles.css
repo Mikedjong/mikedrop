@@ -3488,6 +3488,10 @@ input[type='range'].volume:focus-visible {
 .dobbelsteen {
   inline-size: 64px;
   block-size: 64px;
+  /* Neutrale beginwaarden: rollen en landen veranderen alleen deze losse eigenschappen. */
+  translate: 0px;
+  rotate: 0deg;
+  scale: 1;
 }
 
 .dobbelsteen rect {
@@ -3502,14 +3506,41 @@ input[type='range'].volume:focus-visible {
 
 .dobbelsteen.rolt {
   @media (prefers-reduced-motion: no-preference) {
-    animation: dobbel-rol 0.18s linear infinite;
+    animation: dobbel-rol 0.3s linear infinite;
+  }
+}
+
+/* Na het rollen: de dobbelsteen ploft neer. */
+.dobbelsteen.geland {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: dobbel-land 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
   }
 }
 
 @keyframes dobbel-rol {
+  0% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+  25% {
+    translate: 0 -12px;
+  }
   50% {
-    rotate: 12deg;
-    scale: 1.08;
+    rotate: 180deg;
+    translate: 0 0;
+  }
+  75% {
+    translate: 0 -6px;
+  }
+  100% {
+    rotate: 360deg;
+    translate: 0 0;
+  }
+}
+
+@keyframes dobbel-land {
+  from {
+    scale: 1.4;
   }
 }
 
@@ -3520,10 +3551,92 @@ input[type='range'].volume:focus-visible {
 }
 
 .tourkaart-vlak {
+  position: relative;
   border: 2px solid var(--rand);
   border-radius: 22px;
   background: #15122a;
   overflow: hidden;
+}
+
+/* De camera: zoomt in op wie aan de beurt is en schuift mee met de pion. */
+.tourkaart .camera {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  translate: 0px;
+  scale: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      translate 0.45s ease-in-out,
+      scale 0.45s ease-in-out;
+  }
+}
+
+/* Onder het ingezoomde bord: de minikaart (het hele bord, met een kader om wat de camera toont) en "Hele kaart". */
+.kaartvoet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px;
+  border-block-start: 1px solid var(--rand);
+}
+
+.minikaart {
+  inline-size: 38%;
+  block-size: auto;
+}
+
+.minikaart .pad {
+  fill: none;
+  stroke: var(--rand);
+  stroke-width: 14;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.minikaart circle {
+  fill: var(--k);
+}
+
+.minikaart .mini-plaat {
+  fill: var(--goud);
+  stroke: var(--achtergrond);
+  stroke-width: 5;
+}
+
+.minikaart .mini-pion {
+  stroke: var(--tekst);
+  stroke-width: 6;
+}
+
+.minikaart .mini-raam {
+  fill: none;
+  stroke: var(--tekst);
+  stroke-width: 8;
+  translate: 0px;
+}
+
+.minikaart :is(.mini-pion, .mini-plaat, .mini-raam) {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 0.45s ease-in-out;
+  }
+}
+
+.knop.kaartknop {
+  inline-size: auto;
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--blauw);
+  background: rgb(13 11 26 / 0.85);
+  color: var(--tekst);
+  font-size: 14px;
+}
+
+.knop.kaartknop[aria-pressed='true'] {
+  background: var(--blauw);
+  color: var(--achtergrond);
 }
 
 .tourkaart {
@@ -3590,6 +3703,12 @@ input[type='range'].volume:focus-visible {
   pointer-events: none;
 }
 
+.tourkaart .gouden-plaat {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 0.9s cubic-bezier(0.5, 0, 0.3, 1);
+  }
+}
+
 .tourkaart .plaat-rand {
   fill: var(--goud);
   stroke: var(--achtergrond);
@@ -3603,6 +3722,23 @@ input[type='range'].volume:focus-visible {
 .tourkaart .pion {
   @media (prefers-reduced-motion: no-preference) {
     transition: translate 0.24s ease-out;
+  }
+}
+
+/* Bij elke stap een sprongetje. */
+.tourkaart .pion-lijf {
+  translate: 0px;
+}
+
+.tourkaart .pion-lijf.hop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pion-hop 0.26s ease-out;
+  }
+}
+
+@keyframes pion-hop {
+  45% {
+    translate: 0 -12px;
   }
 }
 
@@ -3713,6 +3849,273 @@ input[type='range'].volume:focus-visible {
     @starting-style {
       opacity: 0;
       scale: 0.9;
+    }
+  }
+}
+
+/* ---------- Tournee T3: korte stand, vliegende munten, feest bij de gouden plaat ---------- */
+
+/* De korte stand blijft bovenaan in beeld; zo zie je de munten erheen vliegen. */
+html:has(.tour-spelersbalk) {
+  scroll-padding-block-start: 96px;
+}
+
+.tour-spelersbalk {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  background: rgb(13 11 26 / 0.94);
+}
+
+.tour-spelersbalk li {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border-inline-start: 4px solid var(--k);
+  background: var(--vlak);
+  font-size: 14px;
+}
+
+.tour-spelersbalk li.aan-beurt {
+  box-shadow:
+    0 0 0 2px var(--k),
+    0 0 14px color-mix(in oklab, var(--k) 50%, transparent);
+}
+
+.balk-naam {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--k);
+}
+
+.balk-platen,
+.balk-munten {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 800 14px var(--kop);
+}
+
+.balk-platen {
+  color: var(--goud);
+}
+
+.tour-spelersbalk :is(.munt-icoon, .plaat-icoon) {
+  inline-size: 16px;
+  block-size: 16px;
+  filter: none;
+}
+
+.plaat-icoon .plaat-schijf {
+  fill: #111;
+  stroke: var(--goud);
+  stroke-width: 2;
+}
+
+.plaat-icoon .plaat-label {
+  fill: var(--goud);
+}
+
+/* Munten vliegen van de pion (of van een andere speler) naar de stand bovenaan. */
+.muntvluchten {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+}
+
+.muntvlucht {
+  position: absolute;
+  inset-block-start: -12px;
+  inset-inline-start: -12px;
+  inline-size: 24px;
+  block-size: 24px;
+  translate: var(--naar-x) var(--naar-y);
+  opacity: 0;
+
+  & .munt-icoon {
+    inline-size: 100%;
+    block-size: 100%;
+    filter: drop-shadow(0 0 6px rgb(255 201 79 / 0.8));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: munt-vlucht 0.75s cubic-bezier(0.5, 0, 0.3, 1) both;
+    animation-delay: calc(var(--n) * 0.08s);
+
+    &.weg {
+      animation-name: munt-val;
+      animation-timing-function: ease-in;
+    }
+  }
+}
+
+@keyframes munt-vlucht {
+  0% {
+    translate: var(--van-x) var(--van-y);
+    opacity: 0;
+    scale: 0.6;
+  }
+  15% {
+    opacity: 1;
+    scale: 1.25;
+  }
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    translate: var(--naar-x) var(--naar-y);
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+@keyframes munt-val {
+  0% {
+    translate: var(--van-x) var(--van-y);
+    opacity: 1;
+  }
+  100% {
+    translate: var(--naar-x) var(--naar-y);
+    opacity: 0;
+    rotate: 160deg;
+  }
+}
+
+/* Gouden plaat gekocht: een draaiende plaat met de naam, groot over het scherm. */
+.plaatfeest-plek {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.plaatfeest {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  inline-size: min(300px, 100vw - 64px);
+  margin: 0;
+  padding: 22px 20px;
+  border: 3px solid var(--goud);
+  border-radius: 24px;
+  background: var(--achtergrond);
+  box-shadow: 0 0 80px rgb(255 201 79 / 0.55);
+  text-align: center;
+  rotate: -4deg;
+  scale: 1;
+  pointer-events: auto;
+  cursor: pointer;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: plaatfeest 3s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  }
+}
+
+.plaatfeest-plaat {
+  inline-size: clamp(110px, 34vw, 170px);
+  block-size: auto;
+  rotate: 0deg;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: plaat-draai 1.4s linear infinite;
+  }
+
+  & .vinyl {
+    fill: #111;
+    stroke: var(--goud);
+    stroke-width: 2;
+  }
+
+  & .groef {
+    fill: none;
+    stroke: rgb(255 201 79 / 0.35);
+    stroke-width: 1;
+  }
+
+  & .glans {
+    fill: rgb(255 255 255 / 0.14);
+  }
+
+  & .label {
+    fill: var(--goud);
+  }
+
+  & .gat {
+    fill: var(--achtergrond);
+  }
+}
+
+.plaatfeest-titel {
+  font: 800 clamp(30px, 9vw, 48px) / 1.05 var(--kop);
+  text-wrap: balance;
+  color: var(--goud);
+}
+
+.plaatfeest-naam {
+  font: 800 22px var(--kop);
+  color: var(--k);
+}
+
+@keyframes plaatfeest {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -30deg;
+  }
+  15% {
+    opacity: 1;
+    scale: 1;
+    rotate: -4deg;
+  }
+  82% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.1;
+  }
+}
+
+@keyframes plaat-draai {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Eindstand van de tour: de spelers verschijnen een voor een na de naam van de winnaar. */
+.winnaar.opbouw .eindstand.stagger > li {
+  @media (prefers-reduced-motion: no-preference) {
+    --stagger-tijd: 0.25s;
+    animation: opbouw-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+    animation-delay: calc(2.6s + var(--sibling-index, 1) * var(--stagger-tijd));
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .winnaar.opbouw .eindstand.stagger > li {
+    @media (prefers-reduced-motion: no-preference) {
+      animation-delay: calc(2.6s + sibling-index() * var(--stagger-tijd));
     }
   }
 }

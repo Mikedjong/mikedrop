@@ -20,7 +20,10 @@ export type Geluid =
   | 'doel'
   | 'tromgeroffel'
   | 'fanfare'
-  | 'buzzer';
+  | 'buzzer'
+  | 'dobbel'
+  | 'stap'
+  | 'kassa';
 
 type AudioSessie = { type: string };
 
@@ -251,6 +254,30 @@ const GELUIDEN: Record<Geluid, (c: AudioContext, uit: AudioNode, t: number) => v
     blaas(69, 0.95, 0.18);
     blaas(72, 1.15, 0.18);
     [72, 76, 79].forEach((n) => blaas(n, 1.35, 1.1));
+  },
+
+  // Tournee: een dobbelsteen rammelt in je hand en valt op tafel.
+  dobbel: (c, uit, t) => {
+    [0, 0.07, 0.15, 0.21, 0.3, 0.36, 0.44].forEach((start, i) =>
+      ruisStoot(c, uit, t, { start, duur: 0.035, van: 2600 + (i % 3) * 700, luid: 0.22, q: 3 }),
+    );
+    toon(c, uit, t, { start: 0.52, freq: 230, naar: 120, duur: 0.09, vorm: 'triangle', luid: 0.4 });
+    ruisStoot(c, uit, t, { start: 0.52, duur: 0.05, van: 1800, luid: 0.18, q: 1.5 });
+  },
+
+  // Tournee: de pion springt één vak verder (een houten tikje, steeds net iets anders).
+  stap: (c, uit, t) => {
+    const f = 560 + Math.random() * 140;
+    toon(c, uit, t, { freq: f, naar: f * 1.35, duur: 0.07, vorm: 'triangle', luid: 0.2 });
+    ruisStoot(c, uit, t, { duur: 0.03, van: 3200, luid: 0.08, q: 2 });
+  },
+
+  // Tournee: de gouden plaat gekocht. Ka-tsjing!
+  kassa: (c, uit, t) => {
+    ruisStoot(c, uit, t, { duur: 0.12, van: 1500, naar: 3500, luid: 0.25, q: 1 });
+    toon(c, uit, t, { start: 0.1, freq: NOOT(96), duur: 0.5, vorm: 'square', luid: 0.18, filter: 6000 });
+    toon(c, uit, t, { start: 0.16, freq: NOOT(100), duur: 0.6, vorm: 'square', luid: 0.18, filter: 6000 });
+    toon(c, uit, t, { start: 0.16, freq: NOOT(108), duur: 0.4, vorm: 'sine', luid: 0.1 });
   },
 
   buzzer: (c, uit, t) => {

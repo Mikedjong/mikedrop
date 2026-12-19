@@ -4,7 +4,7 @@ Tournee is een nieuwe spelmodus naast het gewone spel. Je reist met je pion over
 
 - Ontwerp: [Mike Drop – Tournee (feestbordspel)](https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU), met de spelregels, de minigame, de telefoon, het grote scherm en de borden De Kroeg, Festivalterrein en Wereldtournee.
 - "Tournee" is een werktitel. Alles is eigen ontwerp: geen namen, figuren, vakken of uiterlijk uit Mario Party of andere bestaande spellen.
-- Stand: december 2026. **T1 en T2 zijn gebouwd.** De rest nog niet.
+- Stand: december 2026. **T1, T2 en T3 zijn gebouwd.** De rest nog niet.
 
 ## Uitgangspunten
 
@@ -70,11 +70,12 @@ Elke stap eindigt met tests, een build, een upload en uitleg hoe Mike het kan te
 
 **Klaar als:** alle vakken van De Kroeg werken.
 
-### T3 · Bewegen, animaties en geluid
+### T3 · Bewegen, animaties en geluid (gebouwd)
 - Een dobbelsteen die rolt, een pion die vak voor vak loopt, een camera die meeschuift en de minikaart.
 - Munten die naar de stand vliegen, een feestmoment bij de gouden plaat en een winnaarsscherm met confetti.
 - Geluiden voor gooien, stappen, munten en kopen.
 - Bij "minder beweging" alleen rustige overgangen.
+- Gebouwd: camera die op een smal scherm inzoomt en met de pion meeschuift, minikaart onder het bord met de knop "Hele kaart", rollende dobbelsteen met rammelgeluid, pion die per vak springt, korte stand bovenaan (blijft in beeld) waar munten naartoe vliegen, feest met draaiende plaat bij het kopen van de gouden plaat (kassa en fanfare), en de winnaar met opbouw (tromgeroffel, confetti, eindstand een voor een).
 
 **Klaar als:** een beurt er net zo levendig uitziet als de tafel in het gewone spel.
 

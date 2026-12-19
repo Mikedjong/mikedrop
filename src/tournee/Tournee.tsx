@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import { alleSets, bewaarTourneeActies, leesTourneeActies } from '../data/opslag';
 import type { KaartSet } from '../data/model';
 import { useBevestig } from '../onderdelen/Bevestig';
-import { beweging, Confetti, MuntEffect, Tel, trillen } from '../onderdelen/Effecten';
+import { beweging, Confetti, MuntEffect, Tel, trillen, useVersWaar } from '../onderdelen/Effecten';
 import { speel } from '../onderdelen/geluid';
-import { kleurVar } from '../onderdelen/kleuren';
+import { kleurVar, type Neon } from '../onderdelen/kleuren';
 import { useSchermAan } from '../onderdelen/useSchermAan';
 import { ga } from '../router';
 import { kaartSleutel, maakStapel, naarKaartInfo, willekeurigStart, type SpelKaart } from '../spel/stapel';
@@ -36,11 +36,13 @@ import {
   type Toestand,
   type Uitkomst,
 } from './motor';
-import { Afspelen, decenniumNaam, Jokers, Onthulling, SpelerKnoppen } from './Panelen';
+import { Afspelen, decenniumNaam, Jokers, Onthulling, PlaatFeest, SpelerKnoppen, Spelersbalk } from './Panelen';
 import { VERRASSINGEN, zoekVerrassing } from './verrassingen';
 
 /** Tijd per stap van de pion (ms). */
 const STAPTIJD = 280;
+/** Kan de browser zelf tellen (sibling-index)? Anders zet de app de index. */
+const SIBLING_INDEX = typeof CSS !== 'undefined' && CSS.supports('animation-delay: calc(sibling-index() * 0.1s)');
 /** Zo vaak een nieuw nummer proberen als een nummer niet (meer) afspeelt. */
 const MAX_POGINGEN = 3;
 
@@ -62,7 +64,7 @@ const OGEN: Record<number, [number, number][]> = {
 
 function Dobbelsteen({ ogen, rolt }: { ogen: number; rolt: boolean }) {
   return (
-    <svg className={rolt ? 'dobbelsteen rolt' : 'dobbelsteen'} viewBox="-30 -30 60 60" aria-hidden="true" focusable="false">
+    <svg className={rolt ? 'dobbelsteen rolt' : 'dobbelsteen geland'} viewBox="-30 -30 60 60" aria-hidden="true" focusable="false">
       <rect x={-27} y={-27} width={54} height={54} rx={11} />
       {OGEN[ogen].map(([x, y], i) => (
         <circle key={i} cx={x * 14} cy={y * 14} r={5} />
@@ -167,6 +169,8 @@ export default function Tournee() {
   const [gokFout, setGokFout] = useState<string | null>(null);
   const gokRef = useRef<HTMLInputElement>(null);
   const [instellingen] = useState(leesInstellingen);
+  /** Feest in beeld: iemand kocht de gouden plaat. */
+  const [feest, setFeest] = useState<{ sleutel: number; naam: string; kleur: Neon } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const bezig = vorige !== null || rolt !== null;
   const getoond = vorige ?? t;
@@ -181,6 +185,17 @@ export default function Tournee() {
   speeltRef.current = speelt;
 
   useSchermAan(true);
+
+  // Einde van de tour: eerst "En de winnaar is…" met tromgeroffel, dan de naam met fanfare.
+  // Alleen bij een verse winst; na herladen staat de uitslag er meteen.
+  const verseWinst = useVersWaar(t?.fase.soort === 'einde', !!t);
+  useEffect(() => {
+    if (!verseWinst) return;
+    speel('tromgeroffel');
+    speel('fanfare', 1.6);
+    const timer = setTimeout(() => trillen([90, 50, 90, 50, 250]), 1600);
+    return () => clearTimeout(timer);
+  }, [verseWinst]);
 
   useEffect(() => {
     Promise.all([leesTourneeActies(), alleSets()]).then(([a, s]) => {
@@ -202,6 +217,7 @@ export default function Tournee() {
     setVorige(null);
     setLoper(null);
     setRolt(null);
+    setFeest(null);
   }
 
   function later(ms: number, doe: () => void) {
@@ -233,14 +249,18 @@ export default function Tournee() {
     const vanaf = a.type === 'gooi' ? 0 : oud.beurt.length;
     const stappen = nieuw.beurt.slice(vanaf).flatMap((g) => (g.soort === 'stap' ? [g.vak] : []));
     const id = nieuw.spelers[nieuw.aanBeurt].id;
+    // De gouden plaat gekocht: meteen feest (de pion loopt daarna gewoon verder).
+    if (a.type === 'koop' && nieuw.beurt.slice(vanaf).some((g) => g.soort === 'plaat')) {
+      const i = nieuw.aanBeurt;
+      speel('kassa');
+      speel('fanfare', 0.35);
+      trillen([60, 40, 120]);
+      setFeest({ sleutel: Date.now(), naam: nieuw.spelers[i].naam, kleur: spelerNeon(i) });
+      later(3000, () => setFeest(null));
+    }
     const klaar = () => {
       setVorige(null);
       setLoper(null);
-      if (nieuw.beurt.slice(vanaf).some((g) => g.soort === 'plaat')) {
-        speel('fanfare');
-        trillen([60, 40, 120]);
-      }
-      if (nieuw.fase.soort === 'einde') speel('fanfare');
       naAankomst(nieuw);
     };
     if (!stappen.length || !beweging()) {
@@ -251,7 +271,7 @@ export default function Tournee() {
     stappen.forEach((vak, k) =>
       later(k * STAPTIJD, () => {
         setLoper({ id, vak });
-        speel('tik');
+        speel('stap');
       }),
     );
     later(stappen.length * STAPTIJD + 120, klaar);
@@ -377,7 +397,7 @@ export default function Tournee() {
       doe({ type: 'gooi', worp });
       return;
     }
-    speel('trek');
+    speel('dobbel');
     for (let k = 0; k < 6; k++) later(k * 90, () => setRolt(toeval(6) + 1));
     later(600, () => {
       setRolt(null);
@@ -555,7 +575,14 @@ export default function Tournee() {
         </h1>
       </div>
 
+      <Spelersbalk
+        spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten, platen: s.platen }))}
+        aanId={einde ? null : aan.id}
+      />
+
       <MuntEffect spelers={getoond.spelers.map((s, i) => ({ id: s.id, naam: s.naam, kleur: spelerNeon(i), munten: s.munten }))} />
+
+      {feest && <PlaatFeest key={feest.sleutel} naam={feest.naam} kleur={feest.kleur} bijWeg={() => setFeest(null)} />}
 
       {muziekFase && lijst?.length === 0 && (
         <div className="melding info knoppen">
@@ -570,17 +597,22 @@ export default function Tournee() {
       )}
 
       {einde ? (
-        <section className="winnaar kaart knoppen" aria-labelledby="tour-winnaar">
-          <Confetti />
+        <section className={`winnaar kaart knoppen${verseWinst ? ' opbouw' : ''}`} aria-labelledby="tour-winnaar">
+          <Confetti aantal={64} na={verseWinst ? 1.6 : 0} />
+          {verseWinst && (
+            <p className="winnaar-intro" aria-hidden="true">
+              En de winnaar is…
+            </p>
+          )}
           <svg className="winnaar-beker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M7 4h10v5a5 5 0 0 1-10 0z M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4 M12 14v4 M8 21h8 M9 18h6" />
           </svg>
           <h2 id="tour-winnaar" className="paginatitel">
             {winnaars.length > 1 ? `Gedeelde winst: ${winnaars.map((s) => s.naam).join(' en ')}` : `${winnaars[0]?.naam} wint de tour!`}
           </h2>
-          <ol className="eindstand">
-            {eindstand.map((s) => (
-              <li key={s.id}>
+          <ol className="eindstand stagger">
+            {eindstand.map((s, i) => (
+              <li key={s.id} style={SIBLING_INDEX ? undefined : ({ '--sibling-index': i + 1 } as CSSProperties)}>
                 {s.naam}: {s.platen} {s.platen === 1 ? 'gouden plaat' : 'gouden platen'} · {munten(s.munten)} · {s.tijdlijn.length}{' '}
                 {s.tijdlijn.length === 1 ? 'kaart' : 'kaarten'}
               </li>
@@ -875,9 +907,7 @@ export default function Tournee() {
         {tekst}
       </p>
 
-      <div className="tourkaart-vlak">
-        <Bord t={getoond} posities={posities} />
-      </div>
+      <Bord t={getoond} posities={posities} />
 
       <table className="stand" aria-labelledby="tour-stand">
         <caption id="tour-stand" className="visueel-verborgen">
