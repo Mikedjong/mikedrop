@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { InlogEldersFout, isCallbackPagina, verwerkCallback } from './spotify/auth';
 import { useRoute } from './router';
+import { isTvPagina } from './online/config';
+import TvScherm from './schermen/TvScherm';
+import Koppelen from './schermen/Koppelen';
 import Start from './schermen/Start';
 import Kaartsets from './schermen/Kaartsets';
 import SetDetail from './schermen/SetDetail';
@@ -35,6 +38,7 @@ export default function App() {
       .finally(() => setBezig(false));
   }, [bezig]);
 
+  if (isTvPagina()) return <TvScherm />;
   if (bezig) return <div className="laden">Inloggen…</div>;
   if (inlogcode) return <InlogOverzetten inlogcode={inlogcode} />;
   switch (route.naam) {
@@ -58,6 +62,8 @@ export default function App() {
       return <Meespelen code={route.code} />;
     case 'tafel':
       return <Tafelscherm code={route.code} />;
+    case 'koppel':
+      return <Koppelen key={route.code ?? ''} code={route.code} />;
     case 'tournee':
       return <Tournee />;
     case 'tourneeInstellen':

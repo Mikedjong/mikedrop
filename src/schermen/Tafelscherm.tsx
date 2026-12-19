@@ -99,10 +99,14 @@ function CodeKiezen() {
   );
 }
 
-function TafelLive({ code }: { code: string }) {
+/**
+ * `bijWeg` = dit is de gekoppelde tv (TvScherm): meteen de tafel, en terug naar
+ * het wachtscherm als het spel er niet (meer) is.
+ */
+export function TafelLive({ code, bijWeg }: { code: string; bijWeg?: () => void }) {
   useSchermAan();
   const id = useId();
-  const [gestart, setGestart] = useState(false);
+  const [gestart, setGestart] = useState(!!bijWeg);
   const [ruw, setRuw] = useState<unknown>(null);
   const [geladen, setGeladen] = useState(false);
   const [verbinding, setVerbinding] = useState<Verbinding>('verbinden');
@@ -135,7 +139,15 @@ function TafelLive({ code }: { code: string }) {
   // Een tour (Tournee) heeft een eigen stand en een eigen tafelbeeld.
   const tour = useMemo(() => leesTour(ruw), [ruw]);
 
-  if (fout || verbinding === 'geweigerd' || (geladen && !staat && !tour)) {
+  const weg = !!fout || verbinding === 'geweigerd' || (geladen && !staat && !tour);
+  useEffect(() => {
+    if (weg) bijWeg?.();
+    // Eén keer melden per keer dat het spel verdwijnt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weg]);
+
+  if (weg) {
+    if (bijWeg) return null;
     return (
       <main className="scherm">
         <Woordmerk />

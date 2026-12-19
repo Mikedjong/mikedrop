@@ -37,6 +37,9 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Online Tournee: spelersnamen, stand (vak, munten, platen, spullen), tijdlijnen met al onthulde nummers, wat er gebeurde; zetten van gasten (ook een geraden jaartal of volgorde) | Firebase, zelfde database, max. 24 uur | Wie de spelcode heeft |
 | Spelcode van je online tour, welke zetten je al behandelde, en de antwoorden van de lopende minigame | `localStorage` (`mikester.online.tournee`) | Alleen de app op dit toestel |
 | Spelcode van het spel waar je als gast aan meedoet | `localStorage` (`mikester.mee`) | Alleen de app op dit toestel |
+| Tv-code van een tv (12 willekeurige tekens) | Op de tv: `localStorage` (`mikester.tv.eigen`) en achter de `#` in het adres (bladwijzer) | Wie de QR-code of het adres op de tv ziet |
+| Gekoppelde tv’s (tv-code en de naam die je gaf) en welke tv nu meeloopt | `localStorage` van de host (`mikester.tv.lijst`, `mikester.tv.actief`) | Alleen de app op dit toestel |
+| Wat er op de tv moet: een spelcode en de servertijd (`tv/<tv-code>`) | Firebase, zelfde database; de regel blijft staan tot je hem in de console verwijdert, het spel zelf verloopt na 24 uur | Wie de tv-code kent |
 
 ## Naar welke diensten gaat iets
 
@@ -45,7 +48,7 @@ Stand: 15 december 2026 (na fase 7). Getoetst aan de Modern Web Guidance-richtli
 | Spotify (accounts + Web API) | Login, afspeelopdrachten, de ene geplakte playlist | Bij inloggen, importeren, spelen |
 | MusicBrainz | Artiest, titel en ISRC van een kaart (en je IP-adres) | Alleen als je op "Jaar opzoeken" tikt |
 | GitHub Pages | Het ophalen van de app zelf (je IP-adres) | Bij openen/bijwerken van de app |
-| Firebase (Google): Authentication + Realtime Database | Anonieme login; de spelstand zonder spoilers, namen, acties van gasten met hun getypte antwoorden (en je IP-adres) | Alleen als de host "Spel online zetten" kiest, en bij gasten die meedoen |
+| Firebase (Google): Authentication + Realtime Database | Anonieme login; de spelstand zonder spoilers, namen, acties van gasten met hun getypte antwoorden, bij een tv de spelcode (en je IP-adres) | Alleen als de host "Spel online zetten" of "Op tv tonen" kiest, bij gasten die meedoen en op het tv-scherm |
 
 Niet: Google Fonts (lettertypes zitten in de app), analytics, advertenties, CDN's.
 De Content Security Policy blokkeert verbindingen naar alle andere adressen.
@@ -135,6 +138,19 @@ De Content Security Policy blokkeert verbindingen naar alle andere adressen.
   voorschrijft. Het verkeer is versleuteld (https), de token verloopt na een uur en geeft alleen
   toegang tot spellen waarvan je de code hebt.
 - De API-sleutel van Firebase is geen geheim; Firebase beperkt hem automatisch tot de Firebase-diensten.
+
+**Tv zonder typen (`…/tv`, docs/bouwplan-tv.md)**
+- De tv-code is net zo lang en willekeurig als de spelcode. Hij staat achter de `#`, dus gaat niet naar
+  GitHub Pages.
+- Regels voor `tv/<tv-code>`: lezen en schrijven kan alleen wie de code kent (de lijst met tv’s is niet op te
+  vragen); er past alleen een spelcode en de servertijd in.
+- Wie de QR-code op het wachtscherm scant, kan ook een spel op die tv zetten. Thuis is dat de bedoeling (een
+  vriend kan host zijn); de QR-code staat alleen in beeld zolang er niet gekoppeld is of na een druk op
+  “Andere telefoon koppelen”.
+- Zolang een tv meeloopt (24 uur na de laatste tik op “Op tv tonen”) zet de app een nieuw spel of een nieuwe
+  tour vanzelf online. “Niet meer op tv” en “Online stoppen” stoppen dat.
+- De tv leest alleen de openbare spelstand, dus zonder spoilers. De tv-regel bevat niets van Spotify.
+- Koppelen met de camera werkt zoals bij de kaarten: het beeld blijft op de telefoon.
 
 **Code en hosting**
 - Geen geheimen in de repository; `.env` staat in `.gitignore`.

@@ -18,6 +18,7 @@ import { SpotifyFout } from '../spotify/api';
 import { afspeelstatus, GeenApparaatFout, hervatOpApparaat, pauzeer, speelOpApparaat, spoelNaar } from '../spotify/speler';
 import { useApparaat } from '../spotify/useApparaat';
 import { OnlinePaneel } from '../schermen/OnlineHost';
+import TvKaart from '../schermen/TvKaart';
 import { tourMag } from '../online/tourneeProtocol';
 import { useTourneeHost, type OpenTourVerzoek } from '../online/useTourneeHost';
 import Bonusplaten from './Bonusplaten';
@@ -1533,6 +1534,8 @@ export default function Tournee() {
           ))}
         </tbody>
       </table>
+
+      <TvKaart online={online} />
 
       <OnlinePaneel
         spelers={getoond.spelers}

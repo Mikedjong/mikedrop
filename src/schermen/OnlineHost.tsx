@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Speler } from '../spel/motor';
 import type { Verbinding } from '../online/db';
 import { naamVan, SpelerNaam, TeamIcoon } from '../onderdelen/Team';
-import { meedoenLink, tafelLink } from '../online/config';
+import { meedoenLink, tafelLink, tvAdres } from '../online/config';
+import { zetActieveTv } from '../online/tv';
 import { toonCode, type Gast, type Koppeling } from '../online/protocol';
 
 const QrCode = lazy(() => import('../onderdelen/QrCode'));
@@ -126,10 +127,18 @@ export function OnlinePaneel({
           <div className="tafel-uitleg">
             <h3 className="label">Groot scherm op tafel</h3>
             <p className="klein-tekst" style={{ margin: 0 }}>
-              {tafelUitleg}
+              Heb je een tv? Open daar <strong>{tvAdres()}</strong> en gebruik <strong>Op tv tonen</strong>.
             </p>
-            <p className="tafel-adres">{tafelLink(online.code)}</p>
-            <Kopieer tekst={tafelLink(online.code)} wat="adres groot scherm" />
+            <details className="andere-manier">
+              <summary>Andere manier</summary>
+              <div className="knoppen">
+                <p className="klein-tekst" style={{ margin: 0 }}>
+                  {tafelUitleg}
+                </p>
+                <p className="tafel-adres">{tafelLink(online.code)}</p>
+                <Kopieer tekst={tafelLink(online.code)} wat="adres groot scherm" />
+              </div>
+            </details>
           </div>
           <p className="klein-tekst" role="status" style={{ margin: 0 }}>
             {VERBINDING[online.verbinding]}
@@ -186,7 +195,16 @@ export function OnlinePaneel({
               </ul>
             </>
           )}
-          <button type="button" className="knop secundair klein" onClick={online.stop} disabled={online.bezig}>
+          <button
+            type="button"
+            className="knop secundair klein"
+            onClick={() => {
+              // Anders zou het volgende spel vanzelf weer online gaan voor de tv.
+              zetActieveTv(null);
+              online.stop();
+            }}
+            disabled={online.bezig}
+          >
             Online stoppen
           </button>
           <p className="klein-tekst" style={{ margin: 0 }}>

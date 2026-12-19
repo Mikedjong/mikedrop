@@ -3,6 +3,7 @@
 // Vernieuwen is veilig: het spel en de kaartsets staan op het toestel.
 import { useEffect, useState } from 'react';
 import { NIEUWE_VERSIE, nieuweVersieKlaar } from '../serviceWorker';
+import { isTvPagina } from '../online/config';
 
 export default function NieuweVersie() {
   const [klaar, setKlaar] = useState(nieuweVersieKlaar);
@@ -13,6 +14,9 @@ export default function NieuweVersie() {
     window.addEventListener(NIEUWE_VERSIE, zet);
     return () => window.removeEventListener(NIEUWE_VERSIE, zet);
   }, []);
+
+  // De tv ververst zichzelf op het wachtscherm (TvScherm): daar geen melding.
+  if (isTvPagina()) return null;
 
   // De status-regio staat er altijd, zodat schermlezers de melding voorlezen.
   return (

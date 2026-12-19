@@ -142,5 +142,19 @@ await verwacht('gast verwijdert het spel', false, () => doe(gast, 'DELETE', spel
 await verwacht('gast meldt zich af', true, () => doe(gast, 'DELETE', `${spel}/gasten/${gast.uid}`));
 await verwacht('host verwijdert het spel', true, () => doe(host, 'DELETE', spel));
 
+// De koppeling met de tv: alleen een spelcode en de servertijd.
+const tvCode = Array.from({ length: 12 }, () => ALFABET[Math.floor(Math.random() * 31)]).join('');
+const tv = `tv/${tvCode}`;
+await verwacht('tv leest zijn eigen (nog lege) koppeling', true, () => doe(gast, 'GET', tv));
+await verwacht('telefoon koppelt de tv (alleen de tijd)', true, () => doe(host, 'PUT', tv, { tijd: SV }));
+await verwacht('telefoon zet een spel op de tv', true, () => doe(host, 'PUT', tv, { spel: code, tijd: SV }));
+await verwacht('koppeling lezen zonder login', false, () => doe(null, 'GET', tv));
+await verwacht("de lijst met alle tv's lezen", false, () => doe(gast, 'GET', 'tv'));
+await verwacht('tv met een ongeldige code', false, () => doe(host, 'PUT', 'tv/kort', { tijd: SV }));
+await verwacht('spel op de tv met een eigen tijd', false, () => doe(host, 'PUT', tv, { spel: code, tijd: 1 }));
+await verwacht('iets anders dan een spelcode op de tv', false, () => doe(host, 'PUT', tv, { spel: 'hallo', tijd: SV }));
+await verwacht('een extra veld op de tv', false, () => doe(host, 'PUT', tv, { tijd: SV, tekst: 'x' }));
+await verwacht('koppeling opruimen', true, () => doe(host, 'DELETE', tv));
+
 console.log(fouten ? `\n${fouten} regel(s) kloppen niet.` : '\nAlle regels kloppen.');
 process.exit(fouten ? 1 : 0);

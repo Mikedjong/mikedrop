@@ -62,9 +62,9 @@ Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen. ✅ = geb
 5. ✅ QR-scanner + PDF-export (printcorrectie, testpagina).
 6. ✅ iPhone-inlogroute en uitleg "op het startscherm zetten". iPhone als host nog niet getest (zie open punt).
 7. ✅ Meespelen op eigen telefoon, tafelweergave en tafelscherm.
-8. **Tournee** (feestbordspel, werktitel): ✅ T1 tot en met T6. T7 (Tournee online) is gebouwd, maar nog niet met echte telefoons getest.
+8. ✅ **Tournee** (feestbordspel, werktitel): T1 tot en met T7, inclusief online spelen.
 
-**Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed. Tournee T5 (Platenzaak en spullen) is op 19 december 2026 getest en goedgekeurd.
+**Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed. Tournee T5 tot en met T7 zijn op 19 december 2026 getest en goedgekeurd; de Firebase-regels voor Tournee online staan in Firebase.
 
 **Open punt (klein):** de iPhone als host is nog niet getest (installeren via Safari, Spotify-login, afspelen, scannen, set importeren, PDF). Alleen nodig als iemand met een iPhone zelf spellen wil starten.
 

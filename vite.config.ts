@@ -43,8 +43,9 @@ function cspPlugin(csp: string): Plugin {
   };
 }
 
-// GitHub Pages kent geen app-routes. Daarom maken we een echte
-// callback/index.html (voor de Spotify-login) en een 404.html als terugval.
+// GitHub Pages kent geen app-routes. Daarom maken we een echte callback/index.html
+// (voor de Spotify-login), tv/index.html (het vaste adres voor de tv) en een
+// 404.html als terugval.
 function pagesRoutesPlugin(): Plugin {
   let outDir = 'dist';
   return {
@@ -55,8 +56,10 @@ function pagesRoutesPlugin(): Plugin {
     },
     closeBundle() {
       const index = resolve(outDir, 'index.html');
-      mkdirSync(resolve(outDir, 'callback'), { recursive: true });
-      copyFileSync(index, resolve(outDir, 'callback', 'index.html'));
+      for (const map of ['callback', 'tv']) {
+        mkdirSync(resolve(outDir, map), { recursive: true });
+        copyFileSync(index, resolve(outDir, map, 'index.html'));
+      }
       copyFileSync(index, resolve(outDir, '404.html'));
     },
   };

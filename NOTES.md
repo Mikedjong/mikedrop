@@ -6,8 +6,9 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - **Fase 0–7 (gewone spel):** Spotify-login (PKCE), kaartsets uit playlists, jaar opzoeken (MusicBrainz), spelen zonder kaarten (spelmotor, munten, jokers, Mikester!, Mike Drop, teams), QR-scanner en PDF, iPhone-inlogroute, online meespelen via Firebase (gasten spelen zelf hun beurt), tafelweergave en tafelscherm.
 - **Tournee (feestbordspel):** T1 basis op De Kroeg, T2 muziek op het bord, T3 animaties en geluid, T4 minigames, T5 Platenzaak en spullen (T5 getest en goedgekeurd door Mike op 19 december 2026).
 - **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Door Mike goedgekeurd.
-- **Tournee T7 (online):** gebouwd op 19 december 2026, T6 door Mike goedgekeurd. Nog niet met echte telefoons getest; eerst de nieuwe Firebase-regels plakken.
-- **Volgende stap:** T7 testen met twee telefoons en een laptop.
+- **Tournee T7 (online):** gebouwd en door Mike goedgekeurd op 19 december 2026; de nieuwe Firebase-regels staan in Firebase.
+- **Tv zonder typen (`docs/bouwplan-tv.md`):** TV1 (vast adres `/tv`, koppelen, “Op tv tonen”) gebouwd op 19 december 2026 en lokaal getest met een nagebootste database. Nog niet op Mikes tv en telefoon; eerst de nieuwe Firebase-regels plakken.
+- **Volgende stap:** TV1 testen op de tv, daarna TV2 (beeld geschikt voor tv).
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden
@@ -34,6 +35,7 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 | `src/tournee/TourneeInstellen.tsx` | Tour instellen in 4 stappen |
 | `src/online/tourneeProtocol.ts`, `useTourneeHost.ts`, `useKamer.ts` | Tournee online: openbare stand, zetten van gasten, gedeelde kamer (getest) |
 | `src/schermen/TourneeMee.tsx`, `TourneeTafel.tsx`, `src/tournee/OnlineDelen.tsx` | Telefoon van een gast en groot scherm in Tournee |
+| `src/online/tv.ts`, `src/schermen/TvScherm.tsx`, `Koppelen.tsx`, `TvKaart.tsx` | Tv zonder typen: codes en opslag (getest), tv-scherm, koppelen, “Op tv tonen” |
 | `database.rules.json` | Firebase-regels (testen: `npm run test:regels`, alleen met toestemming) |
 
 ## Hoe de spelstatus werkt
@@ -73,7 +75,7 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - Geen backend, geen Firebase-bibliotheek (REST), geen extra bibliotheken, strenge CSP met Trusted Types.
 - Opslag alleen met prefix `mikester.` en IndexedDB `mikester` (bewust niet hernoemd na Mike Drop). QR-code blijft `MK:`.
 - Nooit spoilers vóór het onthullen, ook niet naar gasten (echt niet versturen).
-- Tournee is een aparte modus; het gewone spel blijft ongewijzigd. Eerst één telefoon (doorgeven), online pas in T7.
+- Tournee is een aparte modus; het gewone spel blijft ongewijzigd. Spelen kan op één telefoon (doorgeven) of online met eigen telefoons (T7).
 - Minigames: na elke ronde, ook de laatste; standaard aan. Gelijk bij "dichtst bij" deelt de plaats. Ingetikte antwoorden staan niet in de acties, alleen op het scherm (blijven staan na Ongedaan maken).
 - Valstrik: blijft de hele tour liggen (hij kost 6 en levert 5 per keer op), één per vak, zichtbaar voor iedereen; je eigen valstrik kost niets.
 - Alle UI volgens Modern Web Guidance; bij "minder beweging" geen animaties.

@@ -31,6 +31,7 @@ import { ga } from '../router';
 import { TijdlijnKiezen, TijdlijnTonen, TijdlijnUitslag } from './Tijdlijn';
 import { HintsTonen, JokerKiezen, Munten, plekTekst, Stand, Stelen, StelUitslag } from './SpelOnderdelen';
 import { OnlinePaneel } from './OnlineHost';
+import TvKaart from './TvKaart';
 import { useOnlineHost, type OpenVerzoek } from '../online/useOnlineHost';
 import { gastSpelerId, verzoekGeldig, type Gast } from '../online/protocol';
 import { antwoordKlopt } from '../spel/vergelijk';
@@ -978,6 +979,8 @@ export default function Spel() {
           </button>
         </section>
       )}
+
+      <TvKaart online={online} />
 
       <OnlinePaneel spelers={t.spelers} online={online} bijToevoegen={voegGastToe} />
 

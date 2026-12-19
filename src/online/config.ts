@@ -23,6 +23,21 @@ export function meedoenLink(code: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}#/mee/${code}`;
 }
 
+/** Het vaste adres voor de tv, zonder code: kort genoeg om met de afstandsbediening te typen. */
+export function tvAdres(): string {
+  return `${location.host}${import.meta.env.BASE_URL}tv`;
+}
+
+/** De QR-code op de tv: hiermee koppelt de host de tv aan zijn telefoon. */
+export function koppelLink(tvCode: string): string {
+  return `${location.origin}${import.meta.env.BASE_URL}#/koppel/${tvCode}`;
+}
+
+/** Is dit de pagina voor de tv (…/tv)? */
+export function isTvPagina(): boolean {
+  return location.pathname.replace(/\/$/, '').endsWith('/tv');
+}
+
 /** Het adres voor het tafelscherm (tablet, laptop of tv die alleen meekijkt). */
 export function tafelLink(code: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}#/tafel/${code}`;

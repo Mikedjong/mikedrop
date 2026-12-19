@@ -43,7 +43,8 @@ export default function Privacy() {
         <p>
           Alleen op dit toestel: je kaartsets (artiest, titel, jaar en de Spotify-codes van de nummers), het
           lopende spel, de namen van de spelers en teams van het vorige spel, je instellingen, spelregels en
-          printcorrectie, en je Spotify-login. Er is geen Mike Drop-server, geen account en geen tracking.
+          printcorrectie, gekoppelde tv’s en je Spotify-login. Er is geen Mike Drop-server, geen account en geen
+          tracking.
         </p>
         <p>
           De camera gebruikt Mike Drop alleen om de QR-code op een kaart te lezen. Dat gebeurt op dit toestel; het
@@ -72,10 +73,11 @@ export default function Privacy() {
             <strong>GitHub Pages</strong>: het laden van de app zelf.
           </li>
           <li>
-            <strong>Firebase (Google)</strong>: alleen bij “Meespelen op eigen telefoon”. Dan gaan de spelstand,
+            <strong>Firebase (Google)</strong>: alleen bij “Meespelen op eigen telefoon” en bij de tv. Dan gaan de spelstand,
             de namen en wat gasten doen (ook een getypt antwoord bij de buzzer, of een geraden jaartal in Tournee) naar een online spel dat na 24 uur
             verloopt. Titel, artiest en jaar pas na het onthullen. Inloggen gaat anoniem: geen naam, e-mail of
-            wachtwoord.
+            wachtwoord. Heb je een tv gekoppeld en gebruik je “Op tv tonen”, dan gaat een volgend spel 24 uur lang
+            vanzelf online. Bij de code van je tv staan alleen de spelcode en een tijdstip.
           </li>
         </ul>
         <p>Alle andere verbindingen worden door de app geblokkeerd.</p>

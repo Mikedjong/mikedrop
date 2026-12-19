@@ -89,6 +89,22 @@
           ".validate": false
         }
       }
+    },
+    "tv": {
+      "$tv": {
+        ".read": "auth != null && $tv.matches(/^[A-HJKMNP-Z2-9]{12}$/)",
+        ".write": "auth != null && $tv.matches(/^[A-HJKMNP-Z2-9]{12}$/)",
+        ".validate": "newData.hasChildren(['tijd'])",
+        "tijd": {
+          ".validate": "newData.val() === now"
+        },
+        "spel": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-HJKMNP-Z2-9]{12}$/)"
+        },
+        "$anders": {
+          ".validate": false
+        }
+      }
     }
   }
 }

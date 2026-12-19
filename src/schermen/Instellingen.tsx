@@ -6,6 +6,7 @@ import { useApparaat } from '../spotify/useApparaat';
 import { leesInstellingen, wijzigInstellingen } from '../spel/spelOpslag';
 import { HINTS } from '../spel/hints';
 import { ga } from '../router';
+import { onlineBeschikbaar } from '../online/config';
 
 const SOORT: Record<string, string> = {
   Smartphone: 'telefoon',
@@ -217,6 +218,18 @@ export default function Instellingen() {
           );
         })}
       </section>
+
+      {onlineBeschikbaar() && (
+        <section className="kaart knoppen">
+          <h2 style={{ margin: 0 }}>Tv</h2>
+          <p className="klein-tekst" style={{ margin: 0 }}>
+            Koppel je tv één keer; daarna staat een spel er met één tik op.
+          </p>
+          <button type="button" className="knop secundair" onClick={() => ga('/koppel')}>
+            Tv koppelen en beheren
+          </button>
+        </section>
+      )}
 
       <button type="button" className="link-knop" style={{ alignSelf: 'center' }} onClick={() => ga('/privacy')}>
         Privacy en gegevens

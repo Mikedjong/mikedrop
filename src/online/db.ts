@@ -3,6 +3,9 @@
 import { firebaseConfig } from './config';
 import { OnlineFout, sessie } from './sessie';
 
+/** De regels van de database staan dit niet toe. */
+export class GeenToegang extends OnlineFout {}
+
 /** Waarde die de server vervangt door zijn eigen tijd (voor eerlijke buzzers). */
 export const SERVERTIJD = { '.sv': 'timestamp' } as const;
 
@@ -28,7 +31,7 @@ async function verzoek(methode: 'GET' | 'PUT' | 'PATCH' | 'DELETE', pad: string,
     }
     if (antwoord.status === 401 && poging === 0) continue; // token verlopen: vernieuwen en opnieuw
     if (antwoord.status === 401 || antwoord.status === 403) {
-      throw new OnlineFout('Geen toegang tot dit spel. Klopt de spelcode, en is het spel nog bezig?');
+      throw new GeenToegang('Geen toegang tot dit spel. Klopt de spelcode, en is het spel nog bezig?');
     }
     if (!antwoord.ok) throw new OnlineFout(`De verbinding met de telefoons lukte niet (${antwoord.status}).`);
     return antwoord.json().catch(() => null);
