@@ -1,9 +1,9 @@
 # Mike Drop – projectinstructies voor Claude Code
 
 ## Naam
-- Het spel en de app heten **Mike Drop** (bedacht en gemaakt door Mike). Tot december 2026 heette het Mike Drop; hernoemd omdat dat te veel op Hitster leek.
+- Het spel en de app heten **Mike Drop** (bedacht en gemaakt door Mike). Tot december 2026 heette het Mikester; hernoemd omdat dat te veel op Hitster leek.
 - Gebruik de naam overal: app-titel, PWA-manifest (`name` en `short_name`: "Mike Drop"), startscherm, app-icoon en de kaarten (klein "MIKE DROP" op de QR-kant).
-- Repository: `mikedrop`. GitHub Pages-adres: `https://<gebruikersnaam>.github.io/mikedrop/`. De lokale map heet nog `Mike Drop`.
+- Repository: `mikedrop`. GitHub Pages-adres: `https://<gebruikersnaam>.github.io/mikedrop/`. De lokale map heet nog `Mikester`.
 - **Bewust niet hernoemd** (anders raken gegevens, back-ups of geprinte kaarten kwijt): de opslag (`mikester.`-prefix in localStorage, IndexedDB-database `mikester`), het back-upformaat `mikester-kaartset`, de inlogcode `mikester-login:`, de Trusted Types-policy `mikester-sw` en de QR-code `MK:`. Ook de steelactie heet nog **"Mikester!"**, en de bonus **"MIKE DROP!"** heet net als het spel.
 - **Woordmerk** (`src/onderdelen/Woordmerk.tsx`, ontwerp december 2026): een schuine gouden stempel (rand goud #FFC94F, roze gloed) met **MIKE** (wit) en **DROP** (goud) onder elkaar in Unbounded 800, en ernaast een vallende roze microfoon met gouden valstreepjes (`VallendeMicrofoon`).
 - **App-icoon "Stempel MD":** gouden schuine stempel met de letters MD op donker (#0D0B1A), roze gloed. De favicon is alleen de gouden letters MD. Gemaakt door `npm run icons` (`scripts/make-icons.mjs`; de letters worden paden uit Unbounded 800 via fontkit).- **Huisstijl:** donker thema. Achtergrond #0D0B1A, vlakken #1A1630, randen #2E2850, tekst #F5F3FF, gedempte tekst #A9A3C9. Lettertypes: Unbounded (koppen, getallen) en Inter (tekst).
@@ -200,7 +200,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
   - **Bereiken meerdere spelers in dezelfde beurt een doel, dan wint de speler aan de beurt.** Is die er niet bij, dan wint wie het doel als eerste bereikte.
 - Stand en tijdlijnen blijven bewaard als de app per ongeluk sluit (IndexedDB).
 
-## Meespelen op eigen telefoon (fase 7, pas bouwen als fase 1–6 werken)
+## Meespelen op eigen telefoon (fase 7, gebouwd)
 - Mike (host) start een spel en krijgt een **spelcode + QR-code** op zijn scherm. Vrienden scannen die en openen Mike Drop in hun browser. Geen Spotify, geen account en geen installatie nodig voor gasten.
 - Bij teamspel kiest een gast na zijn naam ook zijn team (of de host deelt hem in). Op zijn telefoon ziet hij dan de gegevens van zijn team, en de buzzer en Mikester! gelden voor zijn team.
 - Gasten vullen hun naam in en zien op hun eigen telefoon:
@@ -229,7 +229,7 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 ## Veiligheid en privacy
 - Geen client secret, geen eigen server, geen analytics of tracking.
 - Geen gevoelige gegevens in de repository. `.env` in `.gitignore`, met een `.env.example`.
-- Content Security Policy waar mogelijk (alleen Spotify, MusicBrainz en later Firebase toestaan). Geen externe scripts van onbekende CDN's.
+- Content Security Policy waar mogelijk (alleen Spotify, MusicBrainz en Firebase toestaan). Geen externe scripts van onbekende CDN's.
 - Volledige uitwerking, keuzes en open punten: `docs/privacy-en-beveiliging.md`. Houd dat bestand bij als er iets verandert (nieuwe dienst, nieuw opgeslagen gegeven).
 - CSP (meta-tag, alleen in de build) dwingt Trusted Types af: nooit `innerHTML`, `dangerouslySetInnerHTML`, `eval` of HTML uit strings bouwen. De enige policy is `mikester-sw` (service worker registreren, `src/serviceWorker.ts`). Een nieuwe dienst = `connect-src` in `vite.config.ts` uitbreiden én het privacydocument en het Privacy-scherm bijwerken.
 - Alleen opslaan met de prefix `mikester.` (localStorage) of in de IndexedDB-database `mikester`, zodat "Alle gegevens wissen" (Privacy-scherm) alles vindt.
@@ -243,25 +243,28 @@ Bij het starten van een spel kies je **Individueel** of **Teams**. Alle regels h
 - Browserdoel: Baseline Widely available, plus Chrome op Android en Safari op iOS (recent).
 
 ## Werkwijze
-Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen:
-0. Voorbereiding (handmatig, met uitleg): logo in de projectmap, GitHub-repository `mikester`, later hernoemd naar `mikedrop` (openbaar, Pages-bron "GitHub Actions"), Spotify-app in het Developer Dashboard (redirect-URI's, Client ID). De eigenaar van de Spotify-app hoeft niet in User Management te staan.
-1. Projectopzet, PWA-basis, huisstijl en iconen, Spotify-login met PKCE, één vast nummer afspelen op de telefoon. Eerst de actuele Spotify-API controleren. **Meteen deployen naar GitHub Pages via GitHub Actions.**
-2. Kaartsets: playlist importeren, jaartallen bewerken (incl. "Jaar opzoeken"), opslaan in IndexedDB, JSON export/import.
-3. Speelscherm + modus zonder kaarten (willekeurig trekken, onthullen, sets kiezen).
-4. Spelregels, in drie stappen:
-   - 4a. Spelmotor met tests, spelers, tijdlijnen, kaarten, winnaar, ongedaan maken, bewaren.
-   - 4b. Munten, open ronde, Mikester! (stelen), Mike Drop, jokers en hints.
-   - 4c. Teams.
-5. QR-scanner + PDF-export (met printcorrectie en testpagina).
-6. Afronden: testen op iPhone, uitleg om de app op het startscherm te zetten.
-7. Meespelen op eigen telefoon (zie de sectie hierboven).
-8. **Tournee** (feestbordspel, nieuwe spelmodus, werktitel): bouwplan in `docs/bouwplan-tournee.md`, stappen T1–T7. **T1 is gebouwd (december 2026):** instellen in 3 stappen (`#/tournee/instellen/1..3`: spelers, tourkaart, rondes), speelscherm `#/tournee` met de tourkaart als SVG (`src/tournee/Bord.tsx`), dobbelsteen, lopen, kortere route over de dansvloer, muntvak, pechvak, jokervak, tourgeld langs Start, gouden plaat kopen en verhuizen, winnaar, ongedaan maken. Bord: `src/tournee/borden.ts`; motor: `src/tournee/motor.ts` (beide getest). Opgeslagen in IndexedDB-tabel `spel`, sleutel `tournee`. **T2 is gebouwd (december 2026):** kaartsets kiezen (instellen in 4 stappen), iedereen begint met één open kaart, muziekvak ("vóór of na" op De Kroeg), duel, Mikester!-vak, verrassingskaarten (`src/tournee/verrassingen.ts`), de plekken Bar, Karaoke, Jukebox en Biljart, jokers met hints. Muziek via Spotify zoals in het gewone spel. Panelen: `src/tournee/Panelen.tsx`. De Platenzaak doet nog niets (T5). **T3 is gebouwd (december 2026):** camera en minikaart (`cameraZoom`, `cameraMidden` in `src/tournee/Bord.tsx`, getest), dobbelsteen en pion met geluid (`dobbel`, `stap`, `kassa` in `geluid.ts`), korte stand bovenaan met vliegende munten (`Spelersbalk`), feest bij de gouden plaat (`PlaatFeest`, beide in `Panelen.tsx`) en de winnaar met opbouw. **T4 is gebouwd (december 2026):** na elke ronde een minigame (Wie zit het dichtst bij?, Snelste vinger, Tijdlijn-sprint), gekozen met een rad; aan/uit bij het instellen. Regels: `src/tournee/minigames.ts` en de motor (getest); scherm: `src/tournee/Minigame.tsx`. Nog geen Spotify nodig, maar de tegel staat op Spelen (dat wel een login vraagt). Eigen map `src/tournee/`; het gewone spel blijft ongewijzigd. Toeval (worp, verrassing, nieuwe plek gouden plaat) staat in de actie zelf, zodat ongedaan maken en herstellen hetzelfde spel geven. Ontwerp: https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU.
+Bouw in deze volgorde en laat na elke fase zien hoe ik het kan testen. ✅ = gebouwd.
+0. ✅ Voorbereiding: GitHub-repository `mikester`, later hernoemd naar `mikedrop` (openbaar, Pages-bron "GitHub Actions"), Spotify-app in het Developer Dashboard (redirect-URI's, Client ID).
+1. ✅ Projectopzet, PWA, huisstijl, Spotify-login met PKCE, afspelen, deployen via GitHub Actions.
+2. ✅ Kaartsets: playlist importeren, jaartallen bewerken (incl. "Jaar opzoeken"), IndexedDB, JSON export/import.
+3. ✅ Speelscherm + modus zonder kaarten.
+4. ✅ Spelregels: 4a spelmotor, 4b munten/open ronde/Mikester!/Mike Drop/jokers, 4c teams.
+5. ✅ QR-scanner + PDF-export (printcorrectie, testpagina).
+6. ✅ iPhone-inlogroute en uitleg "op het startscherm zetten". iPhone als host nog niet getest (zie open punt).
+7. ✅ Meespelen op eigen telefoon, tafelweergave en tafelscherm.
+8. **Tournee** (feestbordspel, werktitel): bouwplan `docs/bouwplan-tournee.md`, ontwerp https://claude.ai/artifact/YUbHstHsrwNZXnePLVv7MU. Eigen map `src/tournee/`; het gewone spel blijft ongewijzigd. Toeval staat in de actie zelf (ongedaan maken en herstellen geven hetzelfde spel). Opgeslagen in IndexedDB-tabel `spel`, sleutel `tournee`. Vraagt een Spotify-login (muziekvakken, minigames).
+   - ✅ T1 basis op De Kroeg: bord (`borden.ts`), motor (`motor.ts`, getest), tourkaart (`Bord.tsx`), dobbelsteen, lopen, gouden plaat, winnaar.
+   - ✅ T2 muziek op het bord: instellen in 4 stappen (`TourneeInstellen.tsx`), muziekvak, duel, Mikester!-vak, verrassingen (`verrassingen.ts`), Bar, Karaoke, Jukebox, Biljart, jokers (`Panelen.tsx`).
+   - ✅ T3 animaties en geluid: camera en minikaart (`Bord.tsx`, getest), korte stand met vliegende munten, plaatfeest, winnaar met opbouw; geluiden `dobbel`, `stap`, `kassa`.
+   - ✅ T4 minigames na elke ronde (Wie zit het dichtst bij?, Snelste vinger, Tijdlijn-sprint), gekozen met een rad, aan/uit bij het instellen: `minigames.ts` (getest), `Minigame.tsx`.
+   - T5 Platenzaak en spullen (de Platenzaak doet nu nog niets), T6 Festivalterrein, Wereldtournee en finale, T7 Tournee online.
 
 **Getest (18 december 2026):** online spelen met drie telefoons en het tafelscherm op een tv, met een iPhone als gast: alles werkte. De Firebase-regels staan goed.
 
-**Open punt (klein):** de iPhone als host is nog niet getest: Mike Drop installeren via Safari, inloggen bij Spotify, afspelen, scannen, set importeren en PDF delen/afdrukken. Alleen nodig als iemand met een iPhone zelf spellen wil starten.
+**Open punt (klein):** de iPhone als host is nog niet getest (installeren via Safari, Spotify-login, afspelen, scannen, set importeren, PDF). Alleen nodig als iemand met een iPhone zelf spellen wil starten.
 
 Algemeen:
 - Leg kort uit wat je doet. Ik ben geen ervaren programmeur, dus geef bij handmatige stappen (Spotify-dashboard, GitHub, Firebase) precieze instructies.
 - Vraag het als iets onduidelijk is, in plaats van te gokken bij grote keuzes.
 - Draai `npm run build` en de tests voordat je een fase afrondt.
+- Lees bij de start van elke sessie ook NOTES.md voor de actuele stand.
