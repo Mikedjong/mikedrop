@@ -1,6 +1,6 @@
 # Bouwplan: Mike Drop op de tv zonder typen
 
-Plan van 19 december 2026. ✅ TV1 gebouwd (nog te testen op de tv); TV2 en TV3 nog niet. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
+Plan van 19 december 2026. ✅ TV1 gebouwd en op de tv getest; TV2 en TV3 nog niet. Hoort bij `CLAUDE.md` en `docs/online.md`. Vervangt het eerdere castplan van dezelfde dag.
 
 ## Doel
 Het gewone spel en Tournee op de tv krijgen zonder elke keer een adres met een spelcode te typen.

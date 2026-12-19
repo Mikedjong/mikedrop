@@ -7,8 +7,8 @@ Korte stand van het project (december 2026). De harde regels en een wegwijzer st
 - **Tournee (feestbordspel):** T1 basis op De Kroeg, T2 muziek op het bord, T3 animaties en geluid, T4 minigames, T5 Platenzaak en spullen (T5 getest en goedgekeurd door Mike op 19 december 2026).
 - **Tournee T6:** Festivalterrein, Wereldtournee, finale en bonusplaten gebouwd op 19 december 2026. Door Mike goedgekeurd.
 - **Tournee T7 (online):** gebouwd en door Mike goedgekeurd op 19 december 2026; de nieuwe Firebase-regels staan in Firebase.
-- **Tv zonder typen (`docs/bouwplan-tv.md`):** TV1 (vast adres `/tv`, koppelen, “Op tv tonen”) gebouwd op 19 december 2026 en lokaal getest met een nagebootste database. Nog niet op Mikes tv en telefoon; eerst de nieuwe Firebase-regels plakken.
-- **Volgende stap:** TV1 testen op de tv, daarna TV2 (beeld geschikt voor tv).
+- **Tv zonder typen (`docs/bouwplan-tv.md`):** TV1 (vast adres `/tv`, koppelen, “Op tv tonen”) gebouwd, live en goedgekeurd op 19 december 2026: koppelen, tonen en vanzelf volgen werkten op de tv in de bar. De oudere Samsung UE55M5520 (2017) kan de app niet draaien (browser te oud) en wordt niet gebruikt.
+- **Volgende stap:** TV2 (beeld geschikt voor tv).
 - Live: `https://mikedjong.github.io/mikedrop/` (GitHub Actions bij elke push naar `main`).
 
 ## Belangrijkste bestanden
